@@ -118,7 +118,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
       if(!line||line.qty===qty)return prev;
       const order={...withQuantity(base,key,qty),quoteId:id};
       const revised:DemoQuote={...priceDraft(original,order,d.catalog),id,projectId:project,
-        created:fork?now:original.created,revisedFrom:fork?original.id:original.revisedFrom,
+        created:fork?now:original.created,generatedAt:fork?now:original.generatedAt,revisedFrom:fork?original.id:original.revisedFrom,
         sent:false,sentAt:undefined,version:undefined,outgoing:undefined,recipient:undefined,sentLanguage:undefined};
       const quotes=fork?[revised,...prev.quotes]:prev.quotes.map(q=>q.id===id?revised:q);
       const history=fork?{...prev.history,[saved.parent]:[...(prev.history[saved.parent]??[]),

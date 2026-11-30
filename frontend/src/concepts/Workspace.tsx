@@ -206,7 +206,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
     const previous=order?.quoteId?data.quotes.find(q=>q.id===order.quoteId&&q.parent===parent):undefined;
     const active=previous&&!previous.sent?previous:undefined;
     const id=active?.id??"Q-"+uid().slice(0,8).toUpperCase(),now=Date.now(),linked=order&&{...order,quoteId:id};
-    const q:DemoQuote={id,parent,buyer,order:linked,projectId:project.id,verification:check,name,rows:lines,discount,total,created:active?.created??now,
+    const q:DemoQuote={id,parent,buyer,order:linked,projectId:project.id,verification:check,name,rows:lines,discount,total,created:active?.created??now,generatedAt:now,
       revisedFrom:active?.revisedFrom??(previous?.sent?previous.id:undefined)};
     const logKey=parent.startsWith("room-")?parent.slice(5):parent;
     setData(prev=>({...prev,orders:linked?{...prev.orders,[parent]:linked}:prev.orders,quotes:[q,...prev.quotes.filter(v=>v.id!==id)],

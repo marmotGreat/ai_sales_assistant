@@ -96,7 +96,7 @@ export type ThreadData={root:string;mailbox:string;messages:MailMessage[];answer
 export type Scenario = {token:string;start:number;stages:Record<string,Stage>;events:Record<string,Partial<Record<Stage,number>>>;mail?:{unlinked:number;revision:number;byInquiry:Record<string,{count:number;stamp:number}>};
   live?:boolean;deepseek?:boolean;recordsVersion?:number;inbox?:{address:string;intervalSeconds:number;busy:boolean;checked:number;error:string;total:number|null;unseen:number|null;counts:Record<string,number>}};
 export type EventEntry = {when:number; actor:string; action:"confirm"|"draft"|"send"|"layout"|"stock"|"assign"|"project"|"import"|"checkStart"|"checkRow"|"receive"|"link"|"message"|"answer"|"reviewFields"|"supplierInquiry"|"supplierSent"|"supplierReply"|"manufacturer"|"aiClassify"|"aiExtract"|"aiDraft"; before:string; after:string; source?:string};
-export type DemoQuote = { id:string; parent:string;projectId?:string;verification?:CheckBatch;buyer?:Buyer;order?:OrderDraft;needsCheck?:boolean;revisedFrom?:string; name:string; rows:(CartRow & {unit:number})[]; discount:number; total:number; created:number; sent?:boolean;sentAt?:number;version?:number;outgoing?:string;recipient?:string;sentLanguage?:SourceLang };
+export type DemoQuote = { id:string; parent:string;projectId?:string;verification?:CheckBatch;buyer?:Buyer;order?:OrderDraft;needsCheck?:boolean;revisedFrom?:string; name:string; rows:(CartRow & {unit:number})[]; discount:number; total:number; created:number;generatedAt?:number; sent?:boolean;sentAt?:number;version?:number;outgoing?:string;recipient?:string;sentLanguage?:SourceLang };
 export function quoteProjectId(quote: DemoQuote, assignments: WorkspaceData["assignments"]) {
   return quote.projectId || quote.verification?.project || assignments[quote.parent] ||
     (quote.parent.startsWith("room-") ? quote.parent.slice(5) : "");
@@ -114,26 +114,22 @@ export type QuoteReplyDraft={parent?:string;to?:string;language?:SourceLang;bodi
 export type UserData = {confirmed:Record<string,number>;quotes:DemoQuote[];quoteReplies?:Record<string,QuoteReplyDraft>;history:Record<string,EventEntry[]>;stock:Record<string,{qty:number|null;eta:string}>;layouts:SavedRoom[];orders?:Record<string,OrderDraft>;supplierMail?:Record<string,SupplierMail>;supplierRecipients?:Record<string,string>;supplierThreads?:Record<string,SupplierThread>;supplierSelections?:Record<string,string[]>;supplierExclusions?:Record<string,string[]>};
 export const seedUser = (): UserData => ({confirmed:{},quotes:[],history:{},stock:{[tableSku]:{qty:18,eta:""},[sinkSku]:{qty:4,eta:""}},layouts:[]});
 export function disposition(q:Inquiry, scenario:Scenario|null, data:UserData):Status {
-  const quote=data.quotes.find(item=>item.parent===q.id);
-  const lastReply=scenario?.mail?.byInquiry[q.id]?.stamp;
-  if(lastReply&&lastReply>(quote?.sentAt||quote?.created||0))return q.projectId?"pending":"unassigned";
+  const lastReply=scenario?.mail?.byInquiry[q.id]?.stamp || 0;
+  const quote=data.quotes.find(item=>{
+    if(item.parent!==q.id)return false;
+    if((item.generatedAt??item.created)>=lastReply)return true;
+    // Older drafts kept their creation time when regenerated. Their generation event contains the quote ID.
+    return item.generatedAt===undefined && data.history[q.id]?.some(event=>
+      event.action==="draft" && event.when>=lastReply &&
+      (event.after===item.id || event.after.startsWith(item.id+" · ")));
+  });
   if(quote) return quote.sent?"sent":"draft";
-  if(q.id==="I-2410") return "draft";
-  if(q.id==="I-2411") return "sent";
   if(["I-2407","I-2408","I-2409","I-2412"].includes(q.id) && scenario?.stages[q.id]!=="ready") return "processing";
   if(!q.projectId) return "unassigned";
   return "pending";
 }
 export type IntakeStatus = "pending" | "processed";
-export function intakeStatus(q: Inquiry, workspace: WorkspaceData, data: UserData, scenario: Scenario|null): IntakeStatus {
-  if (!q.projectId) return "pending";
-  const lastReply = scenario?.mail?.byInquiry[q.id]?.stamp || 0;
-  const history = [...(workspace.history[q.id] || []), ...(data.history[q.id] || [])];
-  const reviewedAt = history.reduce((last, event) =>
-    ["reviewFields","answer","draft","send"].includes(event.action) ? Math.max(last, event.when) : last, 0);
-  const handledAt = data.quotes.reduce((last, quote) => quote.parent === q.id
-    ? Math.max(last, quote.sentAt || quote.created) : last, reviewedAt);
-  if (handledAt || lastReply) return handledAt >= lastReply ? "processed" : "pending";
+export function intakeStatus(q: Inquiry, data: UserData, scenario: Scenario|null): IntakeStatus {
   const stage = disposition(q, scenario, data);
   return stage === "draft" || stage === "sent" ? "processed" : "pending";
 }

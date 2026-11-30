@@ -12,7 +12,7 @@ export function Home(){
   const processingRef=useRef<HTMLDetailsElement>(null);
   const groups=groupRecognition(d.list,d.scenario,d.workspace.history);
   const by=(s:Status)=>d.variant==="queue"&&s==="processing"?groups.processing:d.list.filter(q=>{
-    if(d.variant==="queue"&&s==="pending")return q.projectId&&!q.floorPlan&&intakeStatus(q,d.workspace,d.data,d.scenario)==="pending"&&disposition(q,d.scenario,d.data)!=="processing";
+    if(d.variant==="queue"&&s==="pending")return !q.floorPlan&&intakeStatus(q,d.data,d.scenario)==="pending";
     return disposition(q,d.scenario,d.data)===s;
   });
   function open(s:Status){

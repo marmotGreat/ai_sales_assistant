@@ -43,7 +43,7 @@ function InquiryTable({items}:{items:Inquiry[]}){
     <th>{t("Sender","发件人","寄件人","Remitente")}</th><th>{t("Subject","邮件主题","郵件主旨","Asunto")}</th>
     <th>{t("Received","收到时间","收件時間","Recibido")}</th><th>{t("Attachments","附件","附件","Adjuntos")}</th>
     <th>{t("Current status","当前状态","目前狀態","Estado actual")}</th><th>{t("Project","所属项目","所屬專案","Proyecto")}</th></tr></thead>
-    <tbody>{items.map(q=>{const date=new Date(receivedAt(q,d.scenario)),files=q.attachments,state=intakeStatus(q,d.workspace,d.data,d.scenario);
+    <tbody>{items.map(q=>{const date=new Date(receivedAt(q,d.scenario)),files=q.attachments,state=intakeStatus(q,d.data,d.scenario);
       return <tr key={q.id} data-task={q.id} onClick={()=>open(q)}>
         <td><span className="so-sender"><i>{q.sender.slice(0,1)}</i><b>{q.sender}</b></span></td>
         <td><button className="so-subject" onClick={e=>{e.stopPropagation();open(q)}}>{q.subject}</button></td>
@@ -62,7 +62,7 @@ export function TaskList({initial,projectFilter}:{initial:string;projectFilter:s
   const d=useDesk(),t=useText(),[query,setQuery]=useStepField("inquirySearch");
   const filter=initial==="processed"||initial==="draft"||initial==="sent"?"processed":"pending";
   const search=query.trim().toLowerCase();
-  const rows=d.list.filter(q=>!q.floorPlan&&(!projectFilter||(q.projectId||"unassigned")===projectFilter)&&intakeStatus(q,d.workspace,d.data,d.scenario)===filter&&[q.sender,q.subject].join(" ").toLowerCase().includes(search))
+  const rows=d.list.filter(q=>!q.floorPlan&&(!projectFilter||(q.projectId||"unassigned")===projectFilter)&&intakeStatus(q,d.data,d.scenario)===filter&&[q.sender,q.subject].join(" ").toLowerCase().includes(search))
     .sort((a,b)=>receivedAt(b,d.scenario)-receivedAt(a,d.scenario));
   return <div className="so-page so-tasks"><StepBack className="lx-back"/>
     <div className="so-title"><h1>{t(...labels.tasks)}</h1>{d.scenario?.inbox&&<button onClick={()=>d.go("inbox")}><Inbox size={15}/>{t("Synced messages","已同步来信","已同步來信","Correo sincronizado")}</button>}</div>
