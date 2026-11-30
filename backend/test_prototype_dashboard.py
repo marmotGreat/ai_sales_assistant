@@ -10,6 +10,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from reportlab.platypus import LongTable
 
 import prototype_insights as insights
 import prototype_store as store
@@ -329,6 +330,29 @@ class DashboardAndReplyTest(unittest.TestCase):
         self.assertEqual([models[0],models[0]],[r["modelId"] for r in rows])
         self.assertEqual(360,snapshot["total"])
 
+    def test_reply_pdf_and_internal_preview_use_distinct_columns_for_the_same_quote(self):
+        keys = ["LIT-AEHP36-ISDD", "LIT-AEHP36-ISDD#2"]
+        quote = {"id":"Q-REPLY-COLUMNS", "discount":10, "replyLanguage":"en",
+                 "rows":[{"product":key,"qty":2,"unit":100} for key in keys]}
+        args = {"inquiry":"I-2401", "quote":quote, "body":"Dear Customer,"}
+        with patch("quote_pdf.LongTable", wraps=LongTable) as table:
+            attachment = mail.quote_file(self.scope,args)[0]
+            header, *lines = table.call_args.args[0]
+            self.assertEqual(["Product name","Specifications","Qty","Net amount"],list(header))
+            for key,line in zip(keys,lines):
+                product = store.BY_ID[key]
+                self.assertEqual([product["name"],product["detail"],"2","$1.80"],
+                                 [line[0].getPlainText(),line[1].getPlainText(),line[2],line[3][0].getPlainText()])
+            internal = mail.quote_file(self.scope,dict(args,preview=True))[0]
+            header, *lines = table.call_args.args[0]
+            self.assertEqual(6,len(header))
+            self.assertEqual([keys[0],keys[0]],[line[2].getPlainText() for line in lines])
+        self.assertNotEqual(internal,attachment)
+        for preview in (False,True):
+            eml = mail.quote_file(self.scope,dict(args,format="eml",preview=preview))[0]
+            message = BytesParser(policy=policy.default).parsebytes(eml)
+            self.assertEqual(attachment,next(message.iter_attachments()).get_payload(decode=True))
+
     def test_pdf_is_the_actual_replayable_mail_attachment(self):
         job=store.begin_check(self.scope,dict(inquiry="I-2401",project="P-2401",
             rows=[{"product":"MET-WTH-2430","qty":2}]))["id"]
@@ -362,7 +386,7 @@ class DashboardAndReplyTest(unittest.TestCase):
         with patch("prototype_threads.render_quote",return_value=b"updated template") as render:
             args_preview=dict(args,sent=True,preview=True,quote={"id":"Q-PDF-001","discount":0})
             self.assertEqual(b"updated template",mail.quote_file(self.scope,args_preview)[0])
-            render.assert_called_once_with(sent["snapshot"])
+            render.assert_called_once_with(sent["snapshot"],internal_preview=True)
         with patch("prototype_threads.render_quote",side_effect=AssertionError("A sent file must be immutable")):
             self.assertEqual(pdf,mail.quote_file(self.scope,dict(args,sent=True))[0])
             self.assertEqual(wire,read_eml(True)[1])

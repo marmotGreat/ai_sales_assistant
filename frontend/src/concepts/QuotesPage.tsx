@@ -8,7 +8,7 @@ import { quoteBreakdown, quoteReply } from "./quoteReply";
 import { buyerTypes, consolidate, quoteTotal } from "./ordering";
 import { OrderSteps } from "./OrderParts";
 import { LoadingState } from "./LoadingState";
-import { QuoteAttachmentCard, quoteFields, useQuotePdf } from "./QuoteAttachment";
+import { QuoteAttachment, quoteFields, useQuotePdf } from "./QuoteAttachment";
 import { ProjectSelect } from "./Tools";
 import {CustomerDeliveryStatus} from "./CustomerDeliveryStatus";
 import { differences, queryRows } from "./Verification";
@@ -84,7 +84,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
   const validRecipient=emailAddress.test(recipient.trim())&&![company,thread?.mailbox].some(v=>v&&v.toLowerCase()===recipient.trim().toLowerCase());
   const language=quote.sent ? sentMessage?.snapshot?.replyLanguage??quote.sentLanguage??draft?.language??source?.lang??"en" : draft?.language??"en";
   const companyDelivery=!!(d.scenario?.live||company);
-  const bodyFor=(value:DemoQuote)=>draft?.bodies?.[language]??(source?quoteReply(source,value,language,d.catalog):"");
+  const bodyFor=(value:DemoQuote)=>source?quoteReply(source,value,language,d.catalog,draft?.bodies?.[language]):"";
   const body=quote.sent?quote.outgoing??sentMessage?.body??"":bodyFor(quote);
   function changeDraft(patch:Partial<QuoteReplyDraft>,text?:string|null){
     if(saved.sent||sending.current)return;
@@ -100,7 +100,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
     });
   }
   const recheck=saved.needsCheck&&!saved.sent&&!empty?JSON.stringify(consolidate(saved.rows)):null;
-  const file=useQuotePdf(!empty&&!recheck?source?.id:undefined,quote.id,quote.sent?undefined:quote);
+  const file=useQuotePdf(!empty&&!recheck?source?.id:undefined,quote.id,quote.sent?undefined:quote,{internalPreview:true});
   const localPreview=useRef<HTMLDialogElement>(null);
   const missingPrice=t("A selling price is missing. Recheck before issuing this quotation.","有商品缺少售价，请重新核验后再出具报价。","有商品缺少售價，請重新核驗後再出具報價。","Falta un precio de venta. Verifica antes de emitir la cotización.");
 
@@ -132,7 +132,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
       const changed=baseline?differences(baseline,next).length:next.rows.some(r=>saved.rows.find(x=>x.product===r.product)?.unit!==r.unit);
       if(changed){setReview({revision,check:next});return}
       const verified=checkedQuote(quote,next);
-      const out=await api<MailMessage>("record-outgoing",{inquiry:saved.parent,quote:{...quoteFields(verified),replyLanguage:language},body:bodyFor(verified),job:next.id,
+      const out=await api<MailMessage>("record-outgoing",{inquiry:saved.parent,quote:quoteFields(verified,language),body:bodyFor(verified),job:next.id,
         parent:contact?.parent,to:recipient.trim(),from:companyDelivery?sender:undefined,delivery:companyDelivery?"smtp":"simulated"});
       const snap=out.snapshot;
       // A retry can return the snapshot already sent from another tab.
@@ -182,7 +182,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
           <textarea data-quote-body rows={16} maxLength={60000} lang={language} disabled={busy||!thread} value={body} onChange={e=>changeDraft({},e.target.value)}/></label>}
         {!quote.sent&&draft?.bodies?.[language]!==undefined&&<button type="button" className="lx-back" disabled={busy||!thread} onClick={()=>changeDraft({},null)}>
           {t("Restore quotation draft","恢复报价草稿","還原報價草稿","Restaurar borrador de cotización")}</button>}
-        {!recheck?<QuoteAttachmentCard id={quote.id} file={file}/>
+        {!recheck?<QuoteAttachment inquiry={source.id} id={quote.id} draft={quote.sent?undefined:quote} replyLanguage={language}/>
           :!error&&<LoadingState>{t("Checking updated quantities…","正在按新数量核验售价与库存…","正在按新數量核驗售價與庫存…","Verificando las nuevas cantidades…")}</LoadingState>}
         {pending&&<div className="lx-conflict"><b>{t("Review refreshed values","请确认最新值","請確認最新值","Revisar valores actualizados")}</b>
           {pending.rows.map(r=><p key={r.product}>{r.product} · {usd(saved.rows.find(x=>x.product===r.product)?.unit??0)} → {usd(r.unit??0)} · {saved.verification?.rows.find(x=>x.product===r.product)?.onHand??"—"} → {r.onHand??"—"}</p>)}</div>}

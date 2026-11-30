@@ -35,7 +35,10 @@ DETAIL_LABELS = {
     "zh-TW": ("折前", "各品類折後合計", "其他商品", 2),
     "es": ("Antes del descuento", "Totales por categoría con descuento", "Otros artículos", 3),
 }
-CATEGORIES = json.loads((Path(__file__).resolve().parents[1] / "shared" / "product-categories.json").read_text(encoding="utf-8"))
+SHARED = Path(__file__).resolve().parents[1] / "shared"
+CATEGORIES = json.loads((SHARED / "product-categories.json").read_text(encoding="utf-8"))
+TITLES = json.loads((SHARED / "product-titles.json").read_text(encoding="utf-8"))
+REPLY_COLUMNS = json.loads((SHARED / "quote-reply-columns.json").read_text(encoding="utf-8"))
 INK = colors.HexColor("#19231e")
 MUTED = colors.HexColor("#505e55")
 LINE = colors.HexColor("#cfd6d0")
@@ -83,11 +86,17 @@ def fonts(script):
     return name, name
 
 
-def render_quote(snapshot):
-    lang = snapshot["language"]
+def render_quote(snapshot, *, internal_preview=False):
+    lang = snapshot["language"] if internal_preview else snapshot.get("replyLanguage", snapshot["language"])
     title, project, ref, columns, sub, off, total, freight, page = LABELS[lang]
     before, category_heading, other_items, language_index = DETAIL_LABELS[lang]
-    context = snapshot["project"] + snapshot["title"]
+    text_keys = ("name", "description", "modelId") if internal_preview else ("name", "description")
+    if not internal_preview:
+        columns = REPLY_COLUMNS[lang]
+    # Older receipts may have only the internal key, quantity and frozen unit price.
+    items = [{**catalog_fields(r["product"]), **r} for r in snapshot["rows"]]
+    context = snapshot["project"] + snapshot["title"] + "".join(
+        (r.get(key) or "") for r in items for key in ("name", "description", "category"))
     script = lang if lang.startswith("zh-") else "zh-CN" if any("\u3000" <= c <= "\ufaff" for c in context) else "latin"
     regular, bold = fonts(script)
     latin, latin_bold = fonts("latin")
@@ -96,7 +105,7 @@ def render_quote(snapshot):
     heading = ParagraphStyle("title", fontName=bold, fontSize=28, leading=35, textColor=INK)
     right = ParagraphStyle("number", fontName=regular, fontSize=9, leading=13, alignment=TA_RIGHT)
     buf = BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=43, rightMargin=43, topMargin=64,
+    doc = SimpleDocTemplate(buf, pagesize=landscape(A4) if internal_preview else A4, leftMargin=43, rightMargin=43, topMargin=64,
                             bottomMargin=52, invariant=1, title=title+" "+snapshot["id"], author="AI Sales Agent")
     # The default page frame has six points of internal padding on either side.
     width = doc.width-12
@@ -132,37 +141,43 @@ def render_quote(snapshot):
     net_style = ParagraphStyle("line-net", parent=right, fontName=latin_bold, textColor=INK)
     gross_style = ParagraphStyle("line-gross", parent=right, fontSize=7.5, leading=11, textColor=MUTED)
     rows = [columns]
-    numeric_widths = [pdfmetrics.stringWidth(label, bold, 9) for label in columns[3:]]
+    numeric_start = len(text_keys)
+    numeric_widths = [pdfmetrics.stringWidth(label, bold, 9) for label in columns[numeric_start:]]
     subtotal = 0
     categories = {}
-    for r in snapshot["rows"]:
+    for r in items:
         gross, net = r["unit"] * r["qty"], line_amount(r, discount)
         subtotal += gross
-        # Older receipts may have only the internal key, quantity and frozen unit price.
-        fields = {**catalog_fields(r["product"]), **r}
-        category = fields["category"]
+        category = r["category"]
         categories[category] = categories.get(category, 0) + net
         text = []
-        for key in ("name", "description", "modelId"):
-            value = fields[key] or "—"
+        for key in text_keys:
+            value = r[key] or "—"
+            if key == "name" and not internal_preview and language_index and value in TITLES:
+                value = TITLES[value][language_index - 1]
             style = cjk_item_style if any("\u3000" <= ch <= "\ufaff" for ch in value) else item_style
             text.append(Paragraph(escape(value), style))
-        numbers = [f"{r['qty']:,}", money(r["unit"]), money(net)]
+        numbers = [f"{r['qty']:,}"]
+        if internal_preview:
+            numbers.append(money(r["unit"]))
+        numbers.append(money(net))
         for index, value in enumerate(numbers):
-            number_font = latin_bold if index == 2 else latin
+            number_font = latin_bold if index == len(numbers) - 1 else latin
             numeric_widths[index] = max(numeric_widths[index], pdfmetrics.stringWidth(value, number_font, 9))
-        gross_label = before + " " + money(gross)
-        numeric_widths[2] = max(numeric_widths[2], pdfmetrics.stringWidth(gross_label, regular, 7.5))
-        amounts = [Paragraph(numbers[2], net_style), Paragraph(gross_label, gross_style)]
-        rows.append([*text, *numbers[:2], amounts])
+        amounts = [Paragraph(numbers[-1], net_style)]
+        if internal_preview:
+            gross_label = before + " " + money(gross)
+            numeric_widths[-1] = max(numeric_widths[-1], pdfmetrics.stringWidth(gross_label, regular, 7.5))
+            amounts.append(Paragraph(gross_label, gross_style))
+        rows.append([*text, *numbers[:-1], amounts])
     numeric_widths = [size + 20 for size in numeric_widths]
-    model_width = width * .17
-    text_width = width - model_width - sum(numeric_widths)
-    table = LongTable(rows, colWidths=[text_width*.42, text_width*.58, model_width, *numeric_widths], repeatRows=1)
+    model_widths = [width * .17] if internal_preview else []
+    text_width = width - sum(model_widths) - sum(numeric_widths)
+    table = LongTable(rows, colWidths=[text_width*.42, text_width*.58, *model_widths, *numeric_widths], repeatRows=1)
     table.setStyle(TableStyle([
         ("FONT", (0,0), (-1,-1), latin, 9), ("FONT", (0,0), (-1,0), bold, 9),
         ("BACKGROUND", (0,0), (-1,0), INK), ("TEXTCOLOR", (0,0), (-1,0), colors.white),
-        ("ALIGN", (3,0), (-1,-1), "RIGHT"), ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
+        ("ALIGN", (numeric_start,0), (-1,-1), "RIGHT"), ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
         ("TOPPADDING", (0,0), (-1,-1), 8), ("BOTTOMPADDING", (0,0), (-1,-1), 8),
         ("LEFTPADDING", (0,0), (-1,-1), 8), ("RIGHTPADDING", (0,0), (-1,-1), 8),
         ("LINEBELOW", (0,1), (-1,-1), .35, LINE),

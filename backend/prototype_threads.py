@@ -337,11 +337,11 @@ def sent_quote_snapshot(con,scope,root,row):
 def archived_mime(con,scope,root,row):
     stored=con.execute("SELECT mime FROM quote_mail_files WHERE scope=? AND mid=?",(scope,row["mid"])).fetchone()
     if stored:return stored["mime"]
-    # Earlier demo messages saved a quote snapshot and body. Materialize their copy from those prices.
+    # Pre-archive messages used the original six-column layout, including the model.
     snapshot=sent_quote_snapshot(con,scope,root,row)
     parent=con.execute("SELECT * FROM mail_items WHERE scope=? AND mid=?",(scope,row["parent"])).fetchone()
     raw=quote_mime(row["subject"],row["body"],parent,root,row["mid"],json.loads(row["refs"]),row["stamp"],
-                   snapshot,render_quote(snapshot))
+                   snapshot,render_quote(snapshot,internal_preview=True))
     con.execute("INSERT INTO quote_mail_files VALUES(?,?,?)",(scope,row["mid"],raw))
     return raw
 
@@ -379,7 +379,7 @@ def quote_file(scope,p):
                 raw=quote_mime("Re: "+root["subject"],body,parent,root,"<draft-"+quote["id"]+"@lx-prototype.local>",
                                refs,snapshot["issued"],snapshot,render_quote(snapshot),draft=True,sender=sender,recipient=to)
     if to_render is not None:
-        raw=render_quote(to_render)
+        raw=render_quote(to_render,internal_preview=p.get("preview") is True)
     return raw,quote["id"]+"."+fmt,"application/pdf" if fmt=="pdf" else "message/rfc822"
 
 

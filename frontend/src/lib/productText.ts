@@ -35,7 +35,7 @@ const uses: Record<string, Copy> = {
 
 // Titles are keyed by the original price-book heading, shared by related sizes.
 const titles: Record<string, string[]> = productTitles;
-export function productName(p: Product, locale: Locale) {
+export function productName(p: Pick<Product, "name">, locale: Locale) {
   const label = titles[p.name];
   return locale === "en" || !label ? p.name : label[index[locale] - 1];
 }

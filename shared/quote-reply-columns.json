@@ -1,0 +1,6 @@
+{
+  "en": ["Product name", "Specifications", "Qty", "Net amount"],
+  "zh-CN": ["商品名", "规格描述", "数量", "折后金额"],
+  "zh-TW": ["商品名", "規格描述", "數量", "折後金額"],
+  "es": ["Producto", "Especificaciones", "Cant.", "Importe neto"]
+}
