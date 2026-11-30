@@ -1,0 +1,86 @@
+import os
+import smtplib
+import tempfile
+import unittest
+from contextlib import ExitStack, nullcontext
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from flask import Flask
+from werkzeug.exceptions import BadGateway, Conflict, Forbidden
+from business import Invalid
+import prototype_store as store
+import supplier_delivery as delivery
+
+
+class SupplierDeliveryTest(unittest.TestCase):
+    def setUp(self):
+        resources=ExitStack()
+        self.addCleanup(resources.close)
+        folder = resources.enter_context(tempfile.TemporaryDirectory())
+        resources.enter_context(patch.dict(os.environ,QUOTE_PROTOTYPE_DB=str(Path(folder)/"mail.sqlite3")))
+        app = Flask(__name__)
+        resources.enter_context(app.test_request_context(base_url="http://localhost",environ_base={"REMOTE_ADDR":"127.0.0.1"}))
+        self.app = app
+        self.scope = "supplier-local-test"
+        store.start_space(self.scope)
+        self.client = Mock()
+        resources.enter_context(patch.object(delivery,"connection",side_effect=lambda box:nullcontext(self.client)))
+        resources.enter_context(patch.dict(delivery._accounts,clear=True))
+        self.box = dict(address="sales@example.test",host="smtp.example.test",port=465,security="tls",password="example-credential")
+        delivery.configure(self.scope,self.box)
+        batch = store.begin_check(self.scope,dict(project="P-2401",inquiry="I-2401",rows=[dict(product="FLO-305PT",qty=10)]))
+        store.advance_checks()
+        self.mail = dict(project="P-2401",inquiry="I-2401",job=batch["id"],to="supplier@example.test",subject="已编辑的询货",
+                         body="您好！\n请确认周五交期。",lines=[dict(product="FLO-305PT",needed=10,onHand=5)])
+        self.mail["from"] = self.box["address"]
+
+    def test_accepted_message_is_archived_once_with_actual_edits(self):
+        receipt = delivery.send(self.scope,self.mail)
+        self.assertEqual(receipt,delivery.send(self.scope,self.mail))
+        self.client.send_message.assert_called_once()
+        message = self.client.send_message.call_args.args[0]
+        self.assertEqual(receipt["messageId"],message["Message-ID"])
+        self.assertEqual(self.mail["body"]+"\n",message.get_content())
+        self.assertEqual((self.mail["subject"],self.mail["to"],self.mail["from"]),tuple(str(message[k]) for k in ("Subject","To","From")))
+        state = store.workspace(self.scope)
+        self.assertEqual({receipt["messageId"]:receipt},state["supplierDeliveries"])
+        self.assertEqual(1,sum(e["action"]=="supplierSent" for e in state["history"]["I-2401"]))
+        self.assertNotIn(self.box["password"],str(state))
+        with self.assertRaises(Conflict):
+            delivery.send(self.scope,{**self.mail,"subject":"Another mail"})
+
+    def test_rejection_can_retry_and_unknown_result_requires_resolution(self):
+        self.client.send_message.side_effect=smtplib.SMTPRecipientsRefused({self.mail["to"]:(550,b"no")})
+        with self.assertRaises(BadGateway): delivery.send(self.scope,self.mail)
+        self.assertEqual({},store.workspace(self.scope)["supplierDeliveries"])
+        self.client.send_message.side_effect=smtplib.SMTPServerDisconnected("lost response")
+        with self.assertRaises(BadGateway): delivery.send(self.scope,self.mail)
+        pending=store.workspace(self.scope)["unresolvedSupplierMail"]
+        self.assertEqual(1,len(pending))
+        with self.assertRaises(Conflict): delivery.send(self.scope,self.mail)
+        self.assertEqual(2,self.client.send_message.call_count)
+        delivery.resolve(self.scope,{"id":pending[0]["messageId"],"accepted":False})
+        self.client.send_message.side_effect=None
+        self.assertEqual("smtp",delivery.send(self.scope,self.mail)["delivery"])
+
+    def test_invalid_scope_changed_stock_and_missing_account_do_not_transmit(self):
+        with self.assertRaises(Conflict):
+            delivery.send(self.scope,{**self.mail,"project":"P-2402"})
+        with self.assertRaises(Invalid):
+            delivery.send(self.scope,{**self.mail,"subject":"Subject\r\nCc: hidden@example.test"})
+        with store.db() as con:
+            con.execute("UPDATE inventory SET qty=25 WHERE scope=? AND product='FLO-305PT'",(self.scope,))
+        with self.assertRaises(Conflict):
+            delivery.send(self.scope,self.mail)
+        delivery.configure(self.scope,{"disconnect":True})
+        with self.assertRaises(Conflict):
+            delivery.send(self.scope,self.mail)
+        self.client.send_message.assert_not_called()
+
+    def test_mailbox_connection_is_private_and_never_sends_a_test_message(self):
+        self.client.send_message.assert_not_called()
+        self.assertNotIn(self.box["password"],repr(delivery.account(self.scope)))
+        self.assertIsNone(delivery.account("another-workspace"))
+        with self.app.test_request_context(base_url="http://elsewhere.example",environ_base={"REMOTE_ADDR":"192.0.2.3"}):
+            with self.assertRaises(Forbidden): delivery.configure(self.scope,self.box)

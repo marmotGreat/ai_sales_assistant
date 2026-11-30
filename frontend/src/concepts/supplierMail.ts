@@ -1,0 +1,170 @@
+import { inSource, type Locale, type SupplierAnswer, type SupplierLine, type SupplierMail, type SupplierReply, type SupplierThread, type UserData } from "./model";
+import { businessDay } from "./shortages";
+
+export const lineKey = (line: SupplierLine) => JSON.stringify([line.product, line.needed, line.onHand]);
+export const dailyDraftKey = (day:number,key:string) => JSON.stringify([day,key]);
+
+export function restoreSupplierDeliveries(data:UserData, receipts:Record<string,SupplierThread> = {}):UserData {
+  const updates:Record<string,SupplierThread>={};
+  for(const [id,receipt] of Object.entries(receipts)){
+    const saved=data.supplierThreads?.[id];
+    let next=saved??{...receipt,replies:[]};
+    for(const incoming of receipt.replies){
+      if(next.replies.some(r=>r.id===incoming.id))continue;
+      next=appendSupplierReply(next,{...incoming,answers:Object.keys(incoming.answers).length?incoming.answers:extractSupplierAnswers(incoming.body,receipt.lines)});
+    }
+    if(next!==saved)updates[id]=next;
+  }
+  return Object.keys(updates).length?{...data,supplierThreads:{...data.supplierThreads,...updates}}:data;
+}
+
+export function mailKey(project: string, inquiry: string, lines: SupplierLine[], manufacturerId?:string):string {
+  if(manufacturerId)return JSON.stringify([manufacturerId,mailKey(project,inquiry,lines)]);
+  if (lines.length === 1) {
+    const [line] = lines;
+    return JSON.stringify([project, inquiry, line.product, line.needed, line.onHand]);
+  }
+  return JSON.stringify([project, inquiry, lines.map(lineKey).sort()]);
+}
+
+export function migrateSupplierMail(data: UserData): UserData {
+  const threads = { ...data.supplierThreads }, drafts = { ...data.supplierMail };
+  let changed = false;
+  for (const [key, mail] of Object.entries(drafts)) {
+    let parts: unknown;
+    try { parts = JSON.parse(key); } catch { continue; }
+    if (!mail.sentAt) {
+      if(Array.isArray(parts)&&typeof parts[0]==="string"){
+        drafts[dailyDraftKey(businessDay(Date.now()),key)]??=mail;
+        delete drafts[key];changed=true;
+      }
+      continue;
+    }
+    if (!Array.isArray(parts) || parts.length !== 5) continue;
+    const [project, inquiry, product, needed, onHand] = parts;
+    if (typeof project !== "string" || typeof inquiry !== "string" || typeof product !== "string" ||
+        !Number.isSafeInteger(needed) || !Number.isSafeInteger(onHand)) continue;
+    threads[key] ??= { ...mail, sentAt: mail.sentAt, project, inquiry, lines: [{ product, needed, onHand }], replies: [] };
+    delete drafts[key];
+    changed = true;
+  }
+  return changed ? { ...data, supplierThreads: threads, supplierMail: drafts } : data;
+}
+
+export function proposal(lines: SupplierLine[], locale: Locale): SupplierMail {
+  const name = inSource(locale, "Availability request", "厂家询货", "廠家詢貨", "Consulta de disponibilidad");
+  const list = lines.map(l => l.product + " × " + (l.needed - l.onHand)).join("\n");
+  const count = lines.length;
+  const title = count === 1 ? list : inSource(locale, count + " models", count + " 个型号", count + " 個型號", count + " modelos");
+  const intro = inSource(locale, "Hello,\n\nWe need the following items.", "您好，\n\n我们需要补充以下商品。", "您好，\n\n我們需要補充以下商品。", "Hola,\n\nNecesitamos los siguientes artículos.");
+  const question = inSource(locale,
+    "Please confirm the available quantity, earliest ship date and estimated delivery date for each model. If shipments are split, please give the quantity and dates for each shipment.\n\nThank you.",
+    "请按型号回复可供数量、最早发货日和预计到货日。如需分批供货，请注明每批数量和日期。\n\n谢谢！",
+    "請按型號回覆可供數量、最早出貨日和預計到貨日。如需分批供貨，請註明每批數量和日期。\n\n謝謝！",
+    "Confirmen por modelo la cantidad disponible, la primera fecha de envío y la fecha estimada de entrega. Si hay entregas parciales, indiquen cantidades y fechas por lote.\n\nGracias.");
+  return { to: "", subject: name + " · " + title, body: [intro, list, "", question].join("\n") };
+}
+
+export const emptyAnswer = (): SupplierAnswer => ({ available: null, ship: "", eta: "", evidence: "", reviewed: false });
+
+function readAnswer(excerpt: string): SupplierAnswer {
+  const quantities = new Set<number>();
+  for (const pattern of [
+    /(?:可供(?:應|应|貨|货|數量|数量)?|可提供|现货|現貨|can (?:supply|provide)|available(?: quantity)?|disponibles?|podemos suministrar)\s*(?:为|為|有|is|de|[:：=])?\s*(\d{1,7})(?![\d.,-]\d|\d)/gi,
+    /(?:^|\s)(\d{1,7})\s*(?:units?|pcs?|unidades?)?\s*(?:available|in stock|disponibles?)/gi,
+  ]) {
+    for (const match of excerpt.matchAll(pattern)) quantities.add(Number(match[1]));
+  }
+  const noStock = /(?:无货|無貨|无现货|無現貨|out of stock|sin existencias)/i.test(excerpt);
+  if (noStock) quantities.add(0);
+  const date = "(\\d{4}[-/.年]\\d{1,2}[-/.月]\\d{1,2}日?)(?!\\d)";
+  const dateAfter = (words: string) => {
+    const values = new Set(Array.from(excerpt.matchAll(new RegExp("(?:" + words + ")[\\s:：=]*(?:is|on|el|为|為|是)?\\s*" + date,"gi")), match=>match[1]));
+    return values.size===1 ? [...values][0] : "";
+  };
+  return {
+    available: quantities.size===1 ? [...quantities][0] : null,
+    ship: dateAfter("最早(?:发货|發貨|出貨)(?:日期|日)?|(?:发货|發貨|出貨)(?:日期|日)?|(?:earliest )?ship(?:ping)?(?: date)?|(?:primer )?env[ií]o"),
+    eta: dateAfter("预计到货(?:日期|日)?|預計到貨(?:日期|日)?|到[货貨](?:日期|日)?|ETA|(?:estimated )?delivery(?: date)?|entrega(?: estimada)?"),
+    evidence: excerpt, reviewed: false,
+  };
+}
+
+export function extractSupplierAnswers(body: string, lines: SupplierLine[]) {
+  const models = new Set(lines.map(l => l.product.toUpperCase()));
+  const blocks = new Map<string, string[]>();
+  let product = "";
+  for (const raw of body.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (/^-+\s*(?:original message|forwarded message|原始邮件|原始郵件)|^On .+wrote:|^El .+escribió:|^在.+(?:写道|寫道)[:：]|^(?:发件人|寄件者|From)\s*[:：]/i.test(line)) break;
+    if (!line || line.startsWith(">")) { product = ""; continue; }
+    const tokens = [...new Set((line.match(/\b[A-Z]{2,}-(?=[A-Z0-9#-]*\d)[A-Z0-9]+(?:[-#][A-Z0-9]+)*\b/gi) ?? []).map(s => s.toUpperCase()))];
+    if (tokens.length) product = tokens.length === 1 && models.has(tokens[0]) ? tokens[0] : "";
+    else if (!/^(?:[-*•]\s*)?(?:可供|可提供|现货|現貨|最早发货|最早發貨|最早出貨|发货|發貨|出貨|预计到货|預計到貨|到货|到貨|available\b|(?:earliest )?ship(?:ment|ping)?\b|ETA\b|(?:estimated )?delivery\b|disponibles?\b|(?:primer )?env[ií]o\b|entrega\b)/i.test(line)) product = "";
+    if (!product) continue;
+    const paragraphs = blocks.get(product) ?? [];
+    paragraphs.push(line);
+    blocks.set(product, paragraphs);
+  }
+  return Object.fromEntries([...blocks].map(([id, text]) => [id, readAnswer(text.join("\n"))]));
+}
+
+export function supplierResult(thread: SupplierThread, product: string) {
+  let latest = -1;
+  const result = emptyAnswer();
+  const sources = { available: -1, ship: -1, eta: -1 };
+  thread.replies.forEach((r, index) => {
+    const answer = r.answers[product];
+    if (!answer) return;
+    latest = index;
+    if (answer.available !== null) { result.available = answer.available; sources.available = index; }
+    if (answer.ship) { result.ship = answer.ship; sources.ship = index; }
+    if (answer.eta) { result.eta = answer.eta; sources.eta = index; }
+    result.evidence = answer.evidence;
+  });
+  const relevant = [...new Set([latest, ...Object.values(sources)].filter(i => i >= 0))];
+  result.reviewed = relevant.length > 0 && relevant.every(i => thread.replies[i].answers[product].reviewed);
+  return { ...result, latest };
+}
+
+export function answeredCount(thread: SupplierThread) {
+  return thread.lines.filter(l => thread.replies.some(r => !!r.answers[l.product])).length;
+}
+
+export function manufacturerGroup(thread:SupplierThread) {
+  return thread.manufacturer?.id??(thread.delivery?"to:"+thread.to.toLowerCase():"unassigned");
+}
+
+export type SupplierMailSource = {sender:string;subject:string;body:string;mid:string;reply_to:string;refs:string[];sentAt:number|null};
+
+export function referencedThread(source:SupplierMailSource, threads:Record<string,SupplierThread>) {
+  const parents=[...(source.reply_to.match(/<[^<>\s]+>/g)??[]).reverse(), ...[...source.refs].reverse()];
+  for(const parent of parents) {
+    const matches=Object.entries(threads).filter(([,s])=>s.messageId===parent||s.replies.some(r=>r.id===parent));
+    if(matches.length)return matches.length===1?matches[0][0]:"";
+  }
+  return "";
+}
+
+export function appendSupplierReply(thread:SupplierThread,reply:SupplierReply) {
+  if(thread.replies.some(r=>r.id===reply.id))return thread;
+  return {...thread,replies:[...thread.replies,reply].sort((a,b)=>a.receivedAt-b.receivedAt)};
+}
+
+export function replyFromFile(source:SupplierMailSource,thread:SupplierThread):SupplierReply {
+  const body=source.body.trim().replace(/\r\n/g,"\n");
+  const receivedAt=Math.min(source.sentAt??Date.now(),Date.now());
+  return {id:source.mid,sender:source.sender,subject:source.subject,body,receivedAt,answers:extractSupplierAnswers(body,thread.lines)};
+}
+
+export function sampleReply(lines: SupplierLine[], locale: Locale) {
+  return lines.slice(0, Math.max(1, lines.length - 1)).map((l, i) => {
+    const qty = l.needed - l.onHand;
+    const ship = "2026-12-07", eta = "2026-12-12";
+    return l.product + " — " + inSource(locale,
+      "Available quantity: " + qty + ", ship date: " + ship + (i % 2 ? "" : ", ETA: " + eta),
+      "可供 " + qty + " 件，最早发货日 " + ship + (i % 2 ? "" : "，预计到货日 " + eta),
+      "可供 " + qty + " 件，最早出貨日 " + ship + (i % 2 ? "" : "，預計到貨日 " + eta),
+      "Disponibles: " + qty + ", envío: " + ship + (i % 2 ? "" : ", entrega: " + eta));
+  }).join("\n");
+}

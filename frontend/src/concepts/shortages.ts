@@ -1,0 +1,102 @@
+import type { Manufacturer, SupplierAnswer, SupplierLine, SupplierReply, SupplierThread, WorkspaceData } from "./model";
+
+export const DAY = 86400000;
+const shanghaiOffset = 8 * 3600000;
+export const businessDay = (ms:number) => Math.floor((ms + shanghaiOffset)/DAY)*DAY - shanghaiOffset;
+export const dateInShanghai = (ms:number,locale:string,options:Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(locale,{...options,timeZone:"Asia/Shanghai"}).format(ms);
+
+export type ShortageCheck = SupplierLine & {project:string;inquiry:string;checked:number;manufacturerId?:string|null};
+type OrderGap = SupplierLine & {project:string;inquiry:string;stamp:number};
+export type ShortageStage = "unasked"|"waiting"|"replied";
+export type ShortageFilter = "all"|ShortageStage|"closed";
+export type ShortagePeriod = "today"|"week"|"month"|"history";
+export type ShortageRow = {
+  key:string;day:number;product:string;manufacturer?:Manufacturer;tentative:boolean;
+  stage:ShortageStage;orders:Map<string,OrderGap>;available:number|null;ship:string;eta:string;
+  threadId:string;replyId:string;updated:number;unmatched:boolean;
+};
+type MailEvent = {stamp:number;threadId:string;thread:SupplierThread;line:SupplierLine;reply?:SupplierReply;answer?:SupplierAnswer};
+export const orderKey=(project:string,inquiry:string)=>JSON.stringify([project,inquiry]);
+const orderSku=(day:number,project:string,inquiry:string,sku:string)=>JSON.stringify([day,project,inquiry,sku]);
+export function onlyManufacturer(ids:Iterable<string>) {
+  const unique=new Set(ids);
+  return unique.size===1?[...unique][0]:"";
+}
+
+/** A row is one Shanghai day, manufacturer and model. Unassigned models stay within their source order. */
+export function shortageRows(checks:ShortageCheck[],threads:Record<string,SupplierThread>,workspace:WorkspaceData,today:number) {
+  const entries=new Map<string,ShortageRow>(), manufacturers=new Map((workspace.manufacturers??[]).map(m=>[m.id,m]));
+  const mailOwners=new Map<string,string>(), skuContacts=new Map<string,Set<string>>(), events:MailEvent[]=[];
+  for(const [threadId,thread] of Object.entries(threads)){
+    if(thread.manufacturer&&!manufacturers.has(thread.manufacturer.id))manufacturers.set(thread.manufacturer.id,thread.manufacturer);
+    for(const line of thread.lines){
+      events.push({stamp:thread.sentAt,threadId,thread,line});
+      for(const reply of thread.replies){
+        const answers=(businessDay(reply.receivedAt)<today?reply.closedAnswers:undefined)??reply.answers;
+        const answer=answers[line.product];
+        if(answer||!Object.keys(answers).length)events.push({stamp:reply.receivedAt,threadId,thread,line,reply,answer});
+      }
+    }
+  }
+  function rowFor(day:number,manufacturer:Manufacturer|undefined,order:OrderGap,tentative=false){
+    const orderId=orderKey(order.project,order.inquiry);
+    const key=JSON.stringify([day,manufacturer?.id??orderId,order.product]);
+    let row=entries.get(key);
+    if(!row){
+      row={key,day,manufacturer,product:order.product,tentative,stage:"unasked",orders:new Map(),available:null,ship:"",eta:"",threadId:"",replyId:"",updated:0,unmatched:false};
+      entries.set(key,row);
+    }
+    if(!tentative)row.tentative=false;
+    const old=row.orders.get(orderId);
+    if(!old||old.stamp<=order.stamp)row.orders.set(orderId,order);
+    return row;
+  }
+  events.sort((a,b)=>a.stamp-b.stamp);
+  for(const {stamp,threadId,thread,line,reply,answer} of events){
+    const day=businessDay(stamp), m=thread.manufacturer;
+    // Old demo records without a delivery marker retain their original historical behavior.
+    if(day===today&&!thread.delivery)continue;
+    mailOwners.set(orderSku(day,thread.project,thread.inquiry,line.product),m?.id??"");
+    if(m){
+      const skuDay=JSON.stringify([day,line.product]);
+      if(!skuContacts.has(skuDay))skuContacts.set(skuDay,new Set());
+      skuContacts.get(skuDay)!.add(m.id);
+    }
+    const row=rowFor(day,m,{...line,project:thread.project,inquiry:thread.inquiry,stamp:thread.sentAt});
+    if(reply&&answer){
+      if(answer.available!==null)row.available=answer.available;
+      if(answer.ship)row.ship=answer.ship;
+      if(answer.eta)row.eta=answer.eta;
+      row.stage="replied";row.replyId=reply.id;row.unmatched=false;
+    }else if(row.stage==="replied")continue;
+    else {row.stage="waiting";if(reply){row.unmatched=true;row.replyId=reply.id;}}
+    row.updated=stamp;row.threadId=threadId;
+  }
+  const prepared=checks.map(check=>{
+    const day=businessDay(check.checked);
+    const catalog=day===today?workspace.productManufacturers?.[check.product]:check.manufacturerId;
+    const orderContact=mailOwners.get(orderSku(day,check.project,check.inquiry,check.product));
+    const id=catalog||orderContact||"";
+    return {check,day,id,unassignedContact:orderContact===""};
+  });
+  for(const {check,day,id,unassignedContact} of prepared){
+    const contacted=skuContacts.get(JSON.stringify([day,check.product]));
+    const suggested=id||(unassignedContact?"":onlyManufacturer(contacted??[]));
+    rowFor(day,manufacturers.get(suggested),{...check,stamp:check.checked},!id);
+  }
+  return [...entries.values()].sort((a,b)=>b.day-a.day||a.product.localeCompare(b.product)||a.key.localeCompare(b.key));
+}
+
+export function inShortagePeriod(row:ShortageRow,today:number,period:ShortagePeriod) {
+  if(period==="history")return row.day<today;
+  const days=period==="month"?30:period==="week"?7:1;
+  return row.day<=today&&row.day>=today-(days-1)*DAY;
+}
+export function matchesShortageFilter(row:ShortageRow,today:number,filter:ShortageFilter) {
+  return filter==="all"||(filter==="closed"?row.day<today:row.stage===filter);
+}
+export function shortageRoute(id:string):[ShortagePeriod,ShortageFilter] {
+  const [p,f]=id.split(".");
+  return [p==="week"||p==="month"||p==="history"?p:"today",f==="waiting"||f==="replied"||f==="unasked"||f==="closed"?f:"all"];
+}

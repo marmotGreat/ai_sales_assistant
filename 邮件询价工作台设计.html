@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>项目询价与报价 · 首版系统设计</title>
+<style>
+  :root { color-scheme: light; --ink: #181818; --muted: #575757; --line: #d7d7d7; --accent: #222; --pale: #f5f5f5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: white; color: var(--ink); font: 16px/1.65 "Source Sans 3","Microsoft YaHei",system-ui,sans-serif; }
+  main { max-width: 1060px; margin: auto; padding: 40px 30px 54px; }
+  h1,h2,h3,p,ol,ul,table,figure,pre { margin: 0; }
+  h1,h2,h3 { line-height: 1.35; }
+  h1 { font-size: clamp(28px,4vw,42px); }
+  h2 { font-size: 23px; margin-bottom: 10px; }
+  h3 { font-size: 16px; margin: 0 0 6px; }
+  p + p { margin-top: 6px; }
+  header p, .muted { color: var(--muted); }
+  header p { margin-top: 7px; }
+  section { margin-top: 28px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; }
+  a { color: var(--accent); text-underline-offset: .18em; }
+  :is(a,input,summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .flow { list-style: none; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); padding: 0; gap: 8px; }
+  .flow li { border-top: 3px solid var(--accent); background: var(--pale); padding: 12px 14px; }
+  .flow b,.flow span { display: block; }
+  .flow span { font-size: 14px; color: var(--muted); margin-top: 3px; }
+  table { width: 100%; border-collapse: collapse; background: white; }
+  th,td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 12px; }
+  th { color: var(--ink); font-weight: 650; width: 8.7em; }
+  ul { padding-left: 1.35em; }
+  li + li { margin-top: 4px; }
+  .flow li { margin-top: 0; }
+  .example { margin-top: 12px; border: 1px solid var(--line); background: white; border-radius: 9px; overflow: hidden; }
+  figcaption { padding: 9px 16px; background: var(--pale); font-size: 14px; }
+  .panes { display: grid; grid-template-columns: 1fr 1fr; }
+  .panes > div { padding: 14px 16px; min-width: 0; }
+  .panes > div + div { border-left: 1px solid var(--line); }
+  .source { font-size: 14px; color: var(--muted); margin-top: 9px; }
+  .source:first-of-type { margin-top: 0; }
+  .translation { color: var(--muted); font-size: 14px; }
+  .panes p { margin-top: 2px; }
+  .panes .source:not(:first-of-type) { margin-top: 10px; }
+  mark { background: #e8e8e8; padding: 0 .16em; color: var(--ink); border-bottom: 2px solid currentColor; }
+  fieldset { border: 0; margin: 8px 0 0; padding: 0; }
+  legend { font-weight: 650; }
+  label { display: inline-flex; align-items: center; gap: 4px; margin: 4px 10px 4px 0; cursor: pointer; }
+  input,progress { accent-color: var(--accent); }
+  output { display: block; color: var(--ink); margin-top: 6px; font-weight: 650; }
+  .progress-sample { padding: 14px 16px; }
+  .progress-sample label { display: block; cursor: auto; margin: 0; font-weight: 650; }
+  .progress-sample progress { display: block; width: 100%; height: 14px; margin: 8px 0; }
+  .supplier-example img { display: block; width: min(100%, 760px); height: auto; margin: 12px auto; }
+  .supplier-example p { padding: 0 16px 12px; }
+  code,pre { font: .9em/1.55 Consolas,"Courier New",monospace; overflow-wrap: anywhere; }
+  pre { margin: 8px 0; padding: 12px 16px; overflow-x: auto; border-left: 3px solid var(--accent); background: var(--pale); }
+  small { font-size: 14px; }
+  #intake h3 { margin-top: 14px; }
+  #intake table { margin: 8px 0; }
+  #intake .routing th { width: 7em; }
+  #intake details { margin-top: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; }
+  #intake summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+  #intake details > ul { margin-top: 8px; }
+  @media(max-width:680px) {
+    main { padding: 20px 14px 34px; } .flow { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .panes { grid-template-columns: 1fr; } .panes > div + div { border-left: 0; border-top: 1px solid var(--line); }
+    th { width: 5.6em; } th,td { padding: 7px; } h2 { font-size: 20px; }
+  }
+  @media print {
+    body { background: #fff; font-size: 11pt; } main { max-width: none; padding: 0; }
+    nav { display: none; } section { margin-top: 14px; } .example, pre, tr, .flow { break-inside: avoid; }
+    h2 { break-after: avoid; } .flow { grid-template-columns: repeat(4,1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>项目询价与报价</h1>
+    <p>首版系统设计。销售决定项目归属，在项目内核对客户需求。后台向公司指定的数据源查询商品、价格和库存，销售据此出具报价。</p>
+    <nav aria-label="文档章节"><a href="#entry">录入与项目归属</a><a href="#review">项目内核对</a><a href="#verification">实时核验进度</a><a href="#supplier-inquiry">缺货询问厂家</a><a href="#views">三套界面</a><a href="#language">四语规则</a><a href="#intake">邮件与 GPT</a><a href="#data">数据库与 SQL</a></nav>
+  </header>
+
+  <section aria-label="业务工作流">
+    <ol class="flow">
+      <li><b>订单录入</b><span>选择项目，对照邮件或 Excel 原文核对型号和数量，选择本单商品。</span></li>
+      <li><b>选配材质</b><span>选择材质和采购方折扣，购物车显示目录价、折扣金额与折后合计。</span></li>
+      <li><b>库存确认</b><span>逐项核验商品、售价和登记在库量，可按厂家合并询问缺货型号。</span></li>
+      <li><b>报价单</b><span>核对商品与折后金额。在购物车下方可预览报价单和复购。回复草稿可修改，收件人取客户来信的发件人。修改已发送报价的数量会生成新草稿。</span></li>
+    </ol>
+  </section>
+
+  <section id="entry">
+    <h2>三种资料入口，项目归属由销售决定</h2>
+    <table aria-label="资料入口和归属"><tbody>
+      <tr><th scope="row">粘贴正文或清单</th><td>进入「录入采购需求」，选择已有项目或创建项目后，可录入邮件原文、客户需求或多行型号和数量，也可同时添加 Excel。保存原文供定位。</td></tr>
+      <tr><th scope="row">导入 Excel</th><td>项目内可直接选一份或多份工作簿，支持只有附件的询价。根据客户自己的表头语言、列名与顺序识别；列义不清时由销售指定。保留原文件、工作表、行列和单元格地址。</td></tr>
+      <tr><th scope="row">从邮箱收取</th><td>后台分类、提取原文和附件，候选询价进入本人「待归属来信」。可按客户、会话及历史报价提示已有项目。销售选择项目，或点「新建项目」填写名称并确认，再把资料加入项目。AI 识别本身只产生收件记录和提取草稿。</td></tr>
+    </tbody></table>
+    <p>「AI识别录入」先打开邮件列表。点击待归属邮件或它的附件时，立即弹出项目选择，可选择已有项目或创建项目。确认后打开这封邮件的识别结果，已归属邮件直接打开。从邮件进入的订单录入、选配材质、库存核验和报价单都在「AI识别录入」下完成。「房间编辑器」和「录入采购需求」先选项目，从项目详情进入时沿用当前项目。订单录入页显示所属项目。「录入采购需求」也支持搜索型号和从自己的历史报价复购。</p>
+  </section>
+
+  <section id="review">
+    <h2>我的项目 → 具体项目 → 询价与报价</h2>
+    <p>首页「待我处理」汇总本人已归属、需要人工动作的询价，点击直达对应项目的待办。「AI 处理中」单列；已提取、等待选择项目的来信计入「待归属」。三项按当前步骤去重。处理中的资料可先查看原文；项目内的实时查询进度随后台返回自动更新。</p>
+    <p>点击「我的项目」打开项目列表。项目详情展示「客户往来邮件」「供应厂商往来邮件」和「报价单」。两个邮件列表均按时间排序，可以按收到或发出筛选并展开正文。报价单列出本项目的草稿和已发送版本，可打开明细。</p>
+    <p>打开具体询价后，左侧按来源分页签，有正文时显示「邮件正文」，每份 Excel 各占一个页签，多个工作表在附件内切换。右侧展示识别结果。点击型号、数量或描述可定位原文。原语和英文描述都高亮对应的正文片段或 Excel 描述单元格，数量有冲突时可展开「数量差异」。在型号旁勾选商品，在表格上方保存修改或加入购物车。</p>
+    <figure class="example">
+      <figcaption>Casa Norte 项目 · 数量冲突示意。两处证据来自同一项目的邮件和附件。</figcaption>
+      <div class="panes">
+        <div>
+          <h3>两处客户原文</h3>
+          <p class="source">邮件正文 · 第 2 段</p>
+          <p lang="es">Necesitamos <mark>12</mark> mesas MET-WTH-2430.</p>
+          <p class="source">pedido.xlsx · Hoja1!A8:B8</p>
+          <p lang="es">Artículo: MET-WTH-2430 &nbsp; Cantidad: <mark>10</mark></p>
+        </div>
+        <div>
+          <h3>识别结果</h3>
+          <p><strong>MET-WTH-2430</strong> · 重型工作台</p>
+          <p lang="es">Correo: 12 unidades. Excel: 10 unidades.</p>
+          <p class="translation" lang="en">Email: 12 units. Excel: 10 units.</p>
+          <p>当前销售价、可用库存待业务数据源返回。</p>
+          <fieldset><legend>数量冲突</legend>
+            <label><input type="radio" name="qty" value="12">采用正文 12 件</label>
+            <label><input type="radio" name="qty" value="10">采用附件 10 件</label>
+          </fieldset>
+          <output id="review-result" aria-live="polite">待销售确认数量</output>
+        </div>
+      </div>
+    </figure>
+  </section>
+
+  <section id="verification">
+    <h2>库存确认 · 商品、价格与库存核验</h2>
+    <p>从选配材质到报价单，右侧购物车均可直接输入数量或使用加减按钮。改量后折后金额同步更新，库存确认和报价单会按新数量重新核验。窄屏点击「购物车」可从右侧展开。<a href="http://127.0.0.1:8127/concepts/?view=queue&amp;lang=zh-CN&amp;screen=order&amp;project=P-2402&amp;id=I-2402">打开订单录入</a></p>
+    <figure class="example">
+      <figcaption>项目询价详情中的核验进度 · 设计示例</figcaption>
+      <div class="progress-sample">
+        <label for="check-progress">本轮已处理 8 / 12 行</label>
+        <progress id="check-progress" value="8" max="12">8 / 12</progress>
+        <p>6 行已核验可供货 · 1 行已核验缺货 · 1 行接口超时 · 4 行查询中</p>
+      </div>
+    </figure>
+    <p>AI 提取和业务数据核验各有自己的进度。项目进度按本轮实际请求的行数与回执更新，离开页面后后台继续，返回时可接着看。每行分别保留查价和查库存的结果。售价已返回、库存查询超时时，保留售价并显示「库存未知」，可单独重试。可用量返回 0 展示「缺货」。每个结果显示来源、查询时间和源数据更新时间（若有）。</p>
+    <p>PDF 界定可摆放的设备和参考目录价。试点可从同事维护的本地库存表实时读取，字段标为「登记在库量」，同时展示最近维护时间。企业系统接通后展示其返回的商品状态、当前销售价和「可用库存」。正式数据源尚未接通的字段标记「演示」或「未核验」。销售可先存草稿，出具或发送时复查；发生变化时并列显示新旧值，保存本次采用的数值及时间。</p>
+    <h3 id="daily-shortages">缺货信息与数据看板</h3>
+    <p>「供应商库存确认」中的「缺货信息」按厂家、型号及上海日期汇总。库存核验重复执行时更新原条目。同一封询货可勾选多款缺货商品，由销售填写本次收件邮箱。厂家回复后，同日下一笔订单可直接查看可供数量、发货日和到货日。每天 00:00 关闭上一日记录，后续来信按回复日期汇总。数据看板中的数量可以点开查看同一批缺货明细。<a href="http://127.0.0.1:8127/concepts/?view=queue&amp;lang=zh-CN&amp;screen=shortages">查看缺货信息</a> · <a href="http://127.0.0.1:8127/concepts/?view=queue&amp;lang=zh-CN&amp;screen=dashboard">打开数据看板</a></p>
+    <figure class="example supplier-example">
+      <figcaption>数据看板中的缺货指标可以点开查看逐型号明细</figcaption>
+      <img src="frontend/public/concept-previews/shortage-dashboard.png" alt="看板显示同日两条缺货信息，两个型号都已回复。">
+      <img src="frontend/public/concept-previews/shortage-register.png" alt="缺货信息按型号列出订单缺口、厂家可供量、发货日、到货日和原始回信。">
+      <p>这笔示例订单需要 FLO-305PT 10 件、MET-WT-2430 400 件。在库分别为 5 件和 20 件，两行合并询问 5 件和 380 件。<a href="frontend/public/concept-previews/shortage-combined.png">查看本单合并草稿</a></p>
+    </figure>
+    <figure id="supplier-inquiry" class="example supplier-example">
+      <figcaption>从商品型号查到已登记厂家</figcaption>
+      <img src="frontend/public/concept-previews/manufacturer-matching.png" alt="四款示例商品的档案都登记为示例设备厂，厂家编号 MFR-0001。">
+      <p>在「商品与库存」选中型号即可维护所属厂家。新建厂家时系统分配唯一编号，后续商品可以选择同一条厂家记录。<a href="http://127.0.0.1:8127/concepts/?view=queue&amp;lang=zh-CN&amp;screen=suppliers&amp;id=matching">打开厂家归属示例</a></p>
+    </figure>
+    <figure class="example supplier-example">
+      <figcaption>按商品档案中的厂家编号，合并四个型号</figcaption>
+      <img src="frontend/public/concept-previews/supplier-inquiry.png" alt="库存核验列出四款缺货商品。勾选后生成一封含四个型号和各自缺口的邮件，收件邮箱由销售填写。">
+      <p>同一厂家的缺货商品自动合成一封草稿。销售可修改收件人、主题和正文。待关联厂家的型号也能填写本次收件邮箱。首次使用时连接公司的 SMTP 发件邮箱，点击「发送邮件」即可在报价助手内发出。服务器接受后，该封邮件归入项目的「供应厂商往来邮件」。<a href="http://127.0.0.1:8127/concepts/?view=queue&amp;lang=zh-CN&amp;screen=suppliers">打开供应商库存确认</a> · <a href="http://127.0.0.1:8127/concepts/?view=queue&amp;lang=zh-CN&amp;screen=catalog&amp;id=FLO-305PT">维护 FLO-305PT 所属厂家</a></p>
+    </figure>
+    <figure class="example supplier-example">
+      <figcaption>回信按型号展示 · 已答 3 款，1 款待回复</figcaption>
+      <img src="frontend/public/concept-previews/supplier-replies.png" alt="厂家回复了四款中的三款。FLO-305PT 可供 20 件，还差 5 件。另一款到货日期待确认，第四款待回复。">
+      <p>「供应商库存确认」按厂家编号归集各订单。同步收到的厂家来信根据邮件头关联原询货。逐行查看可供数量、最早发货和预计到货，点击状态核对原句。<a href="http://127.0.0.1:8127/concepts/?view=queue&amp;lang=zh-CN&amp;screen=suppliers&amp;id=example">体验四款商品的回信示例</a> · <a href="http://127.0.0.1:8127/concepts/?view=queue&amp;lang=zh-CN&amp;screen=suppliers">打开供应商库存确认</a></p>
+    </figure>
+  </section>
+
+  <section id="views">
+    <h2>三套界面如何承载同一条项目流程</h2>
+    <p>原型默认进入工作台。三套方案共用顶部导航，依次为工作台、我的项目、AI识别录入、房间编辑器、录入采购需求、供应商库存确认、报价记录、数据看板、操作记录。<a href="http://127.0.0.1:8127/concepts/?lang=zh-CN">打开工作台</a> · <a href="http://127.0.0.1:8127/concepts/?lang=zh-CN&amp;screen=projects">打开我的项目</a></p>
+    <table aria-label="三个设计方向"><tbody>
+      <tr><th scope="row">A · 销售工作台</th><td>首页展示本人待办和待归属来信。「AI识别录入」按「待处理」和「已处理」展示，可在列表里筛选项目。尚未归属的邮件在打开时选择项目。</td></tr>
+      <tr><th scope="row">B · 项目图纸</th><td>项目卡展示房间图。点击项目进入往来邮件和报价单。点击「房间编辑器」可在该项目下布置设备、核验商品和库存并生成报价。</td></tr>
+      <tr><th scope="row">C · 流程看板</th><td>按等待归属、后台识别、项目核对、实时查询、待发报价汇总。卡片展开后进入对应项目或归属操作。</td></tr>
+    </tbody></table>
+  </section>
+
+  <section id="activity">
+    <h2>操作记录</h2>
+    <p>选择「开始日期」和「结束日期」，按需填写关键词，再点击「检索」。结果包含首尾两天，并按时间从新到旧排列。两项选同一天即可查单日。「今天」填入当天日期。「检索」右侧的「重置」清空起止日期，点击「检索」应用。「用户操作」可查找归属邮件、修改字段、保存和发送报价等记录。「AI 操作」可查找邮件分类、商品识别和起草厂家询货邮件的记录。<a href="http://127.0.0.1:8127/concepts/?lang=zh-CN&amp;screen=logs">打开操作记录</a></p>
+  </section>
+
+  <section id="language">
+    <h2>界面语言、核对语言和发送语言</h2>
+    <table aria-label="多语言规则"><tbody>
+      <tr><th scope="row">网站</th><td>默认 English，可切换简体中文、繁體中文、Español，记住每位销售的选择。</td></tr>
+      <tr><th scope="row">来信与附件</th><td>保留完整原文。非英语正文和表格文字按各自语言显示「原文＋英文译文」，英语只显示一份。型号、数量和原始单位随原文保留。</td></tr>
+      <tr><th scope="row">回复草稿</th><td>可选择来信语言或英语，编辑正文。收件人取所回复来信的发件人，手工录单时可补填客户邮箱。发送和下载邮件使用选定语言的正文。</td></tr>
+      <tr><th scope="row">最终发送</th><td>客户视角的发送预览只展示来信语言的版本，并按该版本发出。简繁分别保留。正文语言不明确时，由销售选定。未绑定邮箱时可复制该语言的回复，自行发送。</td></tr>
+    </tbody></table>
+  </section>
+
+  <section id="intake">
+    <h2>怎样收件，怎样认出询价</h2>
+    <h3 id="pilot-163">163 邮箱试点</h3>
+    <p>演示服务提供抬头与正文试判。打开后可选择同主题的不同来信，或用报价助手账号登录后粘贴自己的邮件。结果显示新询价、改报价、无需报价或待判断，并附主题或本次正文中的原句。识别方式在页面上标明，公司的 GPT 接口由服务管理员配置。<a href="http://127.0.0.1:8126/mail-pilot.html?lang=zh-CN">打开 163 邮件试判</a></p>
+    <p>真实收件的授权分两步。邮箱持有人在网易网页版开启 IMAP 并生成客户端授权码，再通过报价服务的绑定页面把这个邮箱授权给后台。后台负责每 5 分钟取信。部署在公司服务器时，只需服务器保持运行，销售可从其他电脑登录使用。<a href="https://help.aliyun.com/zh/model-studio/connector/netease-mail">网易 163 邮箱授权步骤（阿里云接入文档）</a></p>
+    <h3>绑定自己的邮箱</h3>
+    <p>销售在「我的邮箱」选择服务商、输入地址。Microsoft 365 和 Google Workspace 用户在服务商的登录页面授权读取本人邮件。公司需先注册应用并配置授权回调，租户有审批要求时由 IT 批准。支持 IMAP 的其他企业邮箱按服务商配置填写收件服务器，通过该服务商支持的 OAuth 或专用授权码连接。后台加密保存凭据，GPT 只接收后续选出的业务内容。<a href="https://learn.microsoft.com/en-us/graph/auth-v2-user">Microsoft 用户授权</a> · <a href="https://developers.google.com/identity/protocols/oauth2/web-server">Google 用户授权</a></p>
+    <p>连接测试成功后显示授权邮箱和可选文件夹。默认监控收件箱。已有报价专用地址或自动路由规则的公司，也可只监控对应的「询价」文件夹或标签，此时其他文件夹的来信需另行导入。建议首次从绑定时刻开始处理，历史补扫另选日期。未绑定时仍可粘贴正文、上传 Excel。</p>
+
+    <h3>每 5 分钟读哪些数据</h3>
+    <p>常驻后台按邮箱和文件夹保存同步位置，关闭网页也能继续收件，服务重启后从上次位置补取。每轮先分批取新增邮件的标识、发件人、主题、会话关系，以及服务商能提供的摘要和附件信息。邮件已被销售打开也会进入筛选。按所属邮箱与邮件唯一标识去重，索引和待处理任务落库后再推进同步位置，后续分类或识别失败可单独重试。</p>
+    <details>
+      <summary>三种服务商的接入细节</summary>
+      <ul>
+        <li><strong>Microsoft 365。</strong> 使用当前用户委托的 <code>Mail.Read</code> 权限。Graph 的 <code>/me/mailFolders/{id}/messages/delta</code> 分页返回邮件变化，保存 <code>@odata.deltaLink</code> 供下轮使用。用稳定邮件 ID 去重，按需取 <code>/me/messages/{id}</code> 的正文和该邮件的附件。<a href="https://learn.microsoft.com/en-us/graph/delta-query-messages">增量接口</a> · <a href="https://learn.microsoft.com/en-us/graph/outlook-immutable-id">稳定 ID</a> · <a href="https://learn.microsoft.com/en-us/graph/api/message-list-attachments?view=graph-rest-1.0">附件权限</a></li>
+        <li><strong>Google Workspace。</strong> 收件使用 <code>gmail.readonly</code>。记录 <code>historyId</code>，按 <code>users.history.list</code> 取新增标识，再按需读取邮件头、正文和 Excel。游标失效时重新建立同步基线，并按监控时段和已处理 ID 对账。<a href="https://developers.google.com/workspace/gmail/api/guides/sync">同步流程</a> · <a href="https://developers.google.com/workspace/gmail/api/auth/scopes">授权范围</a></li>
+        <li><strong>其他企业邮箱。</strong> 用加密的 IMAP 连接监控指定文件夹。按文件夹的 <code>UIDVALIDITY</code> 和已处理 UID 续读，先取邮件头和 MIME 结构，需要时用 <code>BODY.PEEK</code> 读取对应部分并保留原来的已读状态。UID 有效期变化时重新核对。发件另外配置 SMTP 或使用服务商发送接口。<a href="https://datatracker.ietf.org/doc/html/rfc9051">IMAP 协议</a></li>
+      </ul>
+    </details>
+
+    <h3>怎样判断对方是否在请我们报价</h3>
+    <p>第一步用本地规则分流。投递失败回执关联原发送记录，明确的系统回执自动归档。主题中的 RFQ、询价、詢價、cotización，以及已有报价会话、Excel 附件，都是进一步检查的线索。普通主题、陌生发件人和缺少 SKU 的邮件同样有机会进入询价。</p>
+    <p>主题只写「报价单」需要继续看本次正文。如果一封新邮件的主题已经明确要求「请报 6 台 MET-WTH-2430 工作台的价格」，正文只写「详见附件」，可以直接把主题作为索价依据。回复或转发链延用的旧主题需要结合本次来意。</p>
+    <p>第二步针对有询价线索或意图不明的邮件读取本次新增的正文，分开签名和历史引用。正文只说「见附件」时，本地再取 Excel 表名、表头和相关行。云端 GPT 判断谁在向谁询价、要求什么动作，返回分类和可定位的原句或单元格。索价或改价依据明确时生成收件候选及提取草稿；意图不明时留给销售判断。新内容涉及多个事项时逐项判断。</p>
+    <table class="routing" aria-label="邮件分流示例"><tbody>
+      <tr><th scope="row">新询价</th><td>「请报 10 台洗碗机的价格」或表格备注「请贵司填写单价」。保留索价证据、进入待归属列表。目录暂时找不到型号时仍保留客户的需求。</td></tr>
+      <tr><th scope="row">已有报价变更</th><td>原报价会话中写「上次的 10 台改成 12 台，请重报」。提示上次的项目和报价，销售确认归属后在原项目中拟定新版，保留已发版本。</td></tr>
+      <tr><th scope="row">无需报价</th><td>供应商写「附上我司给贵司的报价」，或客户写「已付款，请发货」。记录分类原因。回信只有「谢谢」，下面引用了旧询价，也按本次回复处理。</td></tr>
+      <tr><th scope="row">待判断</th><td>「请见附件」且只有型号和数量，或只问交期、无法区分售前咨询和已下单跟踪。显示理由及原文，销售可一键「转询价」「关联原报价」或「无需报价」。自动归档结果也可找回。</td></tr>
+    </tbody></table>
+
+    <h3>什么时候完整解析 Excel、查询业务数据</h3>
+    <ul>
+      <li>识别为询价、报价修改或销售手动提交时，后台就可逐行抽取。后端保存提交的原始正文、文件和定位信息。GPT 按客户的表头和列顺序提取原文、英译、型号或描述、规格、数量和单位。不同来源的数量冲突保留两处依据。<a href="https://developers.openai.com/api/docs/guides/structured-outputs">OpenAI 结构化输出</a></li>
+      <li>实时核验使用项目上下文。手动录入已有项目归属；自动收件在销售确认归属后采用该项目的客户和仓库。后台对已明确的行调用商品、售价和库存数据源，报价明细引用本轮核验结果。</li>
+      <li>销售确认后使用本人邮箱回到原会话发送。关于发送的授权在启用发件时办理。发送结果不明确时，先核对已发送记录。</li>
+    </ul>
+  </section>
+
+  <section id="data">
+    <h2>现有数据库与自然语言查询</h2>
+    <p><strong>现有数据。</strong> 本地 SQLite 有 6 张业务表。<code>users</code>、<code>sessions</code> 管账号，<code>drafts</code>、<code>layouts</code>、<code>quotes</code> 按销售保存草稿、布局和报价快照，<code>inventory</code> 保存同事共用的库存和到货日。设备目录在 <code>catalog.json</code>，共有 416 条记录、414 个型号，商品筛选在 Python 内存中进行。<a href="backend/server.py">建表代码</a> · <a href="backend/business.py">现有识别与计价</a></p>
+    <p><strong>建议的数据关系。</strong> 新增「项目」和「收件资料」。待归属资料属于收件销售，项目可以为空；销售确认项目后，正式询价必须引用项目。同一项目可有多次询价、布局和报价版本。识别行保留多个原文出处。核验批次按项目、询价与明细行记录数据源、请求状态、响应时间和采用值，管理员通过同一询价追溯各步骤。普通销售只能访问自己的项目和资料。</p>
+    <p><strong>候选查询。</strong> 将 PDF 目录按原条目 ID 导入拟建的 <code>products</code> 表，保留同号配置、单位、目录价和页码。GPT 提取查询条件，后端校验后绑定到只读 SQL。以下查询返回参考商品候选；当下能否出售、卖多少钱、有多少可用库存，由业务数据源在核验环节返回。</p>
+    <pre><code>SELECT p.id, p.sku, p.name, p.price_cents AS list_price_cents
+FROM products AS p
+WHERE p.sku = :sku
+ORDER BY p.id</code></pre>
+    <p>没有型号时按多语别名、品类和标准化尺寸查询。同型号有多种配置时返回候选供销售选择。试点保留模拟折扣与「运费另计」，演示数值标明来源。正式报价快照保存最终采用的商品、单价、数量、库存以及核验时间。</p>
+  </section>
+
+  <section>
+    <h2>上线与验收</h2>
+    <ul>
+      <li>用未绑定邮箱的销售账号，分别在项目内粘贴正文、直接导入 Excel、同时提交正文和两份附件。三条路径都能查看原件、识别结果与项目归属。单独导入 Excel 时直接打开第一份工作表。</li>
+      <li>同步一封西语询价两次，验证仅有一份待归属来信，项目数量不变。销售选定已有项目后，询价出现在该项目中。另一位销售无法查看；管理员能查到谁在何时确认了归属。</li>
+      <li>正文 12 件、表格 10 件时，两处原文均可定位。销售采用 10 件后按 10 件重新查价和库存。故意让一条库存查询超时，进度应如实记录失败，可单独重试；成功返回 0 件的商品显示「缺货」。</li>
+      <li>编辑数量后让上一轮查询稍晚返回，核验结果仍对应新数量。出价或发送前价格、库存有变化时显示新旧值；确认后保存快照。销售在西英双语稿中审核，最终发送西语。</li>
+    </ul>
+    <p>试点前用销售标注的邮件回放分流，分别统计真实询价被误归档、无关邮件被误判为询价、需要人工判断的数量。覆盖四种语言、普通主题、附件询价、供应商报价、已有报价改量，以及同封邮件既催单又询新品的情况。</p>
+  </section>
+</main>
+<script>
+  const result = document.getElementById("review-result");
+  document.querySelectorAll('input[name="qty"]').forEach((input) => {
+    input.addEventListener("change", () => {
+      const quantity = Number(input.value);
+      result.textContent = "已采用 " + quantity + " 件。下一步按此数量查询当前销售价和可用库存（设计示意）。";
+    });
+  });
+</script>
+</body>
+</html>

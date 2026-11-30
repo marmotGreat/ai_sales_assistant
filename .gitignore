@@ -1,0 +1,11 @@
+frontend/.next/
+frontend/out/
+frontend/node_modules/
+frontend/*.tsbuildinfo
+backend/__pycache__/
+backend/data/*.sqlite*
+.private/
+.env
+.env.*
+!.env.example
+output/

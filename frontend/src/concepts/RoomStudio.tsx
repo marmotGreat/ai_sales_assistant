@@ -1,0 +1,312 @@
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowRight, Check, ChevronRight, CircleAlert, Copy, CornerDownLeft, Crosshair, FolderOpen, Frame, Grid2X2, History, Layers, Magnet, Maximize, Minimize, Minus, Plus, Redo2, RotateCw, Save, SlidersHorizontal, Trash2, Undo2, X } from "lucide-react";
+import { Board } from "../components/Planner";
+import { FurnitureSymbol } from "../components/PlanSymbol";
+import { furnitureName, furnitureType, furnitureTypes, planPieces, seatsIn, withPlanPieces } from "../lib/diningFurniture";
+import { clampPiece, empty, fitEntrance, place, roomChecks, uid, usd, type Entrance, type FloorPlan, type Piece } from "../lib/model";
+import { editablePlan, getRoomTemplate, readyMadeRooms, templateRoom, templateItems, type ReadyMadeRoom } from "../lib/readyMadeRooms";
+import { useDesk } from "./context";
+import { LoadingState } from "./LoadingState";
+import RoomSettings from "./RoomSettings";
+import { EquipmentLibrary } from "./EquipmentLibrary";
+import { productName, productUse, seatingLabel } from "../lib/productText";
+import { PlacedItemList } from "./PlacedItemList";
+import { StepBack } from "./StepBack";
+import { labels, presetIndex, useText, type Inquiry, type RoomStep } from "./model";
+
+type Plan=FloorPlan;
+type HistoryState={current:Plan;past:Plan[];future:Plan[]};
+type Phase = Exclude<RoomStep, "project">;
+function planForMode(preset?: ReadyMadeRoom): Plan {
+  return {
+    room: preset ? templateRoom(preset) : { width: 240, depth: 360, door: "bottom", position: 0.5 },
+    items: preset ? templateItems(preset) : [],
+  };
+}
+function phaseFor(plan: Plan): Phase {
+  return planPieces(plan).length || getRoomTemplate(plan.room) ? "layout" : "setup";
+}
+function readPlan(key: string): Plan | null {
+  try {
+    const plan = JSON.parse(localStorage.getItem(key) || "null");
+    return plan?.room?.width > 0 && plan.room.depth > 0 && Array.isArray(plan.items) ? plan : null;
+  } catch { return null; }
+}
+function initialPlan(key: string, projectId: string, saved?: Plan, source?: Plan): Plan {
+  const current = readPlan("lx-plan-v3-" + key);
+  if (current) return editablePlan(current);
+  if (source) return source;
+  const sample = readyMadeRooms[presetIndex(projectId)];
+  const legacy = readPlan("lx-plan-v2-" + key);
+  if (legacy) {
+    // Previous versions cached the untouched furnished example on first visit.
+    const untouched = sample && getRoomTemplate(legacy.room)?.id === sample.id &&
+      !legacy.items.length && legacy.room.door === "bottom" && legacy.room.position === 0.5;
+    if (!untouched || saved) return editablePlan(legacy);
+  }
+  if (saved) return editablePlan({ room: saved.room, items: saved.items });
+  return planForMode();
+}
+export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
+  const d=useDesk(),t=useText(),project=d.project.name;
+  const storageKey = d.scenario?.token + "-" + d.project.id + (source ? "-" + source.id : "");
+  const versions = d.data.layouts.filter(l => l.projectId === d.project.id);
+  const [hist, setHist] = useState<HistoryState>(() => ({
+    current: initialPlan(storageKey, d.project.id, versions[0], source?.floorPlan), past: [], future: [],
+  }));
+  const plan=hist.current,room=plan.room,items=useMemo(()=>planPieces(plan),[plan]),c=d.catalog,ready=Object.keys(c).length>0;
+  const seats=seatsIn(room);
+  const [sel,setSel]=useState(""),[snap,setSnap]=useState(true),[zoom,setZoom]=useState(100);
+  const [side,setSide]=useState<"furniture"|"library"|"layers">("furniture"),[panel,setPanel]=useState<"none"|"saved"|"save">("none"),[name,setName]=useState(project),[full,setFull]=useState(false);
+  const [scale,setScale]=useState(0),[quoting,setQuoting]=useState(false),[quoteError,setQuoteError]=useState("");
+  const submitting=useRef(false),mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false}},[]);
+  const [entrancePreview, setEntrancePreview] = useState<Entrance | null>(null);
+  const [modeRevision, setModeRevision] = useState(0);
+  useEffect(() => {
+    setEntrancePreview(null); setFull(false); setPanel("none");
+  }, [phase]);
+  const setup = phase === "setup";
+  const formId = useId();
+  const steps = useRef<HTMLElement>(null);
+  const preset=getRoomTemplate(room);
+  const chosen=items.find(p=>p.key===sel),product=chosen?c[chosen.product]:undefined;
+  const furnishing=chosen && furnitureType(chosen.product);
+  const issues=useMemo(()=>ready&&!setup?roomChecks({...empty(),...plan},c):[],[plan,c,ready,setup]);
+  const unitPrice=(id:string)=>room.priceSource==="pdf" ? c[id]?.priceCents??0 : d.workspace.stock[id]?.unit??c[id]?.priceCents??0;
+  const nameOf=(id:string)=>{const f=furnitureType(id);return f?furnitureName(f,d.locale):c[id]?productName(c[id],d.locale):id};
+  const sum=plan.items.reduce((n,p)=>n+unitPrice(p.product),0);
+  useEffect(()=>{localStorage.setItem("lx-plan-v3-" + storageKey,JSON.stringify(plan));},[storageKey,plan]);
+  const title=t(...labels.room);
+  const names=[t("Small cafe","小型咖啡馆","小型咖啡館","Cafetería"),t("Diner","休闲餐厅","休閒餐廳","Restaurante"),t("Bar and grill","酒吧餐厅","酒吧餐廳","Bar y parrilla")];
+  function edit(next:Plan){setHist(h=>({current:next,past:[...h.past.slice(-49),h.current],future:[]}));}
+  function undo(){setHist(h=>h.past.length?{current:h.past[h.past.length-1],past:h.past.slice(0,-1),future:[h.current,...h.future]}:h);}
+  function redo(){setHist(h=>h.future.length?{current:h.future[0],past:[...h.past,h.current],future:h.future.slice(1)}:h);}
+  function change(key:string,values:Partial<Piece>){edit(withPlanPieces(room,items.map(p=>p.key===key?clampPiece({...p,...values},room,c):p)));}
+  function add(id:string){if(!furnitureType(id)&&!c[id]?.placeable)return;const p=place(id,items,room,c);edit(withPlanPieces(room,[...items,p]));setSel(p.key);}
+  function remove(){if(!chosen)return;edit(withPlanPieces(room,items.filter(p=>p.key!==sel)));setSel("");}
+  function rotate(){if(chosen)change(sel,{rotation:(chosen.rotation+90)%360});}
+  function duplicate(){if(!chosen)return;const p=clampPiece({...chosen,key:uid(),x:chosen.x+6,y:chosen.y+6},room,c);edit(withPlanPieces(room,[...items,p]));setSel(p.key);}
+  function clearCanvas(){
+    if (!items.length && !preset) return;
+    edit(withPlanPieces({...room,template:undefined},[]));
+    setSel("");setQuoteError("");
+  }
+  function showPhase(next: Phase) {
+    d.openRoom(next,d.project.id,source?.id);
+    steps.current?.scrollIntoView({ block: "nearest" });
+  }
+  function selectPiece(key:string) {
+    if(key && setup){
+      const form=document.getElementById(formId);
+      if(form instanceof HTMLFormElement && !form.reportValidity())return;
+      showPhase("layout");
+    }
+    setSel(key);
+  }
+  function setEntrance(next: Entrance) {
+    if (room.door !== next.door || room.position !== next.position) edit({ ...plan, room: { ...room, ...next } });
+  }
+  function applyMode(mode?: ReadyMadeRoom) {
+    const next = planForMode(mode);
+    const nextItems=planPieces(next);
+    const sameItems = items.length === nextItems.length && items.every((p,i) => {
+      const n=nextItems[i]; return p.key===n.key && p.product===n.product && p.x===n.x && p.y===n.y && p.rotation===n.rotation;
+    });
+    if (!sameItems || room.priceSource !== next.room.priceSource || room.template !== next.room.template || room.width !== next.room.width ||
+        room.depth !== next.room.depth || room.door !== next.room.door || room.position !== next.room.position) {
+      edit(next);
+    }
+    setEntrancePreview(null); setSel(""); setQuoteError(""); setZoom(100);
+    setSide("furniture");
+    setModeRevision(revision => revision + 1);
+    if(mode && setup)showPhase("layout");
+  }
+  function resize(width: number, depth: number) {
+    if (width === room.width && depth === room.depth) return;
+    const bounds = { ...room, width, depth, template: undefined };
+    const resized = { ...bounds, ...fitEntrance(bounds, room.door, room.position) };
+    edit(withPlanPieces(resized, items.map(p => clampPiece(p, resized, c))));
+    setZoom(100); setSel("");
+  }
+  function save(){const when=Date.now(),key=d.project.id;
+    d.setData(prev=>({...prev,layouts:[{name:name.trim(),projectId:key,...plan,when},...prev.layouts],history:{...prev.history,[key]:[...(prev.history[key]||[]),{when,actor:"Alex Morgan",action:"layout",before:project,after:name.trim()+" · "+items.length+" · "+usd(sum)}]}}));setPanel("none");d.announce(t("Layout saved","布局已保存","配置已儲存","Plano guardado"));}
+  async function quote(){
+    if (!plan.items.length || submitting.current) return;
+    submitting.current=true;setQuoting(true);setQuoteError("");
+    try {
+      const {id}=await d.api<{id:string}>("room-order",{project:d.project.id,language:d.locale,...plan});
+      await d.refresh();
+      if (mounted.current) d.openProject(d.project.id,"options",id);
+    } catch(e){if(mounted.current)setQuoteError((e as Error).message);}
+    finally {submitting.current=false;if(mounted.current)setQuoting(false);}
+  }
+  function localIssue(msg:string){const s=msg.split(" ")[0],other=msg.match(/与 (\S+) /)?.[1];
+    if(msg.includes("重叠"))return s+" / "+other+" · "+t("overlap","设备重叠","設備重疊","superposición");
+    if(msg.includes("间距"))return s+" / "+other+" · "+t("gap under 18 in","间距小于 18 in","間距小於 18 in","separación inferior a 18 in");
+    return s+" · "+(msg.includes("边界")?t("outside room","超出房间","超出房間","fuera del plano"):msg.includes("占用")?t("entrance obstructed","遮挡入口","阻擋入口","entrada obstruida"):t("no 36 in route found","未找到 36 in 通道","未找到 36 in 通道","sin paso de 36 in"));}
+  const button=(label:string,Icon:typeof Plus,fn:()=>void,disabled=false)=><button type="button" className="lx-icon" aria-label={label} title={label} onClick={fn} disabled={disabled}><Icon size={16}/></button>;
+  const checks=<div className="lx-checks"><div className="lx-small-head"><b>{t("Space checks","空间检查","空間檢查","Comprobaciones")}</b><span>{issues.length}</span></div>{issues.map((issue,i)=><button key={i} onClick={()=>{const found=items[Number(issue.split(" ")[0].slice(1))-1];if(found)setSel(found.key)}}><CircleAlert size={14}/>{localIssue(issue)}<Crosshair size={13}/></button>)}
+    {!issues.length&&<small><Check size={14}/>{t("No equipment conflicts detected.","未发现设备冲突。","未發現設備衝突。","Sin conflictos en los equipos.")}</small>}</div>;
+  const library = <aside className="lx-palette">
+    <div className="lx-small-head"><b>{t("Tap to add","点击添加","點選新增","Añadir al plano")}</b><Layers size={16}/></div>
+    <div className="lx-segment">
+      <button type="button" aria-pressed={side==="furniture"} className={side==="furniture"?"on":""} onClick={()=>setSide("furniture")}>{t("Furniture","桌椅","桌椅","Mobiliario")}</button>
+      <button type="button" data-room-library aria-pressed={side==="library"} className={side==="library"?"on":""} onClick={()=>setSide("library")}>{t("Equipment","设备","設備","Equipos")}</button>
+      <button type="button" data-room-placed aria-pressed={side==="layers"} className={side==="layers"?"on":""} onClick={()=>setSide("layers")}>{t("Placed","已摆放","已擺放","En plano")} {items.length}</button>
+    </div>
+    {side==="layers" ? <PlacedItemList items={items} catalog={c} selected={sel} onSelect={setSel} unitPrice={id=>furnitureType(id)?null:unitPrice(id)} nameOf={nameOf}/>
+      : side==="library" ? <EquipmentLibrary catalog={c} onAdd={add}/>
+      : <div className="lx-furniture-library">{[true,false].map(booths=><section key={String(booths)}>
+        <h3>{booths?t("Booths","卡座区","卡座區","Bancos"):t("Tables & chairs","餐桌与椅子","餐桌與椅子","Mesas y sillas")}</h3>
+        {furnitureTypes.filter(([id])=>id.startsWith("booth-")===booths).map(([id,f])=><button key={id} type="button" data-add-furniture={id} onClick={()=>add(id)}>
+          <svg aria-hidden="true" viewBox={`-2 -2 ${f.widthIn+4} ${f.depthIn+4}`}><FurnitureSymbol type={f}/></svg>
+          <span><b>{furnitureName(f,d.locale)}</b><small>{f.seats ? f.seats+" "+t("seats","座","座","plazas") : t("Pairs with booth seating","搭配卡座使用","搭配卡座使用","Para combinar con bancos")}</small></span><Plus size={13}/>
+        </button>)}</section>)}</div>}
+  </aside>;
+  const roomStep = t("Room & entrance", "房间与入口", "房間與入口", "Sala y entrada");
+  const layoutStep = t("Equipment layout", "设备布置", "設備配置", "Distribución de equipos");
+  const saveTitle = t("Save layout", "保存布局", "儲存配置", "Guardar plano");
+  const savedTitle = t("Saved layouts", "已存布局", "已存配置", "Planos guardados");
+  const hasLayout = Boolean(items.length);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (panel !== "none" && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [panel]);
+
+  const drawing = <div className="lx-art-column">
+    <div className="lx-artbar">
+      <div className="lx-drawing-title"><Frame size={15}/><b>{t("Floor plan", "平面图", "平面圖", "Plano")}</b></div>
+      <div>
+        {!setup && <select data-room-preset aria-label={t("Room preset","选择房型","選擇房型","Modelo de sala")} value={preset?.id??""} onChange={e=>applyMode(readyMadeRooms.find(p=>p.id===e.target.value))}>
+          <option value="">{t("Custom room","自定义房间","自訂房間","Sala a medida")}</option>{readyMadeRooms.map((p,i)=><option value={p.id} key={p.id}>{names[i]}</option>)}</select>}
+        <button type="button" data-room-undo disabled={!hist.past.length} onClick={undo}><Undo2 size={15}/>{t("Undo","撤销","復原","Deshacer")}</button>
+        {button(t("Redo","重做","重做","Rehacer"), Redo2, redo, !hist.future.length)}
+        {!setup && <button type="button" data-room-clear disabled={!hasLayout} onClick={clearCanvas}><Trash2 size={15}/>{t("Clear canvas","清空画布","清空畫布","Vaciar lienzo")}</button>}
+        <i/>
+        {button(t("Zoom out","缩小","縮小","Alejar"), Minus, () => setZoom(z => z - 25), zoom <= 50)}
+        <button className="lx-zoom" title={t("Fit to view","适应画布","符合畫布","Ajustar")} onClick={() => setZoom(100)}>{zoom}%</button>
+        {button(t("Zoom in","放大","放大","Acercar"), Plus, () => setZoom(z => z + 25), zoom >= 225)}
+        {button(full ? t("Exit focus", "退出专注画布", "離開專注畫布", "Salir del enfoque") : t("Focus canvas","专注画布","專注畫布","Enfocar lienzo"),
+          full ? Minimize : Maximize, () => setFull(!full))}
+      </div>
+    </div>
+    <div className="lx-artboard" key={modeRevision} tabIndex={0} aria-label={title} onKeyDown={e => {
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      else if (!setup && chosen && !e.defaultPrevented) {
+        if (k === "r") { e.preventDefault(); rotate(); }
+        else if (k === "delete" || k === "backspace") { e.preventDefault(); remove(); }
+        else if (k.startsWith("arrow")) {
+          e.preventDefault();
+          const step = e.shiftKey ? 12 : 1;
+          change(sel, { x: chosen.x + (k === "arrowleft" ? -step : k === "arrowright" ? step : 0),
+            y: chosen.y + (k === "arrowup" ? -step : k === "arrowdown" ? step : 0) });
+        }
+      }
+    }}>
+      <div className="lx-sheet-space" style={{ width: Math.max(100, zoom) + "%", height: Math.max(100, zoom) + "%" }}>
+        <div className="lx-sheet" style={{ width: Math.min(100, zoom) + "%", height: Math.min(100, zoom) + "%" }}>
+          {ready && <Board c={c} room={room} items={plan.items} locale={d.locale} sel={sel} snap={snap} onSelect={selectPiece} onScaleChange={setScale}
+            onMove={setup ? undefined : (key, x, y) => change(key, { x, y })}
+            onEntranceChange={setEntrance} onEntrancePreview={setup ? setEntrancePreview : undefined}
+            boardLabels={{ entrance: t("Entrance","入口","入口","Entrada"), plan: title,
+              moveEntrance: t("Drag the entrance along the wall", "按住入口沿墙拖动", "按住入口沿牆拖動", "Arrastra la entrada a lo largo de la pared"),
+              piece: t("item","编号","編號","pieza") }} />}
+        </div>
+      </div>
+    </div>
+    <div className="lx-artfoot">
+      <span><Grid2X2 size={13}/>{t("1 ft grid", "每格 1 ft", "每格 1 ft", "Cuadrícula de 1 ft")}
+        {scale>0&&<span className="lx-room-ruler" data-room-ruler><i style={{width:(scale*60>120?12:60)*scale}}/>{scale*60>120?"1":"5"} ft</span>}</span>
+      {setup && ready && items.length > 0 && <button type="button" data-room-preview-total onClick={() => {
+        const form=document.getElementById(formId);
+        if(form instanceof HTMLFormElement)form.requestSubmit();
+      }}>{seats} {t("seats","座位","座位","plazas")} · {plan.items.length} {t("catalog items","件目录设备","件目錄設備","equipos del catálogo")}<ChevronRight size={14}/></button>}
+      {!setup && <button aria-pressed={snap} onClick={() => setSnap(!snap)}><Magnet size={14}/>{t("Snap","吸附","吸附","Ajuste")} {snap ? "✓" : "–"}</button>}
+    </div>
+  </div>;
+
+  const inspector = <aside className="lx-inspector">
+    <section className="lx-seat-summary"><h2>{t("Seats","座位数","座位數","Plazas")}</h2>
+      <strong data-seat-count>{seats}</strong><small>{seats ? (room.width*room.depth/144/seats).toFixed(1)+" ft² / "+t("seat","座","座","plaza")
+        : (room.width*room.depth/144).toLocaleString(d.locale)+" ft²"}</small></section>
+    <div className="lx-room-total"><small>{t("Equipment subtotal","设备小计","設備小計","Subtotal de equipos")}</small>
+      <strong data-room-total>{usd(sum)}</strong><span>{plan.items.length} {t("catalog items","件目录设备","件目錄設備","equipos del catálogo")}</span></div>
+    {chosen && (product || furnishing) ? <div className="lx-props">
+      <div className="lx-small-head"><b>{t("Selected equipment","选中的设备","所選設備","Equipo seleccionado")}</b><SlidersHorizontal size={15}/></div>
+      <h3 data-selected-type>#{items.indexOf(chosen)+1} · {nameOf(chosen.product)}</h3>
+      {furnishing ? <p>{furnishing.seats} {t("seats","座位","座位","plazas")} · {t("Layout only","仅作布局示意","僅作配置示意","Solo para el plano")}</p>
+        : <><p>{productUse(product!,d.locale)} {seatingLabel(product!,d.locale)}</p><p>{product!.sku} · {usd(unitPrice(product!.id))}</p></>}
+      <div className="lx-property-grid">{(["x","y"] as const).map(k => <label key={k}>
+        {k.toUpperCase()} · in<input type="number" aria-label={k.toUpperCase() + " in"} value={chosen[k]} onChange={e => change(sel, { [k]: Number(e.target.value) })}/>
+      </label>)}</div>
+      <p>{(furnishing??product)!.widthIn} × {(furnishing??product)!.depthIn} in · {chosen.rotation}°</p>
+      <label className="lx-replace-model">{t("Replace model","替换型号","替換型號","Cambiar modelo")}
+        <select data-room-replace value={chosen.product} onChange={e=>change(chosen.key,{product:e.target.value})}>
+          {furnishing ? furnitureTypes.map(([id,f])=><option key={id} value={id}>{furnitureName(f,d.locale)}</option>)
+            : Object.values(c).filter(p=>p.placeable).map(p=><option key={p.id} value={p.id}>{p.sku} · {nameOf(p.id)}</option>)}
+        </select>
+      </label>
+      <div className="lx-hstack">
+        {button(t("Rotate 90°","旋转 90°","旋轉 90°","Girar 90°"), RotateCw, rotate)}
+        {button(t("Duplicate","复制设备","複製設備","Duplicar"), Copy, duplicate)}
+        {button(t("Remove equipment","移除设备","移除設備","Quitar equipo"), Trash2, remove)}
+      </div>
+    </div> : null}
+    {hasLayout && checks}
+    {!plan.items.length && <p className="lx-quote-hint">{t("Add catalog equipment to create a quotation.","从设备库添加商品即可报价。","從設備庫新增商品即可報價。","Añade equipos del catálogo para cotizar.")}</p>}
+    <button className="lx-dark" data-room-quote disabled={quoting||!plan.items.length} onClick={()=>void quote()}>
+      {quoting?<LoadingState/>:<>{t("Create equipment quotation","生成设备报价","建立設備報價","Cotizar equipos")}<ArrowRight size={15}/></>}
+    </button>
+    {quoteError&&<p role="alert" className="lx-form-error">{quoteError}</p>}
+  </aside>;
+
+  return <div className={"lx-room" + (full ? " canvas-focus" : "")}>
+    <div className="lx-room-head"><div className="lx-room-title"><h1>{title}</h1>
+      <button className="lx-project-link" onClick={() => d.openRoom("project",d.project.id)} title={project}>
+        <FolderOpen size={14}/><span>{project}</span>
+      </button></div><div className="lx-hstack">
+      <button onClick={() => setPanel("saved")}><History size={15}/>{savedTitle}</button>
+      <button onClick={() => {
+        const form = document.getElementById(formId);
+        if (setup && form instanceof HTMLFormElement && !form.reportValidity()) return;
+        setName(project); setPanel("save");
+      }}><Save size={15}/>{saveTitle}</button>
+    </div></div>
+    <div className="lx-room-nav">
+      <nav ref={steps} className="lx-plan-steps" aria-label={t("Planning steps","布局步骤","配置步驟","Pasos del plano")}>
+        <button type="button" onClick={()=>d.openRoom("project",d.project.id)}><span>1</span>{t("Project","项目","專案","Proyecto")}</button>
+        <ChevronRight size={14} aria-hidden="true"/>
+        <button type="button" aria-current={setup ? "step" : undefined} onClick={() => {if(!setup)showPhase("setup")}}><span>2</span>{roomStep}</button>
+        <ChevronRight size={14} aria-hidden="true"/>
+        <button type={setup ? "submit" : "button"} form={setup ? formId : undefined} aria-current={!setup ? "step" : undefined}><span>3</span>{layoutStep}</button>
+      </nav>
+      <StepBack room/>
+    </div>
+    {setup ? <div className="lx-setup-grid">
+      <RoomSettings formId={formId} room={room} preview={entrancePreview} names={names}
+        onMode={applyMode}
+        onResize={resize} onEntrance={setEntrance} onNext={() => showPhase("layout")} />
+      {drawing}
+    </div> : <div className="lx-editor-grid">
+      {library}{drawing}{inspector}
+    </div>}
+    {panel !== "none" && <dialog ref={dialog} className="lx-dialog lx-room-dialog"
+      aria-label={panel === "save" ? saveTitle : savedTitle}
+      onCancel={() => setPanel("none")} onClick={e => { if (e.target === e.currentTarget) setPanel("none"); }}>
+      <div><div className="lx-section-head"><h2>{panel === "save" ? saveTitle : savedTitle}</h2>
+        <button onClick={() => setPanel("none")} aria-label={t("Close","关闭","關閉","Cerrar")}><X size={16}/></button></div>
+      {panel === "save" && <form onSubmit={e => { e.preventDefault(); if (name.trim()) save(); }}>
+        <label>{t("Layout name","布局名称","配置名稱","Nombre del plano")}<input autoFocus required maxLength={80} value={name} onChange={e => setName(e.target.value)}/></label>
+        <button className="lx-dark" disabled={!name.trim()}>{t("Save","保存","儲存","Guardar")}</button>
+      </form>}
+      {panel === "saved" && <div className="lx-versions">
+        {!versions.length && <p>{t("Your saved layouts will appear here.","保存的布局会出现在这里。","儲存的配置會出現在這裡。","Aquí aparecerán tus planos guardados.")}</p>}
+        {versions.map((l, i) => <button key={l.when + "-" + i} onClick={() => {
+          const loaded=editablePlan({room:l.room,items:l.items}); edit(loaded); setSel(""); showPhase(phaseFor(loaded)); setSide("furniture"); setPanel("none");
+        }}><Frame size={17}/><span><b>{l.name}</b><small>{l.room.width / 12} × {l.room.depth / 12} ft · {new Date(l.when).toLocaleString(d.locale)}</small></span><CornerDownLeft size={14}/></button>)}
+      </div>}</div>
+    </dialog>}
+  </div>;
+}

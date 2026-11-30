@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>163 mail pilot · Quote Assistant</title>
+  <style>
+    :root{color-scheme:light;--ink:#18241c;--muted:#536257;--pine:#314e39;--line:#d8dfd9;--soft:#eef3ee}
+    *{box-sizing:border-box}body{margin:0;background:#f7f9f7;color:var(--ink);font:16px/1.55 "Source Sans 3","Microsoft YaHei",system-ui,sans-serif}
+    [hidden]{display:none!important}header,main{max-width:1120px;margin:auto;padding:22px 24px}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+    main{padding-bottom:42px}h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,39px);line-height:1.2}h2{font-size:20px}a{color:var(--pine)}
+    .intro{margin:8px 0 20px;color:var(--muted)}.grid{display:grid;grid-template-columns:1.45fr 1fr;gap:18px;align-items:start}
+    section,aside{background:white;border:1px solid var(--line);border-radius:12px;padding:19px;min-width:0}.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    label{display:block;margin:11px 0 3px;font-weight:600}header label{margin:0;font-size:14px}input,select,textarea,button{font:inherit}
+    input,select,textarea{width:100%;padding:8px 10px;border:1px solid #a6b3a8;border-radius:6px;color:var(--ink);background:white}textarea{min-height:138px;resize:vertical}
+    header select{width:auto;margin-left:8px}button{border:1px solid var(--pine);border-radius:6px;padding:8px 15px;background:var(--pine);font-weight:650;color:white;cursor:pointer}
+    button:disabled{opacity:.5;cursor:wait}button,select,input,textarea,a,summary{outline-offset:3px}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #996d1e}
+    .actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px}.actions select{width:auto}.actions label{margin:0}.note{margin-top:11px;color:var(--muted);font-size:14px}
+    #class-name{font-size:24px;margin:8px 0 3px}#basis{margin-top:12px}blockquote{margin:5px 0;padding:8px 12px;background:#fff7dc;border-left:3px solid #b58d37;white-space:pre-wrap;overflow-wrap:anywhere}
+    #english{white-space:pre-wrap;color:var(--muted)}details{margin-top:10px}summary{cursor:pointer;color:var(--pine)}form p{margin-top:7px}form button{margin-top:8px}
+    @media(max-width:720px){header,main{padding:15px 12px}.grid,.cols{grid-template-columns:1fr}.cols{gap:0}section,aside{padding:14px}header select{max-width:110px}}
+  </style>
+  <script defer src="/mail-pilot.js"></script>
+</head>
+<body>
+  <header><a href="/" data-word="home">Quote Assistant</a><label><span data-word="language">Language</span><select id="language"><option value="en">English</option><option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option><option value="es">Español</option></select></label></header>
+  <main>
+    <h1 data-word="title">163 mail pilot</h1>
+    <p class="intro" data-word="intro">Try a sample or paste an incoming message to see the classification and its source.</p>
+    <div class="grid">
+      <section><h2 data-word="message">Incoming message</h2>
+        <label for="sample" data-word="examples">Examples</label><select id="sample"></select>
+        <div class="cols"><div><label for="from" data-word="from">From</label><input id="from" type="text" maxlength="320" autocomplete="off"></div><div><label for="to" data-word="to">To</label><input id="to" type="text" maxlength="320" autocomplete="off" placeholder="@163.com"></div></div>
+        <label for="subject" data-word="subject">Subject</label><input id="subject" type="text" maxlength="500" autocomplete="off">
+        <label for="body" data-word="body">Body, including any quoted history</label><textarea id="body" maxlength="30000" spellcheck="false"></textarea>
+        <div class="actions"><label><span data-word="method">Method</span> <select id="engine"><option value="rules" data-word="rules">Service rules</option><option value="gpt">GPT API</option></select></label><button id="classify" type="button" data-word="classify">Classify</button></div>
+        <p class="note" id="service-state"></p>
+        <details id="account" hidden><summary data-word="login">Sign in to use your own message</summary>
+          <form id="sign-in"><label for="username" data-word="username">Quote Assistant username</label><input id="username" autocomplete="username" maxlength="64" required>
+            <label for="password" data-word="password">Quote Assistant password</label><input id="password" type="password" autocomplete="current-password" required>
+            <button type="submit" data-word="signIn">Sign in</button>
+            <p><a href="/" target="_blank" rel="noopener" data-word="create">Create a Quote Assistant account</a></p>
+          </form>
+        </details>
+        <p class="note" id="notice" role="status"></p>
+      </section>
+      <aside aria-live="polite"><h2 data-word="result">Classification</h2>
+        <p id="class-name"></p><p id="reason"></p>
+        <div id="basis" hidden><small id="source"></small><blockquote id="excerpt"></blockquote><p id="english"></p></div>
+        <p id="origin" class="note"></p>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

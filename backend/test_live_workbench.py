@@ -1,0 +1,208 @@
+import base64
+from contextlib import contextmanager
+from email import policy
+from email.message import EmailMessage
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from werkzeug.exceptions import Conflict
+
+import customer_delivery
+import deepseek_client
+import desk_records
+import live_mail
+import mail_intent
+import prototype_store as store
+import prototype_threads as threads
+from server import app, init_db
+import supplier_delivery
+
+
+ADDRESS="operator@example.test"
+SAMPLE="Please quote 8 FLO-305PT units and 24 MET-WT-2430 units."
+
+
+def message(mid,body=SAMPLE,source="buyer@example.test",parent="",subject="Kitchen request"):
+    mail=EmailMessage()
+    mail["From"],mail["To"],mail["Subject"],mail["Message-ID"]=source,ADDRESS,subject,mid
+    if parent:mail["In-Reply-To"]=parent
+    mail.set_content(body)
+    return mail.as_bytes(policy=policy.SMTP)
+
+
+class Inbox:
+    def __init__(self, raw):
+        self.raw=raw
+        self.epoch=b"100"
+        self.search=[]
+    def response(self,key):
+        return key,[self.epoch if key=="UIDVALIDITY" else str(max(self.raw,default=0)+1).encode()]
+    def uid(self,cmd,*args):
+        if cmd=="SEARCH":
+            self.search.append(args)
+            return "OK",[b" ".join(str(k).encode() for k in self.raw)]
+        uid,fields=int(args[0]),args[1]
+        if "SIZE" in fields:return "OK",[f"1 (UID {uid} RFC822.SIZE {len(self.raw[uid])})".encode()]
+        assert fields=="(BODY.PEEK[])"
+        return "OK",[(b"1 FETCH",self.raw[uid]),b")"]
+    def status(self,*args):
+        return "OK",[f"INBOX (MESSAGES {len(self.raw)} UNSEEN 0)".encode()]
+
+
+class Workbench(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        path=Path(self.tmp.name)
+        self.addCleanup(patch.stopall)
+        patch.dict(os.environ,{"QUOTE_PRIVATE_MODE":"1","QUOTE_OPERATOR_PASSWORD":"test-only-password",
+            "QUOTE_IMAP_ADDRESS":ADDRESS,"QUOTE_PROTOTYPE_DB":str(path/"work.db"),"QUOTE_DEEPSEEK_API_KEY":"unit-test-only"}).start()
+        patch.dict(app.config,{"DBPATH":str(path/"users.db"),"TESTING":True}).start()
+        with app.app_context():init_db()
+        self.scope=store.private_scope()
+        self.headers={"Authorization":"Basic "+base64.b64encode(b"sales:test-only-password").decode(),
+                      "X-Prototype-Token":self.scope}
+        self.client=app.test_client()
+
+    def classify(self):
+        with store.db() as con:
+            rows=con.execute("SELECT content FROM imap_mail WHERE scope=? AND state='queued'",(self.scope,)).fetchall()
+        for row in rows:
+            live_mail.classify_one(self.scope,ADDRESS,row)
+
+    def original_order(self):
+        box=Inbox({10:message("<buyer@example.test>")})
+        live_mail.collect(self.scope,box)
+        result={"kind":"inquiry","why":"ask","source":"body","evidence":SAMPLE,"english":SAMPLE,"engine":"deepseek"}
+        with patch("mail_intent.classify_deepseek",return_value=result):self.classify()
+        data=store.workspace(self.scope)
+        ident=data["imported"][0]["id"]
+        project=store.create_project(self.scope,"Test kitchen")
+        store.assign(self.scope,{"inquiry":ident,"project":project})
+        return ident,project
+
+    def test_private_workspace_requires_login_and_has_no_demo_mail(self):
+        self.assertEqual(401,self.client.get("/concepts/").status_code)
+        self.assertEqual(401,self.client.post("/api/ui-demo",json={}).status_code)
+        self.assertEqual(200,self.client.get("/healthz").status_code)
+        with patch("ui_demo.run_jobs"):
+            data=self.client.post("/api/ui-demo",json={},headers=self.headers).get_json()
+        self.assertEqual((True,self.scope,{}),(data["live"],data["token"],data["events"]))
+        self.assertEqual(ADDRESS,data["inbox"]["address"])
+        self.assertEqual([],store.workspace(self.scope)["projects"])
+        self.assertEqual([],store.workspace(self.scope)["imported"])
+        self.assertEqual(404,self.client.get("/api/ui-demo?action=conversation&inquiry=I-2401",headers=self.headers).status_code)
+        with patch.dict(os.environ,{"QUOTE_IMAP_ADDRESS":"another@example.test"}):
+            self.assertNotEqual(self.scope,store.private_scope())
+            self.assertEqual(404,self.client.get("/api/ui-demo?action=workspace",headers=self.headers).status_code)
+
+    def test_incremental_sync_routes_and_deduplicates_across_uidvalidity(self):
+        ident,project=self.original_order()
+        box=Inbox({10:message("<buyer@example.test>"),11:message("<reply@example.test>","Thanks",parent="<buyer@example.test>")})
+        live_mail.collect(self.scope,box)
+        self.assertEqual(("UID","11:*"),box.search[-1][1:])
+        with patch("mail_intent.classify_deepseek",side_effect=AssertionError("Known thread should be linked")):self.classify()
+        self.assertEqual(2,len(threads.conversation(self.scope,ident)["messages"]))
+        box.epoch=b"101"
+        live_mail.collect(self.scope,box)
+        self.classify()
+        self.assertEqual({"reply":1,"inquiry":1},live_mail.status(self.scope)["counts"])
+        self.assertEqual(2,live_mail.status(self.scope)["total"])
+        self.assertEqual(2,len(live_mail.messages(self.scope,None)["messages"]))
+        self.assertEqual(project,store.workspace(self.scope)["assignments"][ident])
+
+    def test_163_without_uidnext_keeps_old_mail_out_and_picks_up_the_next_delivery(self):
+        class NetEase(Inbox):
+            def response(self, key):
+                if key == "UIDNEXT": return key, [None]
+                if key == "EXISTS": return key, [str(len(self.raw)).encode()]
+                return super().response(key)
+
+            def uid(self, cmd, *args):
+                if cmd == "FETCH" and args == ("*", "(UID)"):
+                    return "OK", [f"1 (UID {max(self.raw)})".encode()]
+                if cmd == "SEARCH" and "SINCE" in args: return "OK", [b""]
+                return super().uid(cmd, *args)
+
+        box = NetEase({100: message("<old@example.test>")})
+        live_mail.collect(self.scope, box)
+        self.assertEqual([], live_mail.messages(self.scope, None)["messages"])
+        box.raw[101] = message("<new@example.test>")
+        live_mail.collect(self.scope, box)
+        self.assertEqual(("UID","101:*"), box.search[-1][1:])
+        self.assertEqual(1,len(live_mail.messages(self.scope, None)["messages"]))
+
+    def test_deepseek_uses_release_alias_and_requires_original_evidence(self):
+        fake={"kind":"inquiry","why":"ask","source":"body","evidence":"old request","english":"Old request"}
+        response={"choices":[{"finish_reason":"stop","message":{"content":json.dumps(fake)}}]}
+        with patch("deepseek_client.request.urlopen",return_value=BytesIO(json.dumps(response).encode())) as rpc:
+            result=mail_intent.classify_deepseek("Kitchen order",SAMPLE+"\n> old request")
+        self.assertEqual("review",result["kind"])
+        req=rpc.call_args.args[0]
+        data=json.loads(req.data)
+        self.assertEqual(("https://api.deepseek.com/chat/completions","deepseek-flash"),(req.full_url,data["model"]))
+        self.assertNotIn("old request",data["messages"][1]["content"])
+
+    def test_server_records_merge_nonoverlapping_changes_and_reject_stale_updates(self):
+        def write(key,quantity,previous=None):
+            return desk_records.save(self.scope,{"changes":[{"section":"orders","key":key,"before":previous,"after":quantity}]})
+        write("order-a",2)
+        write("order-b",5)
+        write("order-a",3,2)
+        with self.assertRaises(Conflict):write("order-a",8,2)
+        with store.db() as con:self.assertEqual({"order-a":3,"order-b":5},desk_records.snapshot(con,self.scope)["records"]["orders"])
+
+    def test_quote_delivery_freezes_attachment_and_does_not_send_twice(self):
+        ident,project=self.original_order()
+        job=store.begin_check(self.scope,{"project":project,"inquiry":ident,"rows":[{"product":"FLO-305PT","qty":8}]})
+        store.advance_checks()
+        payload={"inquiry":ident,"quote":{"id":"Q-LIVE-001","discount":0},"body":"Quotation attached.","job":job["id"],"to":"buyer@example.test"}
+        sent=[]
+        class Transport:
+            def send_message(self,msg):sent.append(msg)
+        @contextmanager
+        def deliver(_box):yield Transport()
+        box=supplier_delivery.Mailbox(ADDRESS,"smtp.example.test",465,"tls",ADDRESS,"test")
+        with patch.object(supplier_delivery,"account",return_value=box),patch.object(supplier_delivery,"connection",deliver):
+            one=customer_delivery.send(self.scope,payload,"quote")
+            two=customer_delivery.send(self.scope,payload,"quote")
+        self.assertEqual(one["mid"],two["mid"])
+        self.assertEqual(1,len(sent))
+        self.assertEqual(ADDRESS,sent[0]["From"])
+        self.assertEqual("buyer@example.test",str(sent[0]["To"]))
+        self.assertEqual(payload["body"],sent[0].get_body().get_content().strip())
+        pdf=next(sent[0].iter_attachments()).get_payload(decode=True)
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        self.assertEqual(pdf,threads.quote_file(self.scope,{"inquiry":ident,"quote":{"id":"Q-LIVE-001"},"sent":True})[0])
+        self.assertEqual("<buyer@example.test>",sent[0]["In-Reply-To"])
+
+    def test_shortages_use_verified_rows_and_replies_match_recipient(self):
+        ident,project=self.original_order()
+        sku1,sku2="FLO-305PT","MET-WT-2430"
+        manufacturer=store.assign_manufacturer(self.scope,{"name":"Manufacturer","products":{sku1:"",sku2:""}})["id"]
+        job=store.begin_check(self.scope,{"project":project,"inquiry":ident,"rows":[{"product":sku1,"qty":8},{"product":sku2,"qty":24}]})
+        store.advance_checks();store.advance_checks()
+        lines=[{"product":sku1,"needed":8,"onHand":5},{"product":sku2,"needed":24,"onHand":20}]
+        payload={"project":project,"inquiry":ident,"job":job["id"],"manufacturer":manufacturer,"lines":lines,"language":"en"}
+        with patch.object(deepseek_client,"json_chat",return_value={"subject":"Availability","opening":"Please confirm stock.","closing":"Thanks."}):
+            draft=supplier_delivery.draft(self.scope,payload)
+        self.assertIn(sku1+" × 3\n"+sku2+" × 4",draft["body"])
+        self.assertNotIn("to",draft)
+        mid="<supplier-out@example.test>"
+        mail={**draft,"project":project,"inquiry":ident,"messageId":mid,"to":"factory@example.test","lines":lines,"replies":[]}
+        with store.db() as con:
+            con.execute("INSERT INTO supplier_deliveries VALUES(?,?,?,?,?,?,?,?,?)",
+                        (self.scope,mid,1,manufacturer,project,ident,store.timestamp(),"sent",store.dump(mail)))
+        live_mail.collect(self.scope,Inbox({12:message("<supplier-reply@example.test>",sku1+" available 3","factory@example.test",mid)}))
+        with patch("mail_intent.classify_deepseek",side_effect=AssertionError):self.classify()
+        delivery=store.workspace(self.scope)["supplierDeliveries"][mid]
+        self.assertEqual(1,len(delivery["replies"]))
+        self.assertEqual("factory@example.test",delivery["replies"][0]["sender"])
+
+
+if __name__=="__main__":unittest.main()
