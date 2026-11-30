@@ -192,15 +192,20 @@ class Workbench(unittest.TestCase):
         box = Inbox({10: message("<compound@example.test>", body)})
         expected = [("commercial chairs", 20), ("tables", 5), ("refrigerated prep tables", 2)]
         response = {"items": [dict(line=0,label=name,itemText=f"{n} {name}",quantity=n,quantityText=str(n)) for name,n in expected]}
+        response["items"][0]["recommendedFamily"] = "Not in the catalog"
+        response["items"][1]["recommendedFamily"] = "Work Table, Heavy-duty"
         with patch.object(deepseek_client, "json_chat", return_value=response) as model:
             live_mail.collect(self.scope, box)
             live_mail.extract_pending(self.scope)
         self.assertEqual(model.call_count, 1)
-        self.assertEqual(model.call_args.args[1], {"lines":[{"line":0,"text":body}]})
+        self.assertEqual(model.call_args.args[1]["lines"], [{"line":0,"text":body}])
+        self.assertIn("Glass Rack Station", model.call_args.args[1]["catalogFamilies"])
         inquiry, = store.workspace(self.scope)["imported"]
         document, = inquiry["docs"]
         self.assertEqual(inquiry["recognition"]["count"], 3)
         self.assertEqual([(e["label"], e["qty"]) for e in document["extracted"]], expected)
+        self.assertIsNone(document["extracted"][0]["recommendedFamily"])
+        self.assertEqual(document["extracted"][1]["recommendedFamily"], "Work Table, Heavy-duty")
         for e in document["extracted"]:
             start, end = e["qtyAt"]["range"]
             self.assertEqual(body[start:end], str(e["qty"]))

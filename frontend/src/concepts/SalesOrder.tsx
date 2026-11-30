@@ -82,7 +82,7 @@ export function SalesOrder({q}:{q:Inquiry}){
     { key: "category", label: t("Type","类型","類型","Tipo") },
     { key: "description", label: t("Description","描述","描述","Descripción"), note: langNames[doc.lang] },
     ...(doc.lang === "en" ? [] : [{ key: "english", label: t("Description","描述","描述","Descripción"), note: "English" }]),
-    { key: "amount", label: t("Source amount","原文金额","原文金額","Importe original"), note: "USD" },
+    { key: "recognitionType", label: t("Recognition type","识别类型","辨識類型","Tipo de identificación") },
     { key: "total", label: t("Catalog total","目录价小计","目錄價小計","Total de catálogo"), note: "USD" },
   ];
   const tag=(i:number)=>docs[i].name||t("Email","邮件正文","郵件正文","Correo");
@@ -190,14 +190,13 @@ export function SalesOrder({q}:{q:Inquiry}){
       empty={!visible.length ? t("No product lines found in this source.","当前来源尚未识别到商品行。","此來源尚無辨識出的商品列。","No se han encontrado productos en esta fuente.") : undefined}>
     {visible.map(({item,ev})=>{
       const p=d.catalog[item.product];
-      const keys=correctionKeys(item.key,tab,doc.lang);
+      const keys=correctionKeys(item.key,doc.lang);
       const override=(key:string)=>typeof edits?.[key]==="string"?String(edits[key]):"";
       const descriptionSource=ev.description?ev:item.evidence.find(e=>e.description&&docs[e.at.tab].lang===doc.lang)??ev;
       const descr=override(keys.description)||(p?catalogDescription(p,doc.lang):descriptionSource.description||ev.quote);
       const english=override(keys.english)||(p?catalogDescription(p,"en"):"");
       const typeOverride=override(keys.category)||p?.category||"";
-      const amount=edits?.[keys.amount],reference=typeof amount==="number"?amount:null;
-      const initial={model:item.product,qty:item.qty?.toString()??"",category:typeOverride,description:descr,english,amount:reference===null?"":(reference/100).toFixed(2)};
+      const initial={model:item.product,qty:item.qty?.toString()??"",category:typeOverride,description:descr,english};
       const key=draftKey({tab,sheet:sheetNo,item:item.key});
       const session:EditSession=drafts[key]??{item:item.key,tab,sheet:sheetNo,language:doc.lang,initial,values:initial,
         previous:Object.fromEntries(Object.entries(keys).map(([name,k])=>[name,edits?.[k]??null]))};
@@ -206,7 +205,7 @@ export function SalesOrder({q}:{q:Inquiry}){
       const conflict=new Set(item.options.map(o=>o.qty)).size>1;
       return <RecognitionEditor key={key} formId={formId} tableId={resultId} columnCount={columns.length} session={session}
         changed={!!drafts[key]} busy={working} saving={saving===key}
-        candidates={item.choices} categories={categories} sourceModel={ev.label} sourceQty={ev.qty}
+        candidates={item.choices} exactProduct={item.exactProduct} categories={categories} sourceModel={ev.label} sourceQty={ev.qty}
         onLocate={field=>{
           const target=anchors[field];
           const otherSource=target.tab!==tab||(target.sheet??0)!==sheetNo;

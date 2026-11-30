@@ -76,6 +76,27 @@ test("a stored extraction can be matched alongside a new description without a q
 
 const compound="Quote 20 commercial chairs, 5 tables and 2 refrigerated prep tables";
 const requested=[["commercial chairs",20],["tables",5],["refrigerated prep tables",2]];
+test("recommendations keep source evidence and are distinct from catalog model matches",()=>{
+  const glass="stands to hold racks of clean drinking glasses";
+  const row=text(glass)[0];
+  assert.equal(row.label,glass);
+  assert.deepEqual(row.choices,["MET-UBGR-242","MET-UBGR-243"]);
+  assert.equal(row.exactProduct,"");
+  const chair=text("commercial chairs")[0];
+  assert.deepEqual(chair.choices,[]);
+  assert.equal(chair.product,"");
+  assert.equal(text("2 MET-UBGR-242")[0].exactProduct,"MET-UBGR-242");
+  const modeled=(label,family)=>{
+    const e={...row.evidence[0],key:label.toUpperCase(),label,description:label,recommendedFamily:family};
+    return demands([{kind:"text",extractionVersion:2,extracted:[e]}],{},catalog)[0];
+  };
+  const recommended=modeled("support for clean glassware","Glass Rack Station");
+  assert.deepEqual(recommended.choices,row.choices);
+  assert.equal(recommended.product,"");
+  assert.deepEqual(modeled("refrigerated equipment","Glass Rack Station").choices,[]);
+  assert.deepEqual(modeled("cup support","invented family").choices,[]);
+  assert.deepEqual(modeled("cup support",null).choices,[]);
+});
 const values=rows=>rows.map(r=>[r.label,r.qty]);
 
 test("one sentence identifies three quantities independently of any catalog match",()=>{

@@ -27,7 +27,12 @@ PROMPT = (
     "Include products described only by name, even without a model "
     "number or catalog match. Never borrow a neighboring item's count or use a dimension as a count. "
     "Never infer a purchase from a shipping address, signature or price. Return an empty "
-    "array if no equipment is mentioned. Do not classify the email or write a reply."
+    "array if no equipment is mentioned. Do not classify the email or write a reply. "
+    "For each item without a verified model, also give recommendedFamily: a single name copied exactly "
+    "from catalogFamilies if its function fits the request, otherwise null. Use the purpose of the item "
+    "in context, not just a shared word. For example, a stand supporting racks of clean drinking glasses "
+    "can be a Glass Rack Station. Do not substitute a different function or disregard a required feature. "
+    "Keep the source label and quantity even if no family fits. Never invent models, prices or stock."
 )
 MODEL_CODE = re.compile(r"(?:MET|FLO|LIT)-[A-Z0-9]+(?:-[A-Z0-9]+)*(?:#\d+)?", re.I)
 
@@ -59,7 +64,8 @@ def source_location(text, start, length, tab, index):
 
 
 def model_evidence(lines, tab):
-    result = deepseek_client.json_chat(PROMPT, {"lines": lines}, max_tokens=2400)
+    families = sorted({p["name"] for p in store.PRODUCTS})
+    result = deepseek_client.json_chat(PROMPT, {"lines": lines, "catalogFamilies": families}, max_tokens=2400)
     values = result.get("items")
     if not isinstance(values, list):
         raise deepseek_client.ModelError("提取服务返回的商品格式无效。")
@@ -100,8 +106,12 @@ def model_evidence(lines, tab):
                 qty = None
             else:
                 qty_at = source_location(original, start+counted.start(), len(excerpt), tab, index)
-        evidence.append({"key": label.upper(), "label": label, "description": label, "qty": qty,
-                         "at": at, "qtyAt": qty_at, "descriptionAt": at, "quote": original})
+        field = {"key": label.upper(), "label": label, "description": label, "qty": qty,
+                 "at": at, "qtyAt": qty_at, "descriptionAt": at, "quote": original}
+        if "recommendedFamily" in item:
+            family = item["recommendedFamily"]
+            field["recommendedFamily"] = family if family in families else None
+        evidence.append(field)
     return evidence
 
 
@@ -129,8 +139,6 @@ def checked_model_fields(lines, rules, tab):
                 row.update(description=rule["description"], descriptionAt=rule["descriptionAt"])
         accepted[anchor].append(row)
     for anchor, explicit in counted.items():
-        if len(explicit)<2:
-            continue
         for rule in explicit:
             start, end = rule["at"]["range"]
             if not any(e["at"]["range"][0]<end and start<e["at"]["range"][1] for e in accepted[anchor]):

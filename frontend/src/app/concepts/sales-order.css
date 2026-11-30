@@ -135,12 +135,13 @@
   margin-inline: calc(-1 * clamp(15px, 1.6vw, 25px));
   border-block: 1px solid var(--line);
 }
-.so-recognition .recognition-table { min-width: 565px; }
-.so-recognition .recognition-table:has(.rec-col-english) { min-width: 675px; }
+.so-recognition .recognition-table { min-width: 644px; }
+.so-recognition .recognition-table:has(.rec-col-english) { min-width: 754px; }
 .so-recognition .rec-col-model { width: 165px; }
 .so-recognition .rec-col-qty { width: 62px; }
 .so-recognition .rec-col-category { width: 98px; }
-.so-recognition .rec-col-amount { width: 76px; }
+.so-recognition .rec-col-recognitionType { width: 155px; }
+.rec-recognition-type small { display: block; margin-top: 4px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
 .so-recognition .rec-col-total { width: 84px; }
 .studio .recognition-table th, .studio .recognition-table th small { font-family: var(--sans); }
 .studio .recognition-table td { border-inline-end: 1px solid #eef0eb; }
@@ -162,8 +163,8 @@
   align-self: stretch; min-height: 0; width: 100%;
   padding: 0; border: 0; background: transparent; color: #676e63;
 }
-.rec-linked-value input[type=number], .recognition-table [data-correct-field=amount] { appearance: textfield; }
-.rec-linked-value input::-webkit-inner-spin-button, .recognition-table [data-correct-field=amount]::-webkit-inner-spin-button { appearance: none; }
+.rec-linked-value input[type=number] { appearance: textfield; }
+.rec-linked-value input::-webkit-inner-spin-button { appearance: none; }
 .studio .recognition-table .rec-amount { padding-top: 13px; font-variant-numeric: tabular-nums; }
 .rec-amount .so-line-total { font-size: 13px; }
 .studio .rec-amount small { display: block; margin-top: 3px; font-size: 10px; }

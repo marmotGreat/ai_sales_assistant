@@ -66,6 +66,7 @@ function readDimensions(input: string, reference?: Product) {
 }
 
 const aliases: [RegExp, string][] = [
+  [/\b(?:stands? to hold )?racks? (?:of|for) (?:clean )?(?:drinking )?glasses\b/g, "glass rack station"],
   [/酒瓶(?:展示|陈列|陳列)?架|(?:展示|陈列|陳列|摆放|擺放|放)酒瓶(?:的)?(?:架子?)?/g, "liquor display"],
   [/重型(?:不[锈鏽][钢鋼])?(?:备餐|備餐)?工作[台臺檯]|heavy[- ]duty prep tables?/g, "heavy duty work table"],
   [/工作[台臺檯桌]|操作[台臺檯]|(?:备餐|備餐)[台臺檯]|prep tables?/g, "work table"],

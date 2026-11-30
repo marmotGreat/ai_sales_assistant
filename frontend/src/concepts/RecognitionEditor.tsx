@@ -5,9 +5,9 @@ import { useDesk } from "./context";
 import { useText, type SourceLang } from "./model";
 import { categoryName } from "./ordering";
 import CatalogModelSelect from "../components/CatalogModelSelect";
-import { catalogDescription } from "../lib/productText";
+import { catalogDescription, productName } from "../lib/productText";
 
-type Values = {model:string;qty:string;category:string;description:string;english:string;amount:string};
+type Values = {model:string;qty:string;category:string;description:string;english:string};
 type Field = keyof Values;
 type Scalar = string | number | null;
 export type Corrections = Partial<Record<Field,{value:Scalar;before:Scalar;expected:unknown}>>;
@@ -16,9 +16,9 @@ export type EditSession = {
   initial:Values; values:Values; previous:Partial<Record<Field,unknown>>;
 };
 
-export function correctionKeys(item:string, tab:number, language:SourceLang):Record<Field,string> {
+export function correctionKeys(item:string, language:SourceLang):Record<Field,string> {
   return {model:"sku:"+item,qty:"qty:"+item,category:"category:"+item,description:`description:${language}:${item}`,
-    english:"description:en:"+item,amount:`sourceAmount:${tab}:${item}`};
+    english:"description:en:"+item};
 }
 
 function storedValue(field:Field, input:string):Scalar {
@@ -26,7 +26,6 @@ function storedValue(field:Field, input:string):Scalar {
   if(!value)return null;
   if(field==="model")return value.toUpperCase();
   if(field==="qty")return Number(value);
-  if(field==="amount")return Math.round(Number(value)*100);
   return value;
 }
 
@@ -35,9 +34,6 @@ export function correctionsFor({values,initial,language,previous}:EditSession,ca
   for(const field of Object.keys(values) as Field[]){
     if(field==="english"&&language==="en")continue;
     const value=storedValue(field,values[field]),before=storedValue(field,initial[field]);
-    if(field==="amount"&&value!==null&&(typeof value!=="number"||!Number.isSafeInteger(value)||value<0||value>999999999999||Number(values.amount)!==value/100)){
-      throw Error(t("Enter a nonnegative amount with up to two decimal places.","原文金额须为非负数，最多保留两位小数。","原文金額須為非負數，最多保留兩位小數。","Introduce un importe no negativo con hasta dos decimales."));
-    }
     if(value===before)continue;
     if(field==="model"&&(typeof value!=="string"||!catalog[value])){
       throw Error(t("Choose a model from the price book.","请选择价目表中已有的型号。","請選擇價目表已有的型號。","Elige un modelo del catálogo."));
@@ -50,15 +46,28 @@ export function correctionsFor({values,initial,language,previous}:EditSession,ca
   return changes;
 }
 
-export function RecognitionEditor({session,changed,busy,saving,candidates,categories,sourceModel,sourceQty,onChange,onLocate,
+export function RecognitionEditor({session,changed,busy,saving,candidates,exactProduct,categories,sourceModel,sourceQty,onChange,onLocate,
   formId,tableId,columnCount,selection,children}:{
-  session:EditSession;changed:boolean;busy:boolean;saving:boolean;candidates:string[];categories:string[];
+  session:EditSession;changed:boolean;busy:boolean;saving:boolean;candidates:string[];exactProduct:string;categories:string[];
   sourceModel:string;sourceQty:number|null;onChange:(s:EditSession)=>void;onLocate:(field:"model"|"qty"|"description")=>void;
   formId:string; tableId:string; columnCount:number; selection:ReactNode; children?:ReactNode;
 }){
   const d=useDesk(),t=useText(),detailsId=useId(),[expanded,setExpanded]=useState(false);
   const {values,language}=session;
   const selected=d.catalog[values.model.trim().toUpperCase()];
+  const exact=!!selected && selected.id===exactProduct;
+  const first=d.catalog[candidates[0]];
+  const sameFamily=first && candidates.every(id=>d.catalog[id]?.name===first.name);
+  const compareWidths=sameFamily && candidates.length===2 &&
+    candidates.every(id=>d.catalog[id].widthIn!=null) && first.widthIn!==d.catalog[candidates[1]].widthIn;
+  const options=candidates.slice(0,2).map(id=>compareWidths ? id+" ("+d.catalog[id].widthIn+"″)" : id).join(" / ");
+  const suggestion=!first
+    ? t("No catalog candidate. Ask for the manufacturer's model or spec sheet.","目录中暂无合适型号，建议向客户索取厂家型号或规格表。","目錄中暫無合適型號，建議向客戶索取廠家型號或規格表。","Sin candidato. Solicita el modelo del fabricante o la ficha técnica.")
+    : sameFamily
+      ? productName(first,d.locale)+" · "+options+(candidates.length>2?" …":"")+" · "+
+        (compareWidths?t("Which width fits?","请确认需要哪种宽度。","請確認需要哪種寬度。","¿Qué ancho necesitas?")
+          :t("Confirm size and configuration.","请确认尺寸和配置。","請確認尺寸和配置。","Confirma medidas y configuración."))
+      : t("Several product families fit. Confirm use and dimensions before selecting a model.","有多个可能的品类，建议先确认用途和尺寸再选型。","有多個可能的品類，建議先確認用途和尺寸再選型。","Hay varias familias posibles. Confirma el uso y las medidas.");
   const category = values.category || selected?.category;
   const count=Number(values.qty),total=selected&&Number.isSafeInteger(count)&&count>0?selected.priceCents*count:null;
   const locateModel=t("Locate original model","定位原文型号","定位原文型號","Ver modelo original");
@@ -103,8 +112,11 @@ export function RecognitionEditor({session,changed,busy,saving,candidates,catego
         onFocus={locateDescription} onClick={locateDescription} onChange={e => set("description", e.target.value)}/></td>
       {language !== "en" && <td><textarea {...fieldProps("english")} lang="en" rows={2} maxLength={500}
         value={values.english} onFocus={locateDescription} onClick={locateDescription} onChange={e => set("english", e.target.value)}/></td>}
-      <td><input {...fieldProps("amount")} type="number" min="0" max="9999999999.99" step=".01"
-        value={values.amount} placeholder="—" onChange={e => set("amount", e.target.value)}/></td>
+      <td className="rec-recognition-type"><strong>{exact
+        ? t("Exact match","精准匹配","精準匹配","Coincidencia exacta")
+        : t("AI recommendation","AI推荐","AI推薦","Sugerencia de IA")}</strong>
+        {!exact && <small>{suggestion}</small>}
+      </td>
       <td className="rec-amount"><b className="so-line-total">{total === null ? "—" : usd(total)}</b>
         {total !== null && selected && <small>{count} × {usd(selected.priceCents)}</small>}
       </td>

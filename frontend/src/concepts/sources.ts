@@ -30,8 +30,8 @@ export function sources(q:Inquiry):DocumentSource[]{
   });
   return [mail,...books];
 }
-export type Evidence={key:string;label:string;description?:string;specs?:string;qty:number|null;at:SourceFocus;qtyAt:SourceFocus;descriptionAt:SourceFocus;quote:string};
-export type Demand={key:string;label:string;product:string;choices:string[];qty:number|null;options:{tab:number;qty:number}[];evidence:Evidence[]};
+export type Evidence={key:string;label:string;description?:string;specs?:string;recommendedFamily?:string|null;qty:number|null;at:SourceFocus;qtyAt:SourceFocus;descriptionAt:SourceFocus;quote:string};
+export type Demand={key:string;label:string;product:string;exactProduct:string;choices:string[];qty:number|null;options:{tab:number;qty:number}[];evidence:Evidence[]};
 export function demands(docs:DocumentSource[],edits:Record<string,unknown>,catalog:Catalog):Demand[]{
   const match=createCatalogMatcher(Object.values(catalog));
   const fields=docs.flatMap((doc,tab)=>{
@@ -65,18 +65,23 @@ export function demands(docs:DocumentSource[],edits:Record<string,unknown>,catal
   return Array.from(grouped,([key,evidence])=>{
     const label=evidence[0].label;
     const hints=[...new Set(evidence.flatMap(e=>[e.description===label?undefined:e.description,e.specs]).filter(Boolean))].join(" ");
-    const choices=match(label,hints);
+    const direct=match(label,hints);
+    const explicit=!!catalog[label.trim().toUpperCase()];
+    const family=evidence.find(e=>e.recommendedFamily!==undefined)?.recommendedFamily;
+    const choices=explicit||family===undefined ? direct : family
+      ? match(label,hints+" "+family).filter(id=>catalog[id].name===family) : [];
     const selected=edits["sku:"+key];
     const first=catalog[choices[0]];
     const sameFamily=first&&choices.every(id=>catalog[id].category===first.category&&catalog[id].name===first.name);
     const product=typeof selected==="string"&&catalog[selected]?selected:
-      first&&(catalog[key]||sameFamily)?first.id:"";
+      first&&(explicit||sameFamily&&(choices.length===1||family===undefined))?first.id:"";
+    const exactProduct=explicit&&choices.length===1?choices[0]:"";
     const sums=new Map<number,number|null>();
     evidence.forEach(e=>{const existing=sums.get(e.at.tab);sums.set(e.at.tab,existing===null||e.qty===null?null:(existing||0)+e.qty);});
     const options=Array.from(sums,([tab,qty])=>({tab,qty})).filter((x):x is {tab:number;qty:number}=>x.qty!==null);
     const distinct=new Set(options.map(x=>x.qty));
     const selectedQty=edits["qty:"+key];
-    return {key,label:evidence[0].label,choices,product,evidence,options,qty:typeof selectedQty==="number"?selectedQty:
+    return {key,label:evidence[0].label,choices,product,exactProduct,evidence,options,qty:typeof selectedQty==="number"?selectedQty:
       distinct.size===1&&options.length===sums.size?options[0].qty:null};
   });
 }

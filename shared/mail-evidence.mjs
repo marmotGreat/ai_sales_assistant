@@ -122,7 +122,8 @@ function partEvidence(part,start,line,at,match,inList){
   const label=(prefix?.[2]||suffix?.[1]||suffix?.[3]||request).trim();
   const group=suffix?.[4]?4:suffix?2:1;
   const captured=prefix||suffix||embedded;
-  const named=(inList||requestLead.test(unmarked))&&namesEquipment(label);
+  const shortName=/^[\p{L}-]+(?:\s+[\p{L}-]+){0,3}$/u.test(label);
+  const named=(inList||requestLead.test(unmarked)||shortName)&&namesEquipment(label);
   if(!captured&&(mailBoilerplate.test(label)||!(named||match?.(label).length)))return [];
   const descIndex=prefix?prefix.indices[2][0]:0;
   const descriptionAt=tokenAt(requestStart+request.indexOf(label,descIndex),label);
