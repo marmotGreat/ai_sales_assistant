@@ -1,6 +1,6 @@
-import { combined, lineNet, type CartRow, type Catalog, type FloorPlan, type Product } from "../lib/model";
+import { combined, lineNet, type CartRow, type Catalog, type FloorPlan } from "../lib/model";
 import { useDesk, type Desk } from "./context";
-import { inSource, type Buyer, type DemoQuote, type Inquiry, type Locale, type OrderDraft, type OrderLine, type Text } from "./model";
+import type { Buyer, DemoQuote, Inquiry, OrderDraft, OrderLine, Text } from "./model";
 import { demands, sources, type Demand } from "./sources";
 
 export const buyerTypes: Record<Buyer,{rate:number;label:Text}> = {
@@ -93,19 +93,3 @@ export async function recordReview(d:Desk,q:Inquiry,items:Demand[]){
 }
 
 export { categoryName } from "../lib/productText";
-const materials:Record<string,Text>={
-  WTH:["304 stainless top, 16 ga. · 430 stainless undershelf","304 不锈钢台面 16 Ga. · 430 不锈钢底板","304 不鏽鋼檯面 16 Ga. · 430 不鏽鋼底板","Tapa de acero 304, cal. 16 · estante de acero 430"],
-  WT:["430 stainless top & undershelf, 18 ga.","430 不锈钢台面与底板 18 Ga.","430 不鏽鋼檯面與底板 18 Ga.","Tapa y estante de acero 430, cal. 18"],
-  WTE:["430 stainless top, 18 ga. · galvanized undershelf","430 不锈钢台面 18 Ga. · 镀锌底板","430 不鏽鋼檯面 18 Ga. · 鍍鋅底板","Tapa de acero 430, cal. 18 · estante galvanizado"],
-  sink:["304 stainless sink top & bowl, 20 ga.","304 不锈钢池面与盆体 20 Ga.","304 不鏽鋼槽面與槽體 20 Ga.","Cubierta y cuba de acero 304, cal. 20"],
-};
-const workTable=/^MET-(WT|WTH|WTE)-(\d+)$/;
-export function materialDescription(product:Product,locale:Locale){
-  const family=product.sku.match(workTable)?.[1]||(product.sku.startsWith("MET-WTHB-")?"WTH":product.sku==="MET-UBS-118"?"sink":"");
-  return materials[family]?inSource(locale,...materials[family]):inSource(locale,"Catalog specification","目录标准配置","目錄標準配置","Especificación de catálogo");
-}
-export function materialChoices(product:Product,catalog:Catalog){
-  const match=product.sku.match(workTable);
-  if(!match)return [product];
-  return Object.values(catalog).filter(p=>p.sku.match(workTable)?.[2]===match[2]&&p.widthIn===product.widthIn&&p.depthIn===product.depthIn&&p.heightIn===product.heightIn);
-}

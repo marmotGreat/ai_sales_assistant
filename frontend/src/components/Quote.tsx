@@ -15,6 +15,7 @@ import { getRoomTemplate } from "../lib/readyMadeRooms";
 import { Discount, Totals } from "./Order";
 import { StockBadge } from "./Fields";
 import { categoryName } from "../lib/productText";
+import { catalogVariants, variantLabel } from "../lib/productVariants";
 
 export function Options({
   d,
@@ -52,12 +53,8 @@ export function Options({
   }
   const rowView = (r: (typeof rows)[number]) => {
     const p = c[r.product];
-    const candidates = Object.values(c).filter(
-      (a) =>
-        a.category === p.category &&
-        a.name === p.name &&
-        (d.mode === "quick" || a.placeable),
-    );
+    const variants = catalogVariants(p, c);
+    const candidates = d.mode === "quick" ? variants : variants.filter(a => a.placeable);
     return (
       <div key={r.product} className="variant">
         <div className="variant-head">
@@ -81,7 +78,7 @@ export function Options({
               >
                 {candidates.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.id} · {a.detail} · {usd(a.priceCents)}
+                    {variantLabel(a, "zh-CN")}
                   </option>
                 ))}
               </select>
