@@ -35,15 +35,10 @@ class Mailbox:
 _accounts = {}
 _lock = Lock()
 DAY = 86_400_000
-TITLES = json.loads((Path(__file__).resolve().parents[1] / "shared" / "product-titles.json").read_text(encoding="utf-8"))
-# Localized catalog title index, subject prefix, and overflow suffix.
-MAIL_COPY = {
-    "en": (None, "Availability request", " (+{} more)"),
-    "zh-CN": (0, "厂家询货", "（另 {} 款）"),
-    "zh-TW": (1, "廠家詢貨", "（另 {} 款）"),
-    "es": (2, "Consulta de disponibilidad", " (+{} más)"),
-}
-ITEM_LABEL = {"en":"Item", "zh-CN":"商品", "zh-TW":"商品", "es":"Artículo"}
+SHARED = Path(__file__).resolve().parents[1] / "shared"
+TITLES = json.loads((SHARED / "product-titles.json").read_text(encoding="utf-8"))
+SUBJECT_FORMAT = json.loads((SHARED / "supplier-subject.json").read_text(encoding="utf-8"))
+TITLE_INDEX = {"zh-CN":0, "zh-TW":1, "es":2}
 STANDARD_PROSE = {
     "en": ("Hello, please confirm the available quantity, earliest ship date and estimated delivery for the items below.", "Thank you."),
     "zh-CN": ("您好，请逐项确认以下商品的可供数量、最早发货日和预计到货日。", "谢谢！"),
@@ -89,46 +84,54 @@ def sending_account(scope, expected=None):
     return box
 
 
+def product_name(product, language):
+    name = product.get("name", "")
+    if language in TITLE_INDEX and name in TITLES:
+        return TITLES[name][TITLE_INDEX[language]]
+    return name
+
+
 def inquiry_items(lines, language):
-    title_index = MAIL_COPY[language][0]
     items = []
     for index, line in enumerate(lines, 1):
         product = BY_ID.get(line["product"], {})
-        name = product.get("name", "")
-        if title_index is not None and name in TITLES:
-            name = TITLES[name][title_index]
+        name = product_name(product, language)
         description = " · ".join(filter(None, (name, product.get("detail")))) or product.get("category")
-        label = description or f"{ITEM_LABEL[language]} {index}"
+        label = description or f"{SUBJECT_FORMAT['languages'][language]['item']} {index}"
         items.append(" ".join(label.split()) + f" × {line['needed'] - line['onHand']}")
     return items
 
 
-def inquiry_subject(items, language):
-    _, title, more = MAIL_COPY[language]
-    head = title + " · "
-    full = head + " / ".join(items)
-    if len(full) <= 200:
-        return full
-    result = head
-    for index, item in enumerate(items):
-        remaining = len(items) - index - 1
-        suffix = more.format(remaining) if remaining else ""
-        candidate = head + (" / " if index else "") + item
-        if len(candidate) + len(suffix) > 200:
-            return result if index else candidate[:199 - len(suffix)].rstrip() + "…" + suffix
-        head, result = candidate, candidate + suffix
-    return result
+def inquiry_subject(lines, language):
+    copy = SUBJECT_FORMAT["languages"][language]
+    if not lines:
+        return copy["title"]
+    product = BY_ID.get(lines[0]["product"], {})
+    name = " ".join(product_name(product, language).split())
+    short_name = re.split(r",|\s+(?:for|para)\s+", name, maxsplit=1, flags=re.I)[0]
+    short_name = re.sub(r'^\d+(?:[./-]\d+)*\s*(?:["”″]|英寸|英吋)\s*', "", short_name)
+    short_name = re.sub(r"\s+de \d+(?:[.,/-]\d+)* pulgadas?$", "", short_name, flags=re.I).strip()
+    prefix = copy["title"] + " · "
+    total = len(lines)
+    suffix = copy["additional"].format(total=total, more=total-1) if total > 1 else ""
+    budget = SUBJECT_FORMAT["maxLength"] - len(prefix) - len(suffix)
+    label = short_name or name or copy["item"]
+    if len(label) > budget:
+        clipped = label[:budget-1]
+        words = clipped if label[budget-1] == " " else re.sub(r"\s+\S*$", "", clipped)
+        label = words.rstrip() + "…"
+    return prefix + label + suffix
 
 
 def draft(scope, data):
     manufacturer = data.get("manufacturer") or ""
     language = data.get("language", "en")
-    if not isinstance(manufacturer,str) or not isinstance(language,str) or language not in MAIL_COPY:
+    if not isinstance(manufacturer,str) or not isinstance(language,str) or language not in SUBJECT_FORMAT["languages"]:
         raise Invalid("请选择厂家和邮件语言。")
     with store.db() as con:
         lines = verified_lines(con,scope,data,manufacturer)
     items = inquiry_items(lines, language)
-    subject = inquiry_subject(items, language)
+    subject = inquiry_subject(lines, language)
     content = deepseek_client.json_chat(
         "Draft a polite availability inquiry to a manufacturer in the specified language. Return JSON with string fields "
         "opening and closing. Opening asks for available quantity, earliest ship date and estimated delivery. "

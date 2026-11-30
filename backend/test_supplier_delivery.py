@@ -64,11 +64,13 @@ class SupplierDeliveryTest(unittest.TestCase):
                 for line,item in zip(item_lines,group):
                     product = store.BY_ID[item["product"]]
                     self.assertEqual(f"{product['name']} · {product['detail']} × {item['needed']-item['onHand']}",line)
-                    self.assertIn(product["name"],draft["subject"])
+                expected = "Stock inquiry · Goose-Neck Wall-mounted Faucet +1 more" if owner==owner_a else "Stock inquiry · Wall Shelf"
+                self.assertEqual(expected,draft["subject"])
                 receipt = delivery.send(self.scope,{**payload,**draft})
                 self.assertEqual((owner,to,group),(receipt["manufacturer"]["id"],receipt["to"],receipt["lines"]))
                 message = self.client.send_message.call_args.args[0]
                 self.assertEqual(to,str(message["To"]))
+                self.assertEqual(expected,str(message["Subject"]))
                 self.assertEqual(draft["body"],message.get_content().strip())
                 visible = str(message["Subject"]) + "\n" + message.get_content()
                 for sku in skus:

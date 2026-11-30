@@ -20,7 +20,7 @@ test("a faucet for A and a shelf for B produce two independent emails with descr
   for (const [owner, own, other, qty] of [["A", faucet, shelf, 3], ["B", shelf, faucet, 7]]) {
     const { subject, body } = proposal(groups.get(owner), "en", catalog);
     const item = catalog[own].name + " · " + catalog[own].detail + " × " + qty;
-    assert.equal(subject, "Availability request · " + item);
+    assert.equal(subject, own===faucet ? "Stock inquiry · Goose-Neck Wall-mounted Faucet" : "Stock inquiry · Wall Shelf");
     assert.ok(body.includes("\n"+item+"\n"));
     for (const absent of [faucet, shelf, catalog[other].name]) assert.ok(!(subject+body).includes(absent));
   }
@@ -30,11 +30,11 @@ test("variants of a model retain distinct descriptions and individual shortages"
   const { subject, body } = proposal(variants, "zh-CN", catalog);
   const lines = variants.map(({ product, needed }) =>
     "保温醒发柜 · " + catalog[product].detail + " × " + (needed - 10));
-  assert.equal(subject, "厂家询货 · " + lines.join(" / "));
+  assert.equal(subject, "询货 · 保温醒发柜等 2 款");
   assert.ok(body.includes(lines.join("\n")));
   assert.ok(!(subject + body).includes(cabinet));
   const single = proposal([variants[1]], "zh-CN", catalog);
-  assert.equal(single.subject, "厂家询货 · " + lines[1]);
+  assert.equal(single.subject, "询货 · 保温醒发柜");
   assert.ok(single.body.includes(lines[1]));
   const edited = body + "\n请在周五前回复。";
   assert.equal(replaceSupplierItems(edited, lines, [lines[1]]), single.body + "\n请在周五前回复。");
@@ -49,9 +49,9 @@ test("a long combined inquiry keeps the rest of the models in the message", () =
     const { subject, body } = proposal(lines, lang, catalog);
     const items = supplierItems(lines, lang, catalog);
     assert.ok(subject.startsWith(proposal([lines[0]], lang, catalog).subject));
-    assert.ok(subject.length <= 200);
-    const shown = items.filter(item => subject.includes(item)).length;
-    assert.ok(subject.includes(String(items.length - shown)));
+    assert.ok(Array.from(subject).length <= 60);
+    assert.ok(subject.includes(String(lang.startsWith("zh") ? items.length : items.length - 1)));
+    assert.ok(!subject.includes("×"));
     assert.ok(body.includes(items.join("\n")));
     assert.ok(body.length <= 60000);
     assert.ok(!body.includes("undefined"));
@@ -90,4 +90,41 @@ test("open drafts from the SKU plus description format lose the code and keep no
   const unknown = proposal([shortage("DISCONTINUED-001", 2)], "en", {});
   assert.ok(unknown.body.includes("Item 1 × 2"));
   assert.ok(!(unknown.subject + unknown.body).includes("DISCONTINUED-001"));
+});
+
+test("previous descriptive subjects shorten on reopen without touching edits or sent mail", () => {
+  const lines = [shortage("FLO-410",20),shortage("MET-WTH-3048",10)];
+  const items = supplierItems(lines,"zh-CN",catalog);
+  const old = {to:"a@example.test",itemLanguage:"zh-CN",itemFormat:"description",
+    subject:"厂家询货 · "+items.join(" / "), body:"请周五前回复。\n"+items.join("\n")};
+  const updated = upgradeSupplierDraft(old,lines,"en",catalog);
+  assert.equal(updated.subject,"询货 · 壁挂鹅颈龙头等 2 款");
+  assert.equal(updated.body,old.body);
+  assert.equal(updated.to,old.to);
+  const custom = {...old,subject:"厨房开业前到货 · 请周五回复"};
+  assert.equal(upgradeSupplierDraft(custom,lines,"en",catalog).subject,custom.subject);
+  const edited = {...updated,subject:old.subject};
+  assert.strictEqual(upgradeSupplierDraft(edited,lines,"en",catalog),edited);
+  const sent = {...old,sentAt:1};
+  assert.strictEqual(upgradeSupplierDraft(sent,lines,"en",catalog),sent);
+  assert.equal(proposal(lines.slice(1),"en",catalog).subject,"Stock inquiry · Work Table");
+  const many = Array.from({length:12}, () => lines[0]);
+  const first = supplierItems(many,"en",catalog)[0];
+  const longDraft = {...old,itemLanguage:"en",subject:"Availability request · "+first+" (+11 more)"};
+  assert.equal(upgradeSupplierDraft(longDraft,many,"en",catalog).subject,
+    "Stock inquiry · Goose-Neck Wall-mounted Faucet +11 more");
+});
+
+test("long names stay within 60 Unicode characters, with space for the item count", () => {
+  const name = "Commercial modular stainless steel equipment cabinet for large kitchens";
+  const longCatalog = {ONE:{name,detail:"genuine full specification"}, TWO:{name:"Wall Shelf",detail:"24 inch"}};
+  const {subject,body} = proposal([shortage("ONE",3),shortage("TWO",7)],"en",longCatalog);
+  assert.ok(subject.endsWith("… +1 more"));
+  assert.ok(Array.from(subject).length<=60);
+  assert.ok(!subject.includes("specification"));
+  assert.ok(body.includes(name+" · genuine full specification × 3"));
+  const wide = {ONE:{name:"装配🍽".repeat(40),detail:"尺寸见附件"}};
+  const single = proposal([shortage("ONE",2)],"zh-CN",wide).subject;
+  assert.equal(Array.from(single).length,60);
+  assert.ok(single.endsWith("…"));
 });

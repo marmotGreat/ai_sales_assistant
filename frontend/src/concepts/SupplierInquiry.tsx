@@ -83,7 +83,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
     const addresses=new Set(selected.map(l=>d.data.supplierMail?.[draftKey([l])]?.to.trim()).filter(Boolean));
     if(addresses.size===1)initial.to=[...addresses][0]!;
   }
-  const saved=d.data.supplierMail?.[key]??(priorDemo&&{to:priorDemo.to,subject:priorDemo.subject,body:priorDemo.body,itemLanguage:priorDemo.itemLanguage,itemFormat:priorDemo.itemFormat});
+  const saved=d.data.supplierMail?.[key]??(priorDemo&&{to:priorDemo.to,subject:priorDemo.subject,body:priorDemo.body,itemLanguage:priorDemo.itemLanguage,itemFormat:priorDemo.itemFormat,subjectFormat:priorDemo.subjectFormat});
   const stored=saved?upgradeSupplierDraft(saved,selected,d.locale,d.catalog):initial,recipient=d.data.supplierRecipients?.[scope];
   const sender=d.workspace.supplierSender;
   const companyDelivery=!!(d.scenario?.live||sender);
@@ -124,8 +124,12 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
     setDrafting(true);setError("");
     try{
       const generated=await d.api<{subject:string;body:string}>("draft-supplier",{project,inquiry,job,manufacturer:manufacturer.id,language:d.locale,lines:selected});
-      if(mounted.current&&approval.current===key)d.setData(prev=>({...prev,supplierMail:{...prev.supplierMail,
-        [key]:{...(prev.supplierMail?.[key]??mail),...generated,itemLanguage:d.locale,itemFormat:"description"}}}));
+      if(mounted.current&&approval.current===key)d.setData(prev=>{
+        const current=upgradeSupplierDraft(prev.supplierMail?.[key]??mail,selected,d.locale,d.catalog);
+        const template=current.itemLanguage&&current.itemLanguage!==d.locale?proposal(selected,current.itemLanguage,d.catalog):initial;
+        const subject=current.subject.trim()&&current.subject!==template.subject?current.subject:generated.subject;
+        return {...prev,supplierMail:{...prev.supplierMail,[key]:{...current,...generated,subject,itemLanguage:d.locale,itemFormat:"description",subjectFormat:"short"}}};
+      });
     }catch(e){if(mounted.current)setError((e as Error).message)}finally{if(mounted.current)setDrafting(false)}
   }
   async function confirm() {

@@ -1,0 +1,9 @@
+{
+  "maxLength": 60,
+  "languages": {
+    "en":    { "title": "Stock inquiry", "additional": " +{more} more", "item": "Item" },
+    "zh-CN": { "title": "询货", "additional": "等 {total} 款", "item": "商品" },
+    "zh-TW": { "title": "詢貨", "additional": "等 {total} 款", "item": "商品" },
+    "es":    { "title": "Consulta de stock", "additional": " y {more} más", "item": "Artículo" }
+  }
+}

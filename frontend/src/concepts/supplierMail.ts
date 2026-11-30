@@ -1,6 +1,7 @@
 import { inSource, locales, type Locale, type SupplierAnswer, type SupplierLine, type SupplierMail, type SupplierReply, type SupplierThread, type UserData } from "./model";
 import type { Catalog } from "../lib/model";
-import { catalogDescription } from "../lib/productText";
+import { catalogDescription, productName } from "../lib/productText";
+import subjectCopy from "../../../shared/supplier-subject.json" with { type: "json" };
 import { businessDay } from "./shortages";
 
 export const lineKey = (line: SupplierLine) => JSON.stringify([line.product, line.needed, line.onHand]);
@@ -53,7 +54,7 @@ export function migrateSupplierMail(data: UserData): UserData {
   return changed ? { ...data, supplierThreads: threads, supplierMail: drafts } : data;
 }
 
-const inquiryTitle = (locale: Locale) => inSource(locale, "Availability request", "厂家询货", "廠家詢貨", "Consulta de disponibilidad");
+const legacyTitle = (locale: Locale) => inSource(locale, "Availability request", "厂家询货", "廠家詢貨", "Consulta de disponibilidad");
 
 export function supplierItems(lines: SupplierLine[], locale: Locale, catalog: Catalog): string[] {
   return lines.map((line, index) => {
@@ -64,8 +65,9 @@ export function supplierItems(lines: SupplierLine[], locale: Locale, catalog: Ca
   });
 }
 
-function inquirySubject(items: string[], locale: Locale) {
-  const prefix = inquiryTitle(locale) + " · ";
+// Reconstruct the previous default exactly so only untouched draft subjects are upgraded.
+function legacyDetailedSubject(items: string[], locale: Locale) {
+  const prefix = legacyTitle(locale) + " · ";
   const full = prefix + items.join(" / ");
   if (full.length <= 200) return full;
   let head = prefix, result = prefix;
@@ -82,6 +84,27 @@ function inquirySubject(items: string[], locale: Locale) {
   return result;
 }
 
+function inquirySubject(lines: SupplierLine[], locale: Locale, catalog: Catalog) {
+  const copy = subjectCopy.languages[locale], count = lines.length;
+  if (!count) return copy.title;
+  const product = catalog[lines[0].product];
+  const name = (product ? productName(product, locale) : "").replace(/\s+/g, " ").trim();
+  const shortName = name.split(/,|\s+(?:for|para)\s+/i, 1)[0]
+    .replace(/^\d+(?:[./-]\d+)*\s*(?:["”″]|英寸|英吋)\s*/, "")
+    .replace(/\s+de \d+(?:[.,/-]\d+)* pulgadas?$/i, "").trim();
+  const prefix = copy.title + " · ";
+  const suffix = count > 1 ? copy.additional.replace("{total}", String(count)).replace("{more}", String(count - 1)) : "";
+  const budget = subjectCopy.maxLength - prefix.length - suffix.length;
+  let label = shortName || name || copy.item;
+  const chars = Array.from(label);
+  if (chars.length > budget) {
+    const clipped = chars.slice(0, budget - 1).join("");
+    const words = chars[budget - 1] === " " ? clipped : clipped.replace(/\s+\S*$/, "");
+    label = words.trimEnd() + "…";
+  }
+  return prefix + label + suffix;
+}
+
 export function proposal(lines: SupplierLine[], locale: Locale, catalog: Catalog): SupplierMail {
   const items = supplierItems(lines, locale, catalog);
   const intro = inSource(locale, "Hello,\n\nWe need the following items.", "您好，\n\n我们需要补充以下商品。", "您好，\n\n我們需要補充以下商品。", "Hola,\n\nNecesitamos los siguientes artículos.");
@@ -90,7 +113,7 @@ export function proposal(lines: SupplierLine[], locale: Locale, catalog: Catalog
     "请逐项确认可供数量、最早发货日和预计到货日。如需分批供货，请注明每批数量和日期。\n\n谢谢！",
     "請逐項確認可供數量、最早出貨日和預計到貨日。如需分批供貨，請註明每批數量和日期。\n\n謝謝！",
     "Confirmen por artículo la cantidad disponible, la primera fecha de envío y la fecha estimada de entrega. Si hay entregas parciales, indiquen cantidades y fechas por lote.\n\nGracias.");
-  return { to: "", subject: inquirySubject(items, locale), body: [intro, items.join("\n"), "", question].join("\n"), itemLanguage: locale, itemFormat: "description" };
+  return { to: "", subject: inquirySubject(lines, locale, catalog), body: [intro, items.join("\n"), "", question].join("\n"), itemLanguage: locale, itemFormat: "description", subjectFormat: "short" };
 }
 
 export function replaceSupplierItems(body: string, oldItems: string[], newItems: string[]) {
@@ -99,10 +122,15 @@ export function replaceSupplierItems(body: string, oldItems: string[], newItems:
 }
 
 export function upgradeSupplierDraft(mail: SupplierMail, lines: SupplierLine[], locale: Locale, catalog: Catalog): SupplierMail {
-  if (mail.itemFormat === "description" || mail.sentAt || !lines.length) return mail;
+  if (mail.subjectFormat === "short" || mail.sentAt || !lines.length) return mail;
   const language = mail.itemLanguage ?? locales.find(lang =>
-    mail.subject === inquiryTitle(lang) || mail.subject.startsWith(inquiryTitle(lang) + " · ")) ?? locale;
+    mail.subject === legacyTitle(lang) || mail.subject.startsWith(legacyTitle(lang) + " · ")) ?? locale;
   const items = supplierItems(lines, language, catalog);
+  const compact = inquirySubject(lines, language, catalog);
+  const detailed = mail.subject === legacyDetailedSubject(items, language);
+  if (mail.itemFormat === "description") {
+    return { ...mail, subjectFormat: "short", subject: detailed ? compact : mail.subject };
+  }
   const n = lines.length;
   const oldTitle = n === 1 ? lines[0].product + " × " + (lines[0].needed - lines[0].onHand)
     : inSource(language, n + " models", n + " 个型号", n + " 個型號", n + " modelos");
@@ -120,11 +148,11 @@ export function upgradeSupplierDraft(mail: SupplierMail, lines: SupplierLine[], 
       const label = names.get(code.toUpperCase());
       return label === undefined ? match : separator ? "" : label;
     });
-  const title = inquiryTitle(language);
-  const standard = mail.subject === title || mail.subject === title + " · " + oldTitle || mail.subject === inquirySubject(oldItems, language);
+  const title = legacyTitle(language);
+  const standard = detailed || mail.subject === title || mail.subject === title + " · " + oldTitle || mail.subject === legacyDetailedSubject(oldItems, language);
   const body = withoutCodes(mail.body).replace("date for each model.", "date for each item.").replace("请按型号回复可供数量", "请逐项确认可供数量")
     .replace("請按型號回覆可供數量", "請逐項確認可供數量").replace("Confirmen por modelo la cantidad disponible", "Confirmen por artículo la cantidad disponible");
-  return { ...mail, itemFormat: "description", itemLanguage: language, subject: standard ? inquirySubject(items, language) : withoutCodes(mail.subject), body };
+  return { ...mail, itemFormat: "description", subjectFormat: "short", itemLanguage: language, subject: standard ? compact : withoutCodes(mail.subject), body };
 }
 
 export const emptyAnswer = (): SupplierAnswer => ({ available: null, ship: "", eta: "", evidence: "", reviewed: false });
