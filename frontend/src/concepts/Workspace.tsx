@@ -151,7 +151,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
     };
     return navigator.locks?navigator.locks.request(dataKey+"-supplier-send",commit):commit();
   }
-  const canChooseOptions=!!linked&&!!data.orders[linked.id]?.cart.length&&disposition(linked,scenario,data)!=="processing";
+  const canChooseOptions=!!linked&&!!data.orders?.[linked.id]?.cart.length&&disposition(linked,scenario,data)!=="processing";
   const activeOrderEntry=isOrderStep(r) ? r.entry ?? (linked && r.screen!=="quotes"
     ? linked.floorPlan?"room":hasIncomingSource(linked)?"tasks":"needs" : undefined) : undefined;
   function nav(change:Partial<Route>,replace=false) {
