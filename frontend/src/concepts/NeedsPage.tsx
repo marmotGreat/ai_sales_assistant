@@ -44,10 +44,9 @@ export function NeedsPage({openLakeside=false}:{openLakeside?:boolean}){
       const notes=(["describe","list"] as const).filter(k=>texts[k].trim()).map(k=>({name:t(...modes[k]),text:texts[k]}));
       const picked=draft.cart.map(r=>r.product+" × "+r.qty).join("\n");
       const attachments=await Promise.all(files.map(async f=>({name:f.name,bytes:await fileBytes(f)})));
-      const first=[texts.email,texts.describe,texts.list].find(x=>x.trim())?.trim().split(/\r?\n/)[0];
       const result=await d.api<{id:string;project:string}>("import",{
         project:d.project.id,
-        subject:subject.trim()||first?.slice(0,160)||files[0]?.name||previous?.name||draft.cart[0]?.product,
+        subject:subject.trim()||(!hasSource?previous?.name:undefined),
         sender:sender.trim(),text:texts.email,notes:hasSource?notes:[{name:t("Selected products","已选商品","已選商品","Productos elegidos"),text:picked}],files:attachments,
       });
       // Goods selected from the catalog in addition to an original document have their own cart lines.

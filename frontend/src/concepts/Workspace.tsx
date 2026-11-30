@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { hasGeneratedManualSubject } from "./manualQuotationTitle";
 import { type CartRow, type Catalog, type Product, uid } from "../lib/model";
 import { DeskContext } from "./context";
 import { isModuleHome, isOrderStep, orderEntry, previousStep, routeSearch, sameStep, stepDepth, type Route } from "./stepHistory";
@@ -135,9 +136,11 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
     const focus=()=>{void refresh().catch(()=>{});};addEventListener("storage",receive);addEventListener("focus",focus);
     return ()=>{removeEventListener("storage",receive);removeEventListener("focus",focus);};},[dataKey,loaded,refresh,scenario?.live]);
   useEffect(()=>{if(!toast)return;const h=setTimeout(()=>setToast(""),3000);return ()=>clearTimeout(h)},[toast]);
+  const oldSubjects=useMemo(()=>new Map(work.imported.filter(hasGeneratedManualSubject).map(q=>[q.id,q.subject])),[work.imported]);
+  const displayData=useMemo(()=>oldSubjects.size?{...data,quotes:data.quotes.map(q=>oldSubjects.get(q.parent)===q.name?{...q,name:"Quotation"}:q)}:data,[data,oldSubjects]);
   const list=(scenario?.live?work.imported:[...work.imported,...inquiries]).filter(q=>q.owner==="Alex Morgan"&&visible(q,scenario)).map(q=>{
     const projectId=work.assignments[q.id],p=work.projects.find(x=>x.id===projectId);
-    return {...q,client:q.client||q.project,projectId,project:p?.name||q.project};
+    return {...q,subject:oldSubjects.has(q.id)?"Quotation":q.subject,client:q.client||q.project,projectId,project:p?.name||q.project};
   });
   const linked=list.find(q=>q.id===r.id);
   const unfiled=!!linked&&!linked.projectId;
@@ -257,7 +260,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
     setFocus({tab:0,anchor:""});
   }
   const intakeGate=<ProjectGate entry="needs" onContinue={id=>openProject(id,"needs",r.screen==="needs"?r.id:"")}/>;
-  return <DeskContext.Provider value={{variant,locale:r.locale,screen:r.screen,moduleHome:isModuleHome(r),orderEntry:filingMail?"tasks":activeOrderEntry,current,list,catalog,scenario,data,setData,error,reload:()=>{setError("");setRetry(x=>x+1)},focus,setFocus:focusSource,go,back,createQuote,activeQuote:r.quote,openQuote,announce:setToast,workspace:work,project,openProject,openRoom,api,quoteFile,recordSupplierInquiry,refresh,intake:(mode,pid)=>setDialog({mode,pid}),addRows}}><Shell setLang={locale=>nav({locale})} compare={()=>nav({variant:null,screen:"home",quote:""})}>
+  return <DeskContext.Provider value={{variant,locale:r.locale,screen:r.screen,moduleHome:isModuleHome(r),orderEntry:filingMail?"tasks":activeOrderEntry,current,list,catalog,scenario,data:displayData,setData,error,reload:()=>{setError("");setRetry(x=>x+1)},focus,setFocus:focusSource,go,back,createQuote,activeQuote:r.quote,openQuote,announce:setToast,workspace:work,project,openProject,openRoom,api,quoteFile,recordSupplierInquiry,refresh,intake:(mode,pid)=>setDialog({mode,pid}),addRows}}><Shell setLang={locale=>nav({locale})} compare={()=>nav({variant:null,screen:"home",quote:""})}>
     {(records.error||records.conflict)&&<div className="lx-error" role="alert">{records.error||"当前修改与服务器版本冲突。"}
       {records.conflict&&<><button onClick={()=>void records.resolve(false)}>采用服务器版本</button><button onClick={()=>void records.resolve(true)}>保留我的修改</button></>}</div>}
     {!loaded?(error?null:<LoadingState className="lx-loading"/>)

@@ -305,7 +305,8 @@ def import_inquiry(scope,payload,actor="Alex Morgan",connection=None):
     docs=read_sources(payload)
     if len(dump(docs))>4_000_000: raise Invalid("Split this inquiry into smaller workbooks.")
     recognition=recognize_documents(docs,read_started)
-    subject=str(payload.get("subject") or "").strip()[:180] or (docs[0].get("name") or docs[0].get("text","").splitlines()[0][:90])
+    supplied_subject=str(payload.get("subject") or "").strip()[:180]
+    subject=supplied_subject or (docs[0]["name"] if docs[0]["kind"]=="workbook" else "Quotation")
     sender=str(payload.get("sender") or "").strip()[:80] or actor
     ident="U-"+secrets.token_hex(6)
     with (nullcontext(connection) if connection is not None else db()) as con:
@@ -313,7 +314,7 @@ def import_inquiry(scope,payload,actor="Alex Morgan",connection=None):
             project=create_project(scope,new_project,actor,connection=con)
         name=existing_project(con,scope,project)
         data={"id":ident,"project":name,"client":name,"projectId":project,"sender":sender,"initials":name[:2].upper(),
-              "lang":docs[0]["lang"],"subject":subject,"qty":0,"attachments":sum(d["kind"]=="workbook" for d in docs),
+              "lang":docs[0]["lang"],"subject":subject,"subjectExplicit":bool(supplied_subject),"qty":0,"attachments":sum(d["kind"]=="workbook" for d in docs),
               "time":time.strftime("%H:%M"),"owner":actor,"docs":docs,"readStarted":read_started,"created":timestamp(),"recognition":recognition}
         con.execute("INSERT INTO intakes VALUES(?,?,?)",(scope,ident,dump(data)))
         con.execute("INSERT INTO assignments VALUES(?,?,?)",(scope,ident,project))

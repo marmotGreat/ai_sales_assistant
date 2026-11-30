@@ -263,6 +263,8 @@ class Workbench(unittest.TestCase):
         self.assertEqual(saved.status_code, 200)
         self.assertEqual(model.call_args.args[1]["lines"], [{"line":0,"text":body}])
         inquiry, = store.workspace(self.scope)["imported"]
+        self.assertEqual(inquiry["subject"], "Quotation")
+        self.assertEqual(inquiry["docs"][0]["text"], body)
         self.assertEqual(saved.get_json()["project"], inquiry["projectId"])
         self.assertIn("deepseek",inquiry["recognition"]["engine"])
         fields = inquiry["docs"][0]["extracted"]
