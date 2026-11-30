@@ -1,0 +1,45 @@
+.model {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@supports (appearance: base-select) {
+  .model,
+  .model::picker(select) {
+    appearance: base-select;
+  }
+
+  .model::picker(select) {
+    box-sizing: border-box;
+    width: min(22rem, calc(100vw - 16px));
+    min-width: 0;
+    max-height: min(17rem, 40dvh);
+    margin-block: 4px;
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: white;
+    color: #20221f;
+    border: 1px solid #b8beb5;
+    border-radius: 6px;
+    box-shadow: 0 4px 16px rgb(26 34 23 / 14%);
+    font: inherit;
+    text-align: start;
+  }
+
+  .model optgroup {
+    padding: 4px 2px;
+    font-weight: 600;
+  }
+
+  .model option {
+    padding: 5px 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-weight: 400;
+  }
+
+  .model option:checked {
+    background: #edf2e9;
+  }
+}
