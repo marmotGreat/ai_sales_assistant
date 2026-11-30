@@ -1,6 +1,7 @@
-import { ArrowRight, Bot, ChevronDown, Frame, Globe2, LogOut, Shapes } from "lucide-react";
+import { ArrowRight, Bot, Frame, LogOut, Shapes } from "lucide-react";
 import { useState } from "react";
-import { langNames, labels, locales, titles, useText, variants, type Locale, type Screen, type Variant } from "./model";
+import { labels, titles, useText, variants, type Locale, type Screen, type Variant } from "./model";
+import { Language } from "./Language";
 import { useDesk } from "./context";
 import { WorkspaceNavigation } from "./WorkspaceNavigation";
 import { StepBack } from "./StepBack";
@@ -21,9 +22,7 @@ export function Drawing({index=0,detail=false,furnished=true}:{index?:number;det
     {detail&&<text x={w/2} y={-19} textAnchor="middle" fontSize="9" fill="currentColor">{p.widthFt}′–0″</text>}
   </svg>
 }
-export function Language({value,onChange}:{value:Locale;onChange:(s:Locale)=>void}){
-  return <label className="lx-language"><Globe2 size={15}/><select aria-label="Language" value={value} onChange={e=>onChange(e.target.value as Locale)}>{locales.map(l=><option value={l} key={l}>{langNames[l]}</option>)}</select><ChevronDown size={12}/></label>
-}
+export { Language };
 export function Shell({ children, setLang, compare }: {
   children: React.ReactNode; setLang: (lang: Locale) => void; compare: () => void;
 }) {
