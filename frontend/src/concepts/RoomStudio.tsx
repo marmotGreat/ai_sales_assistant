@@ -47,7 +47,7 @@ function initialPlan(key: string, projectId: string, saved?: Plan, source?: Plan
     if (!untouched || saved) return editablePlan(legacy);
   }
   if (saved) return editablePlan({ room: saved.room, items: saved.items });
-  return planForMode();
+  return planForMode(sample ?? readyMadeRooms[0]);
 }
 export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
   const d=useDesk(),t=useText(),project=d.project.name;
@@ -80,7 +80,11 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
   const issues=useMemo(()=>ready&&!setup?roomChecks({...empty(),...plan},c):[],[plan,c,ready,setup]);
   const unitPrice=(id:string)=>room.priceSource==="pdf" ? c[id]?.priceCents??0 : d.workspace.stock[id]?.unit??c[id]?.priceCents??0;
   const nameOf=(id:string)=>{const f=furnitureType(id);return f?furnitureName(f,d.locale):c[id]?productName(c[id],d.locale):id};
-  const sum=matched.reduce((n,p)=>n+unitPrice(p.product),0);
+  const pricingPreset = preset ?? readyMadeRooms.find(p => p.id === room.pricingPreset);
+  const included = new Map(pricingPreset ? templateItems(pricingPreset).map(p => [p.key, p.product]) : []);
+  const additions = matched.filter(p => included.get(p.key) !== p.product);
+  const extras = additions.reduce((total, piece) => total + unitPrice(piece.product), 0);
+  const sum = (pricingPreset?.mockBaseCents ?? 0) + extras;
   useEffect(()=>{localStorage.setItem("lx-plan-v3-" + storageKey,JSON.stringify(plan));},[storageKey,plan]);
   const title=t(...labels.room);
   const names=[t("Small cafe","小型咖啡馆","小型咖啡館","Cafetería"),t("Diner","休闲餐厅","休閒餐廳","Restaurante"),t("Bar and grill","酒吧餐厅","酒吧餐廳","Bar y parrilla")];
@@ -94,7 +98,7 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
   function duplicate(){if(!chosen)return;const p=clampPiece({...chosen,key:uid(),x:chosen.x+6,y:chosen.y+6},room,c);edit(withPlanPieces(room,[...items,p]));setSel(p.key);}
   function clearCanvas(){
     if (!items.length && !preset) return;
-    edit(withPlanPieces({...room,template:undefined},[]));
+    edit(withPlanPieces({...room,template:undefined,pricingPreset:undefined},[]));
     setSel("");setQuoteError("");
   }
   function showPhase(next: Phase) {
@@ -118,7 +122,7 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
     const sameItems = items.length === nextItems.length && items.every((p,i) => {
       const n=nextItems[i]; return p.key===n.key && p.product===n.product && p.x===n.x && p.y===n.y && p.rotation===n.rotation;
     });
-    if (!sameItems || room.priceSource !== next.room.priceSource || room.template !== next.room.template || room.width !== next.room.width ||
+    if (!sameItems || room.priceSource !== next.room.priceSource || room.template !== next.room.template || room.pricingPreset !== next.room.pricingPreset || room.width !== next.room.width ||
         room.depth !== next.room.depth || room.door !== next.room.door || room.position !== next.room.position) {
       edit(next);
     }
@@ -129,13 +133,13 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
   }
   function resize(width: number, depth: number) {
     if (width === room.width && depth === room.depth) return;
-    const bounds = { ...room, width, depth, template: undefined };
+    const bounds = { ...room, width, depth, pricingPreset: pricingPreset?.id, template: undefined };
     const resized = { ...bounds, ...fitEntrance(bounds, room.door, room.position) };
     edit(withPlanPieces(resized, items.map(p => clampPiece(p, resized, c))));
     setZoom(100); setSel("");
   }
   function save(){const when=Date.now(),key=d.project.id;
-    d.setData(prev=>({...prev,layouts:[{name:name.trim(),projectId:key,...plan,when},...prev.layouts],history:{...prev.history,[key]:[...(prev.history[key]||[]),{when,actor:"Alex Morgan",action:"layout",before:project,after:name.trim()+" · "+items.length+" · "+usd(sum)}]}}));setPanel("none");d.announce(t("Layout saved","布局已保存","配置已儲存","Plano guardado"));}
+    d.setData(prev=>({...prev,layouts:[{name:name.trim(),projectId:key,...plan,when},...prev.layouts],history:{...prev.history,[key]:[...(prev.history[key]||[]),{when,actor:"Alex Morgan",action:"layout",before:project,after:name.trim()+" · "+items.length+" · "+usd(sum)+(pricingPreset?" · Mock data":"")}]}}));setPanel("none");d.announce(t("Layout saved","布局已保存","配置已儲存","Plano guardado"));}
   async function quote(){
     if (!canQuote || submitting.current) return;
     submitting.current=true;setQuoting(true);setQuoteError("");
@@ -184,7 +188,7 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
       <div className="lx-drawing-title"><Frame size={15}/><b>{t("Floor plan", "平面图", "平面圖", "Plano")}</b></div>
       <div>
         {!setup && <select data-room-preset aria-label={t("Room preset","选择房型","選擇房型","Modelo de sala")} value={preset?.id??""} onChange={e=>applyMode(readyMadeRooms.find(p=>p.id===e.target.value))}>
-          <option value="">{t("Custom room","自定义房间","自訂房間","Sala a medida")}</option>{readyMadeRooms.map((p,i)=><option value={p.id} key={p.id}>{names[i]}</option>)}</select>}
+          <option value="">{t("Custom room","自定义房间","自訂房間","Sala a medida")}</option>{readyMadeRooms.map((p,i)=><option value={p.id} key={p.id}>{names[i]} · {usd(p.mockBaseCents)} · Mock data</option>)}</select>}
         {!setup && preset && <button type="button" onClick={()=>applyMode(preset)}>{t("Restore preset","恢复预设","還原預設","Restaurar modelo")}</button>}
         <button type="button" data-room-undo disabled={!hist.past.length} onClick={undo}><Undo2 size={15}/>{t("Undo","撤销","復原","Deshacer")}</button>
         {button(t("Redo","重做","重做","Rehacer"), Redo2, redo, !hist.future.length)}
@@ -237,8 +241,10 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
     <section className="lx-seat-summary"><h2>{t("Seats","座位数","座位數","Plazas")}</h2>
       <strong data-seat-count>{seats}</strong><small>{seats ? (room.width*room.depth/144/seats).toFixed(1)+" ft² / "+t("seat","座","座","plaza")
         : (room.width*room.depth/144).toLocaleString(d.locale)+" ft²"}</small></section>
-    <div className="lx-room-total"><small>{t("Equipment subtotal","设备小计","設備小計","Subtotal de equipos")}</small>
-      <strong data-room-total>{usd(sum)}</strong><span>{matched.length} {t("catalog items","件目录设备","件目錄設備","equipos del catálogo")}</span></div>
+    <div className="lx-room-total"><small>{pricingPreset ? t("Layout estimate","布局预估总额","配置預估總額","Estimación del plano")+" · Mock data" : t("Equipment subtotal","设备小计","設備小計","Subtotal de equipos")}</small>
+      <strong data-room-total>{usd(sum)}</strong>{pricingPreset ? <><span>{t("Default layout","默认布局","預設配置","Plano predeterminado")} · {usd(pricingPreset.mockBaseCents)}</span>
+        <span>{t("Added equipment","新增设备","新增設備","Equipos añadidos")} ({additions.length}) · {usd(extras)}</span></> :
+        <span>{matched.length} {t("catalog items","件目录设备","件目錄設備","equipos del catálogo")}</span>}</div>
     {chosen && (product || furnishing) ? <div className="lx-props">
       <div className="lx-small-head"><b>{t("Selected equipment","选中的设备","所選設備","Equipo seleccionado")}</b><SlidersHorizontal size={15}/></div>
       <h3 data-selected-type>#{items.indexOf(chosen)+1} · {nameOf(chosen.product)}</h3>

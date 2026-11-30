@@ -1,16 +1,16 @@
 {
   "cafe": {
-    "name": "Small cafe", "widthFt": 20, "depthFt": 30, "boothTables": 3,
+    "name": "Small cafe", "mockBaseCents": 800000, "widthFt": 20, "depthFt": 30, "boothTables": 3,
     "tableColumns": [53, 137], "tableRows": [90, 192],
     "barSeating": [], "items": []
   },
   "diner": {
-    "name": "Diner", "widthFt": 30, "depthFt": 40, "boothTables": 4,
+    "name": "Diner", "mockBaseCents": 1600000, "widthFt": 30, "depthFt": 40, "boothTables": 4,
     "tableColumns": [30, 114, 198, 282], "tableRows": [90, 192, 294],
     "barSeating": [], "items": []
   },
   "grill": {
-    "name": "Bar and grill", "widthFt": 40, "depthFt": 50, "boothTables": 6,
+    "name": "Bar and grill", "mockBaseCents": 2400000, "widthFt": 40, "depthFt": 50, "boothTables": 6,
     "tableColumns": [48, 132, 216, 300, 384], "tableRows": [90, 192, 294, 396],
     "barSeating": [
       {"product":"bar-round","x":6,"y":483},

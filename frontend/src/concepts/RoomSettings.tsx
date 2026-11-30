@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
-import { entranceWidth, fitEntrance, horizontalWall, wallLength, type Entrance, type Room } from "../lib/model";
+import { usd, entranceWidth, fitEntrance, horizontalWall, wallLength, type Entrance, type Room } from "../lib/model";
 import { getRoomTemplate, readyMadeRooms, templateRoom, type ReadyMadeRoom } from "../lib/readyMadeRooms";
 import { seatsIn } from "../lib/diningFurniture";
 import { useText } from "./model";
@@ -71,7 +71,7 @@ export default function RoomSettings({ formId, room, preview, names, onMode, onR
         </button>
         {readyMadeRooms.map((p, i) => <button type="button" key={p.id} data-room={p.id} aria-pressed={chosen?.id === p.id}
           onClick={e => { e.currentTarget.form?.reset(); onMode(p); }}>
-          <b>{names[i]}</b><small>{p.widthFt} × {p.depthFt} ft · {seatsIn(templateRoom(p))} {t("seats", "座", "座", "plazas")}</small>
+          <b>{names[i]}</b><small>{p.widthFt} × {p.depthFt} ft · {seatsIn(templateRoom(p))} {t("seats", "座", "座", "plazas")}</small><small>{usd(p.mockBaseCents)} · Mock data</small>
         </button>)}
       </div>
     </fieldset>

@@ -30,6 +30,7 @@ export type Room = {
   door: string;
   position: number;
   template?: RoomTemplate;
+  pricingPreset?: RoomTemplate;
   priceSource?: "pdf";
   furniture?: Piece[];
 };
