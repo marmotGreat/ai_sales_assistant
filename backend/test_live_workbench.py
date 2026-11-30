@@ -143,8 +143,25 @@ class Workbench(unittest.TestCase):
         self.assertEqual(post("review-fields", fields=fields).get_json()["added"], 0)
         self.assertEqual(store.begin_check(self.scope, {"inquiry": ident, **stock})["total"], 1)
 
+    def test_demo_form_login_and_logout(self):
+        target = "/concepts/?view=queue&screen=room"
+        page = self.client.get(target, follow_redirects=True)
+        self.assertIn(b"demo@rematlanta.com", page.data)
+        form = dict(account="demo@rematlanta.com", password="wrong", next=target)
+        self.assertEqual(self.client.post("/login", data=form).status_code, 401)
+        form["password"] = "test-only-password"
+        response = self.client.post("/login", data=form)
+        self.assertEqual(response.location, target)
+        for flag in ("Secure", "HttpOnly", "SameSite=Lax"):
+            self.assertIn(flag, response.headers["Set-Cookie"])
+        self.assertEqual(self.client.get("/api/ui-demo?catalog=1").status_code, 200)
+        self.client.post("/logout")
+        self.assertEqual(self.client.get("/api/ui-demo?catalog=1").status_code, 401)
+        form["next"] = "//example.invalid"
+        self.assertTrue(self.client.post("/login", data=form).location.startswith("/concepts/"))
+
     def test_private_workspace_requires_login_and_has_no_demo_mail(self):
-        self.assertEqual(401,self.client.get("/concepts/").status_code)
+        self.assertEqual(302,self.client.get("/concepts/").status_code)
         self.assertEqual(401,self.client.post("/api/ui-demo",json={}).status_code)
         self.assertEqual(200,self.client.get("/healthz").status_code)
         with patch("ui_demo.run_jobs"):

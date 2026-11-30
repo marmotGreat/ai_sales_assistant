@@ -19,6 +19,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import mail_intent
 import deepseek_client
 import live_config
+import workspace_login
 from ui_demo import demo as design_demo
 from business import (
     DATA,
@@ -78,6 +79,7 @@ def db():
 
 app = Flask(__name__, static_folder=None)
 app.register_blueprint(design_demo)
+app.register_blueprint(workspace_login.login)
 app.config.update(
     DBPATH=os.environ.get("QUOTE_DB", str(DATA / "quotes.sqlite3")),
     MAX_CONTENT_LENGTH=750_000,
@@ -101,7 +103,7 @@ def disconnect(_exc):
 
 @app.before_request
 def authorize():
-    if request.path == "/healthz":
+    if request.path == "/healthz" or request.blueprint == "workspace_login":
         return
     if live_config.private_mode():
         denied = live_config.operator_login()

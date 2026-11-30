@@ -1,4 +1,4 @@
-import { ArrowRight, Bot, ChevronDown, Frame, Globe2, Shapes } from "lucide-react";
+import { ArrowRight, Bot, ChevronDown, Frame, Globe2, LogOut, Shapes } from "lucide-react";
 import { useState } from "react";
 import { langNames, labels, locales, titles, useText, variants, type Locale, type Screen, type Variant } from "./model";
 import { useDesk } from "./context";
@@ -39,6 +39,7 @@ export function Shell({ children, setLang, compare }: {
       <div className="lx-top-tools">
         {d.scenario && !d.scenario.live && <button className="lx-compare-designs" onClick={compare} aria-label={compareLabel} title={compareLabel}><Shapes size={16}/></button>}
         <Language value={d.locale} onChange={setLang}/>
+        {d.scenario?.live&&<form method="post" action="/logout"><button type="submit" aria-label={t("Sign out","退出登录","登出","Cerrar sesión")} title={t("Sign out","退出登录","登出","Cerrar sesión")}><LogOut size={16}/></button></form>}
         <span className="lx-mini-avatar" role="img" title={identity} aria-label={identity}>{d.scenario?.live ? "SA" : "AM"}</span>
       </div>
     </header>

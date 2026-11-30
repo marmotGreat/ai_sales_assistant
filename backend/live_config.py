@@ -3,7 +3,7 @@ import hmac
 import os
 from pathlib import Path
 
-from flask import Response, abort, request
+from flask import Response, abort, redirect, request, url_for
 
 
 def private_mode():
@@ -21,11 +21,16 @@ def operator_login():
     password = secret("QUOTE_OPERATOR_PASSWORD")
     if not password:
         abort(503, description="请配置工作台登录密码。")
+    from workspace_login import has_session
+    if has_session(password):
+        return None
     auth = request.authorization
     username = os.environ.get("QUOTE_OPERATOR_USER", "sales")
     if (auth and auth.type.lower() == "basic"
             and hmac.compare_digest((auth.username or "").encode(), username.encode())
             and hmac.compare_digest((auth.password or "").encode(), password.encode())):
         return None
-    return Response("请登录报价工作台。", 401, {"WWW-Authenticate": 'Basic realm="Sales workspace", charset="UTF-8"',
-                                         "Cache-Control": "no-store"})
+    if request.method in ("GET", "HEAD") and request.path in ("/", "/index.html", "/concepts", "/concepts/"):
+        target = request.full_path.rstrip("?")
+        return redirect(url_for("workspace_login.sign_in", next=target) if target.startswith("/concepts") else url_for("workspace_login.sign_in"))
+    return Response("Sign in to the workspace.", 401, {"Cache-Control": "no-store"})
