@@ -7,6 +7,7 @@ from io import BytesIO
 
 from flask import Blueprint, abort, jsonify, request, send_file
 from business import PRODUCTS, parse_request
+from product_catalog import listing
 import prototype_store as store
 import prototype_threads as mail
 import prototype_insights as insights
@@ -74,7 +75,7 @@ def design_scenario():
     global _worker
     action=request.args.get("action")
     if request.method == "GET" and request.args.get("catalog") == "1":
-        return jsonify(products=PRODUCTS)
+        return jsonify(products=listing(PRODUCTS))
     if request.method == "POST" and request.args.get("action") == "parse":
         payload = request.get_json()
         return jsonify(parse_request(payload.get("text"), payload.get("mode") == "email"))

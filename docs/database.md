@@ -2,7 +2,7 @@
 
 ## 价格册商品目录
 
-FLO / MET / LIT 2026 价格册由 `backend/import_catalog.py` 按对开版式逐页提取。构建产物为 `backend/data/catalog.json`。服务启动时按条目 ID 和 SKU 建立内存索引。当前有 416 条带价格的记录、414 个不同的 SKU。
+FLO / MET / LIT 2026 价格册由 `backend/import_catalog.py` 提取为 `backend/data/catalog.json`。服务首次启动时将商品写入工作区数据库的 `catalog_products` 表，随后从该表读取目录，按条目 ID 和 SKU 建立查询索引。相同种子重启时跳过导入。当前有 416 条商品记录、414 个不同的 SKU。
 
 | 字段 | 含义 |
 | --- | --- |
@@ -10,12 +10,10 @@ FLO / MET / LIT 2026 价格册由 `backend/import_catalog.py` 按对开版式逐
 | `name`、`category`、`detail` | 价格册商品名称、类别和规格原文。 |
 | `priceCents`、`priceBasis` | 整数美元美分。`LIST` 为目录价，`NET` 为净价。 |
 | `widthIn`、`depthIn`、`heightIn` | 英寸，可空。 |
-| `pdfPage`、`printedPage` | PDF 文件页和印刷页。 |
+| `pdf_page`、`printed_page` | 供后台核对来源的文件页和印刷页。商品列表接口省略这两个字段。 |
 | `placeable` | 是否具备按比例放到平面图的条件。 |
 
-`MET-WT-2430` 对应 PDF 文件第 7 页、印刷第 6 页，目录价为 402 美元。`FLO-305PT` 对应 PDF 文件第 29 页、印刷第 49 页，目录价为 33 美元。
-
-布局用的卡座、餐桌和餐椅定义在 `shared/dining-furniture.json`。家具的位置、类型和旋转保存在 `room.furniture`。`items` 保存可报价的目录设备。座位数从家具类型计算。
+布局用的卡座、餐桌和餐椅定义在 `shared/dining-furniture.json`。家具的位置、类型和旋转保存在 `room.furniture`，用于计算座位数。`items[].product` 指向可报价的目录条目 ID。「已摆放」按条目合并件数，显示数据库中的型号、规格、价格及对应库存。同一 SKU 的不同条目独立计价。
 
 ## 持久化业务表
 
@@ -27,6 +25,8 @@ FLO / MET / LIT 2026 价格册由 `backend/import_catalog.py` 按对开版式逐
 | 表 | 用途 | 字段与类型 | 主键 |
 | --- | --- | --- | --- |
 | `assignments` | 询价与项目的归属 | `scope TEXT`, `inquiry TEXT`, `project TEXT` | `scope`, `inquiry` |
+| `catalog_products` | 商品主数据 | `id TEXT`, `sku TEXT`, `name TEXT`, `category TEXT`, `detail TEXT`, `price_cents INTEGER`, `price_basis TEXT`, `width_in REAL`, `depth_in REAL`, `height_in REAL`, `pdf_page INTEGER`, `printed_page INTEGER`, `placeable INTEGER` | `id`，另设 SKU 非唯一索引 |
+| `catalog_imports` | 目录导入版本 | `source TEXT`, `sha256 TEXT`, `imported_at INTEGER` | `source` |
 | `check_rows` | 核验各商品行及结果快照 | `job TEXT`, `idx INTEGER`, `product TEXT`, `need INTEGER`, `status TEXT`, `result TEXT` | `job`, `idx` |
 | `checks` | 一次商品、价格与库存核验 | `id TEXT`, `scope TEXT`, `project TEXT`, `inquiry TEXT`, `signature TEXT`, `created INTEGER` | `id` |
 | `customer_outbox` | 给客户发送的邮件任务及 MIME 原件 | `scope TEXT`, `id TEXT`, `inquiry TEXT`, `started INTEGER`, `state TEXT`, `envelope TEXT`, `mime BLOB` | `scope`, `id` |

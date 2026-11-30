@@ -112,6 +112,14 @@
 .studio .lx-placed-model { width: 100%; min-height: 26px; align-items: baseline; justify-content: space-between; gap: 8px; text-align: start; padding: 0; border: none; background: transparent; }
 .lx-placed-model b { font-size: 13px; overflow-wrap: anywhere; }
 .lx-placed-model span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lx-placed-groups h3 { margin: 9px 0; font-size: 13px; }
+.lx-placed-groups .lx-placed-list { list-style: none; margin: 0; padding: 0; }
+.lx-placed-groups .lx-placed-list li { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lx-placed-sku { font: 550 12px var(--mono); overflow-wrap:anywhere; }
+.lx-placed-furniture { margin-top: 14px; color: var(--muted); }
+.lx-placed-furniture summary { cursor: pointer; font-size: 13px; }
+.lx-empty-products p { color: var(--muted); font-size: 12px; }
+.studio .lx-empty-products button { margin-top: 4px; min-height: 28px; }
 .lx-placed-list li > small,.lx-placed-amount small { color: var(--muted); font-size: 11px; }
 .lx-placed-amount { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; margin-block: 4px; font-variant-numeric: tabular-nums; }
 .lx-placed-amount strong { font-size: 12px; }

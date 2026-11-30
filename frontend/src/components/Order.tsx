@@ -413,8 +413,7 @@ export default function Order({
                   <div className="grow">
                     <strong>{p.name}</strong>
                     <small>
-                      <span className="mono">{p.sku}</span> · {p.detail} · PDF
-                      p.{p.pdfPage}
+                      <span className="mono">{p.sku}</span> · {p.detail}
                     </small>
                     <StockBadge stock={stocks[p.id]} qty={counts[p.id] || 1} />
                   </div>

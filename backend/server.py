@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from product_catalog import listing
 import secrets
 import sqlite3
 import time
@@ -249,7 +250,7 @@ def logout():
 @app.get("/api/catalog")
 def catalog():
     query = request.args.get("q", "").strip()
-    return jsonify(products=search(query)[:100] if query else PRODUCTS, policy=POLICY)
+    return jsonify(products=listing(search(query)[:100] if query else PRODUCTS), policy=POLICY)
 
 
 @app.post("/api/parse")

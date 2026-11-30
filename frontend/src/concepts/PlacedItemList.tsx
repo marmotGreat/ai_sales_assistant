@@ -1,42 +1,55 @@
 import { usd, type Catalog, type Piece } from "../lib/model";
+import { furnitureName, furnitureType } from "../lib/diningFurniture";
+import { placedProducts, type NumberedPiece } from "../lib/placedProducts";
+import { categoryName, productName } from "../lib/productText";
+import { useDesk } from "./context";
 import { useText } from "./model";
-import { furnitureType } from "../lib/diningFurniture";
 
 type Props = {
   items: Piece[];
   catalog: Catalog;
   selected: string;
-  onSelect: (key: string) => void;
-  unitPrice: (product: string) => number | null;
-  nameOf: (product: string) => string;
+  onSelect: (key:string)=>void;
+  unitPrice: (id:string)=>number;
+  openCatalog: ()=>void;
 };
 
-export function PlacedItemList({ items, catalog, selected, onSelect, unitPrice, nameOf }: Props) {
-  const t = useText();
-  const groups = new Map<string, { key: string; number: number }[]>();
-  items.forEach((item, index) => {
-    const entry = { key: item.key, number: index + 1 };
-    const group = groups.get(item.product);
-    if (group) group.push(entry);
-    else groups.set(item.product, [entry]);
-  });
-  if (!items.length) return <p className="lx-muted">{t("The room is empty.", "房间内暂无设备。", "房間內暫無設備。", "La sala está vacía.")}</p>;
-  const pending = t("Price pending", "待定价", "待定價", "Precio pendiente");
-  return <ul className="lx-palette-list lx-placed-list" aria-label={t("Placed items", "已摆放清单", "已擺放清單", "Elementos colocados")}>
-    {Array.from(groups, ([id, group]) => {
-      const price = unitPrice(id), name = nameOf(id);
+export function PlacedItemList({items,catalog,selected,onSelect,unitPrice,openCatalog}:Props) {
+  const {locale,workspace}=useDesk(), t=useText();
+  const {products,furniture,unknown}=placedProducts(items,catalog);
+  const numbers=(pieces:NumberedPiece[],name:string)=><div className="lx-piece-numbers">{pieces.map(piece=>
+    <button key={piece.key} type="button" data-select-piece={piece.key} aria-pressed={piece.key===selected}
+      onClick={()=>onSelect(piece.key)} aria-label={name+" #"+piece.number}>#{piece.number}</button>)}</div>;
+  return <div className="lx-palette-list lx-placed-groups">
+    <h3>{t("Catalog equipment","已匹配商品","已匹配商品","Equipos del catálogo")}</h3>
+    {products.size===0 && <div className="lx-empty-products">
+      <p>{t("No catalog equipment placed.","尚未摆放目录商品。","尚未擺放目錄商品。","Todavía no hay equipos del catálogo.")}</p>
+      <button type="button" onClick={openCatalog}>{t("Add equipment","添加设备","新增設備","Añadir equipos")}</button>
+    </div>}
+    <ul className="lx-placed-list">{Array.from(products,([id,{product,pieces}])=>{
+      const name=productName(product,locale),price=unitPrice(id),qty=workspace.stock[id]?.qty;
+      const dimensions=[product.widthIn,product.depthIn,product.heightIn].filter(v=>v!=null).join(" × ");
       return <li key={id} data-placed-product={id}>
-        <button className="lx-placed-model" type="button" onClick={() => onSelect(group[0].key)}>
-          <b>{name}</b><span data-placed-qty={group.length}>× {group.length}</span>
-        </button>
-        {catalog[id] && <small>{catalog[id].sku}</small>}
-        <div className="lx-placed-amount"><small>{furnitureType(id) ? t("Layout only","仅作布局示意","僅作配置示意","Solo para el plano") : price === null ? pending : usd(price) + " × " + group.length}</small>
-          {price !== null && <strong data-placed-total>{usd(price * group.length)}</strong>}
-        </div>
-        <div className="lx-piece-numbers">{group.map(piece => <button type="button" key={piece.key}
-          data-select-piece={piece.key} aria-pressed={selected === piece.key}
-          aria-label={name + " #" + piece.number} onClick={() => onSelect(piece.key)}>#{piece.number}</button>)}</div>
+        <button className="lx-placed-model" type="button" onClick={()=>onSelect(pieces[0].key)}>
+          <b>{name}</b><span data-placed-qty={pieces.length}>× {pieces.length}</span></button>
+        <strong className="lx-placed-sku">{product.sku}</strong>
+        <small>{categoryName(product.category,locale)}{dimensions && " · "+dimensions+" in"}</small>
+        {product.detail && <small>{product.detail}</small>}
+        <small>{qty==null?t("Stock unconfirmed","库存待确认","庫存待確認","Existencias pendientes"):
+          t("In stock","现货","現貨","En stock")+" "+qty}</small>
+        <div className="lx-placed-amount"><small>{usd(price)} × {pieces.length}</small>
+          <strong data-placed-total>{usd(price*pieces.length)}</strong></div>
+        {numbers(pieces,name)}
       </li>;
-    })}
-  </ul>;
+    })}</ul>
+    {unknown.size>0 && <section><h3>{t("Match a model","待匹配型号","待匹配型號","Modelos por vincular")}</h3>
+      {Array.from(unknown,([id,pieces])=><div key={id}><b>{id}</b>{numbers(pieces,id)}</div>)}</section>}
+    {furniture.size>0 && <details className="lx-placed-furniture">
+      <summary>{t("Layout furniture","布局示意家具","配置示意家具","Mobiliario del plano")} · {items.filter(p=>furnitureType(p.product)).length}</summary>
+      <ul className="lx-placed-list">{Array.from(furniture,([id,pieces])=>{
+        const f=furnitureType(id)!,name=furnitureName(f,locale);
+        return <li key={id} data-placed-furniture={id}><button type="button" className="lx-placed-model" onClick={()=>onSelect(pieces[0].key)}>
+          <b>{name}</b><span>× {pieces.length}</span></button>{numbers(pieces,name)}</li>;
+      })}</ul></details>}
+  </div>;
 }

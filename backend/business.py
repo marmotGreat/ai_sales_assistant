@@ -6,9 +6,10 @@ import math
 from pathlib import Path
 import re
 import unicodedata
+from product_catalog import load_catalog
 
 DATA = Path(__file__).resolve().parent / "data"
-PRODUCTS = json.loads((DATA / "catalog.json").read_text(encoding="utf-8"))
+PRODUCTS = load_catalog()
 BY_ID = {p["id"]: p for p in PRODUCTS}
 BY_SKU = defaultdict(list)
 FURNITURE = json.loads((DATA.parents[1] / "shared" / "dining-furniture.json").read_text(encoding="utf-8"))
@@ -379,7 +380,6 @@ def calculate(draft, stocks):
                 "sku": p["sku"],
                 "name": p["name"],
                 "detail": p["detail"],
-                "pdfPage": p["pdfPage"],
                 "qty": qty,
                 "listCents": p["priceCents"],
                 "netUnitCents": each,

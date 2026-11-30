@@ -13,8 +13,6 @@ export type Product = {
   widthIn: number | null;
   depthIn: number | null;
   heightIn: number | null;
-  pdfPage: number;
-  printedPage: number;
   placeable: boolean;
   seats?: number | null;
 };
@@ -80,7 +78,6 @@ export type QuoteLine = CartRow & {
   sku: string;
   name: string;
   detail: string;
-  pdfPage: number;
   listCents: number;
   netUnitCents: number;
   lineCents: number;
@@ -257,7 +254,8 @@ export function extent(p: Pick<Product, "widthIn" | "depthIn">, rot: number) {
   };
 }
 export function pieceExtent(piece: Pick<Piece, "product" | "rotation">, catalog: Catalog) {
-  return extent(furnitureType(piece.product) ?? catalog[piece.product], piece.rotation);
+  const product=furnitureType(piece.product) ?? catalog[piece.product];
+  return product ? extent(product,piece.rotation) : {w:0,h:0};
 }
 export function clampPiece(piece: Piece, room: Room, catalog: Catalog): Piece {
   const { w, h } = pieceExtent(piece, catalog);
@@ -305,7 +303,7 @@ export function roomChecks(d: Draft, c: Catalog) {
     ...i,
     label: "#" + (index + 1),
     ...pieceExtent(i, c),
-  }));
+  })).filter(rect=>rect.w>0 && rect.h>0);
   const horizontal = horizontalWall(r.door);
   const loc = wallLength(r) * fitEntrance(r, r.door, r.position).position;
   const door = horizontal

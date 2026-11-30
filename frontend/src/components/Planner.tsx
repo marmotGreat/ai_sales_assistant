@@ -3,11 +3,9 @@ import {
   Catalog,
   amounts,
   clampPiece,
-  combined,
   Draft,
   type Entrance,
   entranceWidth,
-  extent,
   families,
   fitEntrance,
   findProducts,
@@ -33,6 +31,7 @@ import {
 import { productName, productUse, seatingLabel } from "../lib/productText";
 import RoomOutline from "./RoomOutline";
 import { furnitureName, furnitureType, furnitureTypes, planPieces, seatsIn, withPlanPieces } from "../lib/diningFurniture";
+import { matchStoredPlan, placedProducts } from "../lib/placedProducts";
 import { FurnitureSymbol, EquipmentSymbol, equipmentKind } from "./PlanSymbol";
 import type { Locale } from "../concepts/model";
 
@@ -377,7 +376,7 @@ export function RoomSetup({
   );
 }
 export default function Planner({
-  d,
+  d: stored,
   change,
   c,
 }: {
@@ -385,6 +384,8 @@ export default function Planner({
   change: (d: Draft) => void;
   c: Catalog;
 }) {
+  const plan = matchStoredPlan(stored, c);
+  const d = plan === stored ? stored : { ...stored, ...plan };
   const [query, setQuery] = useState(""),
     [cat, setCat] = useState(""),
     [sel, setSel] = useState(""),
@@ -400,12 +401,13 @@ export default function Planner({
     query,
   );
   const pieces = planPieces(d);
+  const { products, unknown } = placedProducts(pieces, c);
   const choice = pieces.find((i) => i.key === sel);
-  const nameOf = (id:string) => {const f=furnitureType(id);return f ? furnitureName(f,"zh-CN") : productName(c[id],"zh-CN")};
+  const nameOf = (id:string) => {const f=furnitureType(id);return f ? furnitureName(f,"zh-CN") : c[id] ? productName(c[id],"zh-CN") : id};
   const issues = roomChecks(d, c);
   const floorArea = (d.room.width * d.room.depth) / 144;
   const equipmentArea = d.items.reduce((sum, item) => {
-    const { w, h } = extent(c[item.product], item.rotation);
+    const { w, h } = pieceExtent(item, c);
     return sum + (w * h) / 144;
   }, 0);
   const familiesShown = Object.keys(families).filter((k) =>
@@ -631,13 +633,17 @@ export default function Planner({
       </article>
       <aside className="panel plan-side">
         <div className="stat">
-          <span>已摆放设备</span><strong>{d.items.length}</strong>
+          <span>已摆放设备</span><strong>{Array.from(products.values()).reduce((sum,group)=>sum+group.pieces.length,0)}</strong>
           <small>{seatsIn(d.room)} 个座位 · 房间面积 {floorArea.toLocaleString()} 平方英尺</small>
         </div>
-        {combined({items:d.items,cart:[]}).map(row=><p key={row.product}>
-          <button type="button" onClick={()=>setSel(d.items.find(item=>item.product===row.product)!.key)}>
-            {productName(c[row.product],"zh-CN")} × {row.qty}
-          </button><br/><small>{row.product} · {usd(c[row.product].priceCents * row.qty)}</small>
+        {Array.from(products, ([id,{product, pieces: group}])=><p key={id}>
+          <button type="button" onClick={()=>setSel(group[0].key)}>
+            {productName(product,"zh-CN")} × {group.length}
+          </button><br/><small>{product.sku} · {product.detail}</small>
+          <br/><small>{usd(product.priceCents)} × {group.length} · {usd(product.priceCents * group.length)}</small>
+        </p>)}
+        {Array.from(unknown, ([id,group])=><p key={id}>
+          <button type="button" onClick={()=>setSel(group[0].key)}>待匹配型号 · {id}</button>
         </p>)}
         {d.items.length > 0 && (
           <p className="footprint-note">
@@ -654,7 +660,6 @@ export default function Planner({
         <div className="stat">
           <span>图中设备目录总价</span>
           <b>{usd(amounts({ ...d, cart: [] }, c).gross)}</b>
-          <span className="source-tag">价格册单价</span>
         </div>
         <h3>布局检查</h3>
         {issues.length ? (

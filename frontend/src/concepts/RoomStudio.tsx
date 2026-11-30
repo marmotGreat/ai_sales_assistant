@@ -3,6 +3,7 @@ import { ArrowRight, Check, ChevronRight, CircleAlert, Copy, CornerDownLeft, Cro
 import { Board } from "../components/Planner";
 import { FurnitureSymbol } from "../components/PlanSymbol";
 import { furnitureName, furnitureType, furnitureTypes, planPieces, seatsIn, withPlanPieces } from "../lib/diningFurniture";
+import { matchStoredPlan } from "../lib/placedProducts";
 import { clampPiece, empty, fitEntrance, place, roomChecks, uid, usd, type Entrance, type FloorPlan, type Piece } from "../lib/model";
 import { editablePlan, getRoomTemplate, readyMadeRooms, templateRoom, templateItems, upgradeStarter, type ReadyMadeRoom } from "../lib/readyMadeRooms";
 import { useDesk } from "./context";
@@ -54,7 +55,10 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
   const [hist, setHist] = useState<HistoryState>(() => ({
     current: initialPlan(storageKey, d.project.id, versions[0], source?.floorPlan), past: [], future: [],
   }));
-  const plan=hist.current,room=plan.room,items=useMemo(()=>planPieces(plan),[plan]),c=d.catalog,ready=Object.keys(c).length>0;
+  const c=d.catalog, ready=Object.keys(c).length>0;
+  const plan=useMemo(()=>matchStoredPlan(hist.current,c),[hist.current,c]),room=plan.room;
+  const items=useMemo(()=>planPieces(plan),[plan]);
+  const matched=plan.items.filter(piece=>Object.hasOwn(c,piece.product)), canQuote=matched.length>0 && matched.length===plan.items.length;
   const seats=seatsIn(room);
   const [sel,setSel]=useState(""),[snap,setSnap]=useState(true),[zoom,setZoom]=useState(100);
   const [side,setSide]=useState<"furniture"|"library"|"layers">("furniture"),[panel,setPanel]=useState<"none"|"saved"|"save">("none"),[name,setName]=useState(project),[full,setFull]=useState(false);
@@ -75,7 +79,7 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
   const issues=useMemo(()=>ready&&!setup?roomChecks({...empty(),...plan},c):[],[plan,c,ready,setup]);
   const unitPrice=(id:string)=>room.priceSource==="pdf" ? c[id]?.priceCents??0 : d.workspace.stock[id]?.unit??c[id]?.priceCents??0;
   const nameOf=(id:string)=>{const f=furnitureType(id);return f?furnitureName(f,d.locale):c[id]?productName(c[id],d.locale):id};
-  const sum=plan.items.reduce((n,p)=>n+unitPrice(p.product),0);
+  const sum=matched.reduce((n,p)=>n+unitPrice(p.product),0);
   useEffect(()=>{localStorage.setItem("lx-plan-v3-" + storageKey,JSON.stringify(plan));},[storageKey,plan]);
   const title=t(...labels.room);
   const names=[t("Small cafe","小型咖啡馆","小型咖啡館","Cafetería"),t("Diner","休闲餐厅","休閒餐廳","Restaurante"),t("Bar and grill","酒吧餐厅","酒吧餐廳","Bar y parrilla")];
@@ -132,7 +136,7 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
   function save(){const when=Date.now(),key=d.project.id;
     d.setData(prev=>({...prev,layouts:[{name:name.trim(),projectId:key,...plan,when},...prev.layouts],history:{...prev.history,[key]:[...(prev.history[key]||[]),{when,actor:"Alex Morgan",action:"layout",before:project,after:name.trim()+" · "+items.length+" · "+usd(sum)}]}}));setPanel("none");d.announce(t("Layout saved","布局已保存","配置已儲存","Plano guardado"));}
   async function quote(){
-    if (!plan.items.length || submitting.current) return;
+    if (!canQuote || submitting.current) return;
     submitting.current=true;setQuoting(true);setQuoteError("");
     try {
       const {id}=await d.api<{id:string}>("room-order",{project:d.project.id,language:d.locale,...plan});
@@ -153,9 +157,9 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
     <div className="lx-segment">
       <button type="button" aria-pressed={side==="furniture"} className={side==="furniture"?"on":""} onClick={()=>setSide("furniture")}>{t("Furniture","桌椅","桌椅","Mobiliario")}</button>
       <button type="button" data-room-library aria-pressed={side==="library"} className={side==="library"?"on":""} onClick={()=>setSide("library")}>{t("Equipment","设备","設備","Equipos")}</button>
-      <button type="button" data-room-placed aria-pressed={side==="layers"} className={side==="layers"?"on":""} onClick={()=>setSide("layers")}>{t("Placed","已摆放","已擺放","En plano")} {items.length}</button>
+      <button type="button" data-room-placed aria-pressed={side==="layers"} className={side==="layers"?"on":""} onClick={()=>setSide("layers")}>{t("Placed","已摆放","已擺放","En plano")} {matched.length}</button>
     </div>
-    {side==="layers" ? <PlacedItemList items={items} catalog={c} selected={sel} onSelect={setSel} unitPrice={id=>furnitureType(id)?null:unitPrice(id)} nameOf={nameOf}/>
+    {side==="layers" ? <PlacedItemList items={items} catalog={c} selected={sel} onSelect={setSel} unitPrice={unitPrice} openCatalog={()=>setSide("library")}/>
       : side==="library" ? <EquipmentLibrary catalog={c} onAdd={add}/>
       : <div className="lx-furniture-library">{[true,false].map(booths=><section key={String(booths)}>
         <h3>{booths?t("Booths","卡座区","卡座區","Bancos"):t("Tables & chairs","餐桌与椅子","餐桌與椅子","Mesas y sillas")}</h3>
@@ -223,7 +227,7 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
       {setup && ready && items.length > 0 && <button type="button" data-room-preview-total onClick={() => {
         const form=document.getElementById(formId);
         if(form instanceof HTMLFormElement)form.requestSubmit();
-      }}>{seats} {t("seats","座位","座位","plazas")} · {plan.items.length} {t("catalog items","件目录设备","件目錄設備","equipos del catálogo")}<ChevronRight size={14}/></button>}
+      }}>{seats} {t("seats","座位","座位","plazas")} · {matched.length} {t("catalog items","件目录设备","件目錄設備","equipos del catálogo")}<ChevronRight size={14}/></button>}
       {!setup && <button aria-pressed={snap} onClick={() => setSnap(!snap)}><Magnet size={14}/>{t("Snap","吸附","吸附","Ajuste")} {snap ? "✓" : "–"}</button>}
     </div>
   </div>;
@@ -233,7 +237,7 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
       <strong data-seat-count>{seats}</strong><small>{seats ? (room.width*room.depth/144/seats).toFixed(1)+" ft² / "+t("seat","座","座","plaza")
         : (room.width*room.depth/144).toLocaleString(d.locale)+" ft²"}</small></section>
     <div className="lx-room-total"><small>{t("Equipment subtotal","设备小计","設備小計","Subtotal de equipos")}</small>
-      <strong data-room-total>{usd(sum)}</strong><span>{plan.items.length} {t("catalog items","件目录设备","件目錄設備","equipos del catálogo")}</span></div>
+      <strong data-room-total>{usd(sum)}</strong><span>{matched.length} {t("catalog items","件目录设备","件目錄設備","equipos del catálogo")}</span></div>
     {chosen && (product || furnishing) ? <div className="lx-props">
       <div className="lx-small-head"><b>{t("Selected equipment","选中的设备","所選設備","Equipo seleccionado")}</b><SlidersHorizontal size={15}/></div>
       <h3 data-selected-type>#{items.indexOf(chosen)+1} · {nameOf(chosen.product)}</h3>
@@ -254,10 +258,15 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
         {button(t("Duplicate","复制设备","複製設備","Duplicar"), Copy, duplicate)}
         {button(t("Remove equipment","移除设备","移除設備","Quitar equipo"), Trash2, remove)}
       </div>
-    </div> : null}
+    </div> : chosen && <div className="lx-props"><h3>{chosen.product}</h3>
+      <label className="lx-replace-model">{t("Match a catalog model","匹配商品型号","匹配商品型號","Vincular un modelo")}
+        <select value="" onChange={e=>change(chosen.key,{product:e.target.value})}><option value="">{t("Select equipment","选择设备","選擇設備","Elige un equipo")}</option>
+          {Object.values(c).filter(p=>p.placeable).map(p=><option key={p.id} value={p.id}>{p.sku} · {nameOf(p.id)}</option>)}</select></label>
+      <button type="button" onClick={remove}>{t("Remove","移除","移除","Quitar")}</button></div>}
     {hasLayout && checks}
     {!plan.items.length && <p className="lx-quote-hint">{t("Add catalog equipment to create a quotation.","从设备库添加商品即可报价。","從設備庫新增商品即可報價。","Añade equipos del catálogo para cotizar.")}</p>}
-    <button className="lx-dark" data-room-quote disabled={quoting||!plan.items.length} onClick={()=>void quote()}>
+    {matched.length<plan.items.length && <p className="lx-quote-hint">{t("Match the remaining models before quoting.","请在已摆放清单中核对待匹配型号。","請在已擺放清單中核對待匹配型號。","Vincula los modelos pendientes para cotizar.")}</p>}
+    <button className="lx-dark" data-room-quote disabled={quoting||!canQuote} onClick={()=>void quote()}>
       {quoting?<LoadingState/>:<>{t("Create equipment quotation","生成设备报价","建立設備報價","Cotizar equipos")}<ArrowRight size={15}/></>}
     </button>
     {quoteError&&<p role="alert" className="lx-form-error">{quoteError}</p>}

@@ -60,7 +60,7 @@ export function EquipmentLibrary({catalog,onAdd}:{catalog:Catalog;onAdd:(id:stri
             <i aria-hidden="true"><Icon size={17}/></i><span className="lx-equipment-copy"><b>{productName(p,locale)}</b>
               <small>{productUse(p,locale)}</small><small>{seatingLabel(p,locale)} · {p.widthIn} × {p.depthIn} in</small>
               <span className="lx-equipment-id">Model ID · {p.sku}</span>
-              <span className="lx-equipment-price"><strong>{usd(p.priceCents)}</strong><small>PDF p.{p.printedPage}</small></span>
+              <span className="lx-equipment-price"><strong>{usd(p.priceCents)}</strong></span>
             </span><Plus className="lx-add-mark" size={13}/></button>)}
           {!open && group.length>shown.length && <button className="lx-more-models" type="button" onClick={()=>setExpanded(prev=>[...prev,key])}>
             {t("View all","查看全部","檢視全部","Ver todos")} {group.length} {t("models","款","款","modelos")}<ChevronDown size={13}/></button>}

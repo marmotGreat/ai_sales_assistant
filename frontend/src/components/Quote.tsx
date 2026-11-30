@@ -282,7 +282,7 @@ export function QuoteDoc({
                   <strong>{line.name}</strong>
                   <span className="mono">型号 {line.sku}</span>
                   <small>
-                    目录单价 {usd(line.listCents)} · PDF p.{line.pdfPage}
+                    目录单价 {usd(line.listCents)}
                   </small>
                   <StockBadge
                     stock={{ onHand: line.onHand, eta: line.eta, version: 0 }}
