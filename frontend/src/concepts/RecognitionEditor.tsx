@@ -3,9 +3,8 @@ import { ChevronRight, Crosshair } from "lucide-react";
 import { usd, type Catalog } from "../lib/model";
 import { useDesk } from "./context";
 import { useText, type SourceLang } from "./model";
-import { categoryName } from "./ordering";
 import CatalogModelSelect from "../components/CatalogModelSelect";
-import { catalogDescription } from "../lib/productText";
+import { catalogDescription, productName } from "../lib/productText";
 
 type Values = {model:string;qty:string;category:string;description:string;english:string};
 type Field = keyof Values;
@@ -46,9 +45,9 @@ export function correctionsFor({values,initial,language,previous}:EditSession,ca
   return changes;
 }
 
-export function RecognitionEditor({session,changed,busy,saving,candidates,exactProduct,categories,sourceModel,sourceQty,onChange,onLocate,
+export function RecognitionEditor({session,changed,busy,saving,candidates,exactProduct,sourceModel,sourceQty,onChange,onLocate,
   formId,tableId,columnCount,selection,action,children}:{
-  session:EditSession;changed:boolean;busy:boolean;saving:boolean;candidates:string[];exactProduct:string;categories:string[];
+  session:EditSession;changed:boolean;busy:boolean;saving:boolean;candidates:string[];exactProduct:string;
   sourceModel:string;sourceQty:number|null;onChange:(s:EditSession)=>void;onLocate?:(field:"model"|"qty"|"description")=>void;
   formId:string; tableId:string; columnCount:number; selection:ReactNode; action:ReactNode; children?:ReactNode;
 }){
@@ -56,7 +55,7 @@ export function RecognitionEditor({session,changed,busy,saving,candidates,exactP
   const {values,language}=session;
   const selected=d.catalog[values.model.trim().toUpperCase()];
   const exact=!!selected && selected.id===exactProduct;
-  const category = values.category || selected?.category;
+  const name=selected?productName(selected,d.locale):"";
   const count=Number(values.qty),total=selected&&Number.isSafeInteger(count)&&count>0?selected.priceCents*count:null;
   const locateModel=t("Locate original model","定位原文型号","定位原文型號","Ver modelo original");
   const locateQty=t("Locate original quantity","定位原文数量","定位原文數量","Ver cantidad original");
@@ -91,14 +90,10 @@ export function RecognitionEditor({session,changed,busy,saving,candidates,exactP
         {onLocate && <button type="button" title={locateQty + " · " + (sourceQty ?? "—")} aria-label={locateQty}
           data-source-qty={session.item} onClick={() => onLocate("qty")}><Crosshair size={12}/></button>}
       </div></td>
-      <td><select {...fieldProps("category")} value={values.category} onChange={e => set("category", e.target.value)}
-        title={category ? categoryName(category, d.locale) : undefined}>
-        <option value="">{t("Choose a category","选择类型","選擇類型","Elige una categoría")}</option>
-        {categories.map(key => <option key={key} value={key}>{categoryName(key, d.locale)}</option>)}
-      </select></td>
-      <td><textarea {...fieldProps("description")} lang={language} rows={2} maxLength={500} value={values.description}
+      <td data-full-text={name}><span className="rec-product-name">{name||"—"}</span></td>
+      <td><textarea {...fieldProps("description")} data-full-text={values.description} lang={language} rows={2} maxLength={500} value={values.description}
         onFocus={locateDescription} onClick={locateDescription} onChange={e => set("description", e.target.value)}/></td>
-      {language !== "en" && <td><textarea {...fieldProps("english")} lang="en" rows={2} maxLength={500}
+      {language !== "en" && <td><textarea {...fieldProps("english")} data-full-text={values.english} lang="en" rows={2} maxLength={500}
         value={values.english} onFocus={locateDescription} onClick={locateDescription} onChange={e => set("english", e.target.value)}/></td>}
       <td className="rec-recognition-type"><strong>{exact
         ? t("Exact match","精准匹配","精準匹配","Coincidencia exacta")

@@ -139,7 +139,8 @@
 .so-recognition .recognition-table:has(.rec-col-english) { min-width: 754px; }
 .so-recognition .rec-col-model { width: 165px; }
 .so-recognition .rec-col-qty { width: 62px; }
-.so-recognition .rec-col-category { width: 98px; }
+.so-recognition .rec-col-productName { width: 128px; }
+.so-recognition .rec-product-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .so-recognition .rec-col-recognitionType { width: 86px; }
 .recognition-table .rec-col-actions { width: 46px; }
 .studio .recognition-table button[data-row-action] { width: 30px; min-height: 30px; padding: 0; }

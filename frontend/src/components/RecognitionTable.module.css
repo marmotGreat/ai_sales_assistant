@@ -1,0 +1,15 @@
+.fullText {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid #bcc2b9;
+  border-radius: 5px;
+  background: white;
+  color: #20221f;
+  box-shadow: 0 3px 12px rgb(26 34 23 / 14%);
+  font: 400 14px/1.45 var(--sans, sans-serif);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

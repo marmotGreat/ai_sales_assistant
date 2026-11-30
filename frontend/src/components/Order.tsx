@@ -17,11 +17,11 @@ import { ChoiceGroup, StockBadge } from "./Fields";
 import inquiryExamples from "../../../shared/inquiry-emails.json";
 import RecognitionTable from "./RecognitionTable";
 import CatalogModelSelect from "./CatalogModelSelect";
-import { catalogDescription, categoryName } from "../lib/productText";
+import { catalogDescription, productName } from "../lib/productText";
 import { demands } from "../concepts/sources";
 
 const previewColumns = [
-  { key: "model", label: "型号" }, { key: "category", label: "类型" }, { key: "description", label: "商品描述" },
+  { key: "model", label: "型号" }, { key: "productName", label: "商品名称" }, { key: "description", label: "商品描述" },
   { key: "qty", label: "数量" }, { key: "stock", label: "库存" },
   { key: "total", label: "目录价小计", note: "USD" },
 ];
@@ -366,13 +366,15 @@ export default function Order({
                 empty={!preview.rows.length ? "没有匹配记录，可以输入附件里的完整型号。" : undefined}>
                 {preview.rows.map((r, i) => {
                   const product=c[r.product];
+                  const name=product?productName(product,"zh-CN"):"";
+                  const description=product?catalogDescription(product,"zh-CN"):r.text;
                   return <tr className="rec-product-row" key={i}>
                     <td><div className="preview-model-choice"><input type="checkbox" aria-label={"选择商品 "+r.text}
                       disabled={!product} checked={!!product&&!r.excluded} onChange={e=>editRow(i,{excluded:!e.target.checked})}/>
                       <CatalogModelSelect aria-label={r.text+" 目录型号"} value={r.product} catalog={c} candidates={r.candidates}
                         locale="zh-CN" onSelectModel={id=>editRow(i,{product:id})}/></div></td>
-                    <td>{product?categoryName(product.category,"zh-CN"):"—"}</td>
-                    <td>{product?catalogDescription(product,"zh-CN"):r.text}</td>
+                    <td data-full-text={name}>{name||"—"}</td>
+                    <td data-full-text={description}>{description}</td>
                     <td>{r.qty}{!r.sure&&<small className="review-tag">核对数量</small>}</td>
                     <td>{product ? <StockBadge stock={stocks[product.id]} qty={r.qty}/> : "—"}</td>
                     <td>{product ? usd(product.priceCents * r.qty) : "—"}</td>

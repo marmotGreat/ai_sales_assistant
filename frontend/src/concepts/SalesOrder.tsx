@@ -39,8 +39,6 @@ export function SalesOrder({q}:{q:Inquiry}){
   const [rowAction,setRowAction]=useState<"add"|Demand|null>(null);
   const [excluded,setExcluded]=useState<Set<string>>(()=>new Set());
   const pending=Object.values(drafts);
-  const products=useMemo(()=>Object.values(d.catalog),[d.catalog]);
-  const categories=useMemo(()=>Array.from(new Set(products.map(p=>p.category))),[products]);
   const lock=useRef(false);
   const [sourceWidth,setSourceWidth]=useState(defaultSourceWidth);
   const compactSource=sourceWidth===compactSourceWidth;
@@ -81,7 +79,7 @@ export function SalesOrder({q}:{q:Inquiry}){
   const columns: ResultColumn[] = [
     { key: "model", label: t("Model ID","型号","型號","Modelo") },
     { key: "qty", label: t("Quantity","数量","數量","Cantidad") },
-    { key: "category", label: t("Type","类型","類型","Tipo") },
+    { key: "productName", label: t("Product name","商品名称","商品名稱","Nombre del producto") },
     { key: "description", label: t("Description","描述","描述","Descripción"), note: langNames[doc.lang] },
     ...(doc.lang === "en" ? [] : [{ key: "english", label: t("Description","描述","描述","Descripción"), note: "English" }]),
     { key: "recognitionType", label: t("Recognition type","识别类型","辨識類型","Tipo de identificación") },
@@ -209,7 +207,7 @@ export function SalesOrder({q}:{q:Inquiry}){
       const conflict=new Set(item.options.map(o=>o.qty)).size>1;
       return <RecognitionEditor key={key} formId={formId} tableId={resultId} columnCount={columns.length} session={session}
         changed={!!drafts[key]} busy={working} saving={saving===key}
-        candidates={item.choices} exactProduct={item.manual?session.values.model:item.exactProduct} categories={categories} sourceModel={ev.label} sourceQty={ev.qty}
+        candidates={item.choices} exactProduct={item.manual?session.values.model:item.exactProduct} sourceModel={ev.label} sourceQty={ev.qty}
         onLocate={item.manual?undefined:field=>{
           const target=anchors[field];
           const otherSource=target.tab!==tab||(target.sheet??0)!==sheetNo;
