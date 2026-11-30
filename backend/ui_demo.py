@@ -93,14 +93,16 @@ def design_scenario():
             result=insights.records(scope)
             if live_config.private_mode():
                 address=live_mail.account()
+                since=store.timestamp()-32*86_400_000
                 with store.db() as con:
                     result["inbound"]=[live_mail.mailbox_entry(r,address) for r in con.execute("""SELECT rowid AS id,mid,state,received,inquiry,
                         json_extract(content,'$.subject') AS subject,json_extract(decision,'$.processed') AS processed,
                         json_extract(decision,'$.queuedAt') AS queuedAt,json_extract(decision,'$.started') AS started,
                         json_extract(decision,'$.durationMs') AS durationMs,json_extract(decision,'$.modelMs') AS modelMs,
                         json_extract(decision,'$.count') AS itemCount
-                        FROM imap_mail WHERE scope=? AND account=? AND received>=? ORDER BY received DESC""",
-                        (scope,address,store.timestamp()-32*86_400_000))]
+                        FROM imap_mail WHERE scope=? AND account=?
+                          AND (received>=? OR json_extract(decision,'$.processed')>=?) ORDER BY received DESC""",
+                        (scope,address,since,since))]
             return jsonify(result)
         if request.method=="GET" and action=="shortages":
             return jsonify(checks=insights.shortage_checks(scope))

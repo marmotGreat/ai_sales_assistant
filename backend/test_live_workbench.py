@@ -86,6 +86,24 @@ class Workbench(unittest.TestCase):
         store.assign(self.scope,{"inquiry":ident,"project":project})
         return ident,project
 
+    def test_metrics_include_recent_completions_of_older_emails(self):
+        now=store.timestamp()
+        old=now-40*86_400_000
+        rows=[
+            ("late first",old,"extracted",{"processed":now,"durationMs":0}),
+            ("late reply",old,"reply",{"processed":now,"count":0}),
+            ("just received",now,"queued",{}),
+            ("out of period",old,"extracted",{"processed":old,"durationMs":4}),
+        ]
+        with store.db() as con:
+            con.executemany("""INSERT INTO imap_mail(scope,account,mid,received,state,content,decision)
+                VALUES(?,?,?,?,?,?,?)""",[(self.scope,ADDRESS,subject,received,state,store.dump({"subject":subject}),
+                                             store.dump(decision)) for subject,received,state,decision in rows])
+        res=self.client.get("/api/ui-demo?action=metrics",headers=self.headers)
+        self.assertEqual(res.status_code,200)
+        self.assertEqual({m["subject"]:m["processed"] for m in res.get_json()["inbound"]},
+                         {"late first":now,"late reply":now,"just received":None})
+
     def test_inbox_review_survives_filing_at_the_options_step(self):
         live_mail.collect(self.scope, Inbox({10: message("<review-before-filing@example.test>")}))
         self.extract()
