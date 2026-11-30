@@ -36,13 +36,11 @@ export function demands(docs:DocumentSource[],edits:Record<string,unknown>,catal
   const match=createCatalogMatcher(Object.values(catalog));
   const fields=docs.flatMap((doc,tab)=>{
     const remapped=doc.sheets?.some((_,sheet)=>edits["map:"+tab+":"+sheet]);
-    if (doc.extractionVersion===1 && doc.extracted && !remapped) {
-      if (doc.kind!=="text") return doc.extracted;
-      // Saved anchors remain authoritative. Uncaptured prose can still describe a catalog product without a quantity.
-      const captured=new Set(doc.extracted.map(e=>e.at.anchor));
-      const remaining=(doc.text||"").split(/\r?\n/).map((line,i)=>captured.has("p"+i)?"":line).join("\n");
-      return [...doc.extracted,...textEvidence({...doc,text:remaining},tab,match)];
+    if(doc.kind==="text" && doc.extracted){
+      if(!doc.text||(doc.extractionVersion??0)>=2)return doc.extracted;
+      return textEvidence(doc,tab,match,doc.extracted);
     }
+    if(doc.extractionVersion && doc.extracted && !remapped)return doc.extracted;
     const detected=documentEvidence(doc,tab,edits,match);
     if (!doc.extracted || remapped) return detected;
     const at=(e:Evidence)=>JSON.stringify([e.at.sheet,e.at.anchor,e.label]);
@@ -69,7 +67,10 @@ export function demands(docs:DocumentSource[],edits:Record<string,unknown>,catal
     const hints=[...new Set(evidence.flatMap(e=>[e.description===label?undefined:e.description,e.specs]).filter(Boolean))].join(" ");
     const choices=match(label,hints);
     const selected=edits["sku:"+key];
-    const product=typeof selected==="string"&&catalog[selected]?selected:choices[0]??"";
+    const first=catalog[choices[0]];
+    const sameFamily=first&&choices.every(id=>catalog[id].category===first.category&&catalog[id].name===first.name);
+    const product=typeof selected==="string"&&catalog[selected]?selected:
+      first&&(catalog[key]||sameFamily)?first.id:"";
     const sums=new Map<number,number|null>();
     evidence.forEach(e=>{const existing=sums.get(e.at.tab);sums.set(e.at.tab,existing===null||e.qty===null?null:(existing||0)+e.qty);});
     const options=Array.from(sums,([tab,qty])=>({tab,qty})).filter((x):x is {tab:number;qty:number}=>x.qty!==null);

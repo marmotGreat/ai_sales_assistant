@@ -75,13 +75,14 @@ const aliases: [RegExp, string][] = [
   [/带后挡板|带挡板|附後擋板/g,"backsplash"], [/重型|加厚型/g,"heavy duty"], [/经济型|經濟型/g,"economy"],
 ];
 function plain(text: string) {
-  return norm(text).replace(/\bshelves\b/g,"shelf").replace(/\b(tables|sinks|faucets|racks|cabinets|stands|parts|baskets|drawers|mesas)\b/g,s=>s.slice(0,-1))
+  return norm(text).replace(/\bshelves\b/g,"shelf").replace(/\b(tables|chairs|stools|barstools|sinks|faucets|racks|cabinets|stands|parts|baskets|drawers|mesas)\b/g,s=>s.slice(0,-1))
     .replace(/[^a-z0-9\p{Script=Han}]+/gu, " ").trim();
 }
 function wording(text: string) {
   return plain(aliases.reduce((s,[pattern,word])=>s.replace(pattern," "+word+" "),norm(text)));
 }
-const fillers = new Set("the and with for from please need quote stainless steel ga de la el para con of in a an pcs units catalog".split(" "));
+const fillers = new Set("the and with for from please need quote commercial stainless steel ga de la el para con of in a an pcs units catalog".split(" "));
+const refrigeration = /\brefrigerat(?:ed|ion|or)s?\b|\bchilled\b|\brefrigerad[oa]s?\b|冷藏/iu;
 function tokens(text: string) {
   return [...new Set(text.split(/\s+/).filter(word=>word.length>1 && !fillers.has(word) && !/^\d+$/.test(word)))];
 }
@@ -100,8 +101,10 @@ function fits(product: Product, dims: Dimension[]) {
 
 export function createCatalogMatcher(products: Product[]) {
   const exact = new Map<string,Product[]>();
+  const refrigerated = new Set<string>();
   const groups = new Map<string,{category:string; names:string[]; terms:string[]; products:Product[]}>();
   for (const p of products) {
+    if (refrigeration.test(p.name+" "+p.detail)) refrigerated.add(p.id);
     for (const key of new Set([p.id.toUpperCase(),p.sku.toUpperCase()])) {
       const same=exact.get(key);
       if (same) same.push(p); else exact.set(key,[p]);
@@ -137,14 +140,16 @@ export function createCatalogMatcher(products: Product[]) {
       return specified.filter(p=>(!category || p.category===category) && fits(p,readDimensions(input,p).dimensions))
         .sort((a,b)=>descriptorScore(b)-descriptorScore(a)).map(p=>p.id);
     }
-    const ranked = [...groups.values()].filter(group=>!category || group.category===category).map(group=>{
+    const needsRefrigeration = refrigeration.test(input);
+    const eligible = (p:Product) => !needsRefrigeration || refrigerated.has(p.id);
+    const ranked = [...groups.values()].filter(group=>(!category || group.category===category) && group.products.some(eligible)).map(group=>{
       const phrase = Math.max(0,...group.names.filter(n=>includesPhrase(familyWords,n) || includesPhrase(query,n)).map(n=>n.length));
       const hits = group.terms.filter(term=>includesPhrase(query,term)).length;
       return {group,score:(phrase ? 100 + phrase : 0) + hits};
     });
     const highest = Math.max(0,...ranked.map(r=>r.score));
     if (!highest && !category) return [];
-    const matched = ranked.filter(r=>r.score===highest).flatMap(r=>r.group.products).filter(p=>fits(p,dimensions));
+    const matched = ranked.filter(r=>r.score===highest).flatMap(r=>r.group.products).filter(p=>eligible(p) && fits(p,dimensions));
     return matched.sort((a,b)=>descriptorScore(b)-descriptorScore(a) || a.id.localeCompare(b.id,"en",{numeric:true})).map(p=>p.id);
   };
 }

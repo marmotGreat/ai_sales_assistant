@@ -73,3 +73,53 @@ test("a stored extraction can be matched alongside a new description without a q
   const rows=demands([{kind:"text",name:"",lang:"zh-CN",text:body,extractionVersion:1,extracted:existing.evidence}],{},catalog);
   assert.deepEqual(rows.map(r=>[r.product,r.qty]),[["MET-LQD-12",1],["MET-LQDR-3625",null]]);
 });
+
+const compound="Quote 20 commercial chairs, 5 tables and 2 refrigerated prep tables";
+const requested=[["commercial chairs",20],["tables",5],["refrigerated prep tables",2]];
+const values=rows=>rows.map(r=>[r.label,r.qty]);
+
+test("one sentence identifies three quantities independently of any catalog match",()=>{
+  const rows=text(compound);
+  assert.deepEqual(values(rows),requested);
+  for(const row of rows){
+    const [e]=row.evidence;
+    assert.equal(e.quote.slice(...e.descriptionAt.range),row.label);
+    assert.equal(e.quote.slice(...e.qtyAt.range),String(row.qty));
+    assert.equal(row.product,"");
+  }
+  assert.deepEqual(rows[0].choices,[]);
+  assert.ok(rows[1].choices.length>1);
+  assert.deepEqual(rows[2].choices,[]);
+  const choice=rows[1].choices[0];
+  const edited=text(compound,{"sku:TABLES":choice});
+  assert.equal(edited[1].product,choice);
+  assert.deepEqual(values(edited),requested);
+  const variant={...catalog["MET-WT-3048"],id:"COLD-1",sku:"COLD-1",name:"Refrigerated Prep Table"};
+  const withColdModel=demands([{kind:"text",text:compound}],{},{...catalog,[variant.id]:variant});
+  assert.equal(withColdModel[2].product,variant.id);
+});
+
+test("listing variants preserve separate unknown counts, dimensions, SKU evidence and freight terms",()=>{
+  for(const [body,want] of [
+    ["Could you please quote twenty commercial chairs, five tables, and two refrigerated prep tables?",requested],
+    ["Quote commercial chairs x 20, tables x 5 and refrigerated prep tables x 2.",requested],
+    ["Quote 20 commercial chairs, tables and 2 refrigerated prep tables",[requested[0],["tables",null],requested[2]]],
+    ["请报价20把商用椅、5张桌子和2台冷藏备餐台",[["商用椅",20],["桌子",5],["冷藏备餐台",2]]],
+    ["Quote 1,000 chairs, 5 tables, 30 x 48, and FLO-410 x 2, freight separately.",[["chairs",1000],["tables, 30 x 48",5],["FLO-410",2]]],
+    ["Quote work tables 30 x 48 and 2 hand sinks",[["work tables 30 x 48",null],["hand sinks",2]]],
+    ["Quote 3 work tables, MET-WTH-2430 and 4 ice bins",[["MET-WTH-2430",3],["ice bins",4]]],
+  ]) assert.deepEqual(values(text(body)),want,body);
+});
+
+test("opening saved merged or partial results recovers every item once and retains model-only evidence",()=>{
+  const at={tab:0,anchor:"p0"};
+  const saved=(label,qty,source=at,quote=compound)=>({key:label.toUpperCase(),label,description:label,qty,at:source,descriptionAt:source,qtyAt:source,quote});
+  const prose="Send five Blue Finch units when convenient.";
+  const model=saved("Blue Finch",5,{tab:0,anchor:"p1"},prose);
+  const readSaved=(version,fields)=>demands([{kind:"text",name:"",lang:"en",text:compound+"\n"+prose,
+    extractionVersion:version,extracted:[...fields,model]}],{},catalog);
+  for(const fields of [[saved(compound,null)],[saved("tables",null)],text(compound).flatMap(r=>r.evidence)]){
+    for(const ver of [undefined,1])assert.deepEqual(values(readSaved(ver,fields)),[...requested,["Blue Finch",5]]);
+  }
+  assert.deepEqual(values(readSaved(2,text(compound).flatMap(r=>r.evidence))),[...requested,["Blue Finch",5]]);
+});

@@ -152,10 +152,7 @@ def design_scenario():
         if action=="assign-manufacturer": return jsonify(store.assign_manufacturer(scope,payload))
         if action=="assign": return jsonify(ok=True,project=store.assign(scope,payload))
         elif action=="import":
-            with store.db() as con:
-                if payload.get("newProject") and not payload.get("project"):
-                    payload["project"]=store.create_project(scope,payload["newProject"],connection=con)
-                ident=store.import_inquiry(scope,payload,connection=con)
+            ident=store.import_inquiry(scope,payload)
             return jsonify(id=ident,project=payload["project"])
         elif action=="evidence": store.evidence_edit(scope,payload)
         elif action=="stock": store.edit_stock(scope,payload)

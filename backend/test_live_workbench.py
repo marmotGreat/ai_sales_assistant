@@ -185,6 +185,43 @@ class Workbench(unittest.TestCase):
         row,=item["docs"][0]["extracted"]
         self.assertEqual((row["label"],row["qty"],row["at"]["anchor"]),("Blue Finch",5,"p0"))
 
+    def test_incoming_sentence_retains_three_independently_counted_products_without_models(self):
+        body = "Quote 20 commercial chairs, 5 tables and 2 refrigerated prep tables"
+        box = Inbox({10: message("<compound@example.test>", body)})
+        expected = [("commercial chairs", 20), ("tables", 5), ("refrigerated prep tables", 2)]
+        response = {"items": [dict(line=0,label=name,itemText=f"{n} {name}",quantity=n,quantityText=str(n)) for name,n in expected]}
+        with patch.object(deepseek_client, "json_chat", return_value=response) as model:
+            live_mail.collect(self.scope, box)
+            live_mail.extract_pending(self.scope)
+        self.assertEqual(model.call_count, 1)
+        self.assertEqual(model.call_args.args[1], {"lines":[{"line":0,"text":body}]})
+        inquiry, = store.workspace(self.scope)["imported"]
+        document, = inquiry["docs"]
+        self.assertEqual(inquiry["recognition"]["count"], 3)
+        self.assertEqual([(e["label"], e["qty"]) for e in document["extracted"]], expected)
+        for e in document["extracted"]:
+            start, end = e["qtyAt"]["range"]
+            self.assertEqual(body[start:end], str(e["qty"]))
+
+    def test_manual_import_uses_the_model_and_keeps_project_creation_atomic_on_retry(self):
+        body = "For chairs we need two dozen, while for tables a pair would do."
+        args = dict(newProject="Dining room",notes=[dict(name="Description",text=body)])
+        endpoint = "/api/ui-demo?action=import"
+        with patch.object(deepseek_client, "json_chat", side_effect=deepseek_client.ModelError("temporary")):
+            self.assertEqual(self.client.post(endpoint,json=args,headers=self.headers).status_code, 503)
+        self.assertEqual(store.workspace(self.scope)["projects"], [])
+        response = {"items":[dict(line=0,itemText="chairs we need two dozen",label="chairs",quantity=24,quantityText="two dozen"),
+                             dict(line=0,itemText="tables a pair",label="tables",quantity=2,quantityText="a pair")]}
+        with patch.object(deepseek_client, "json_chat", return_value=response) as model:
+            saved = self.client.post(endpoint,json=args,headers=self.headers)
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(model.call_args.args[1]["lines"], [{"line":0,"text":body}])
+        inquiry, = store.workspace(self.scope)["imported"]
+        self.assertEqual(saved.get_json()["project"], inquiry["projectId"])
+        self.assertIn("deepseek",inquiry["recognition"]["engine"])
+        fields = inquiry["docs"][0]["extracted"]
+        self.assertEqual([(e["label"],e["qty"]) for e in fields], [("chairs",24),("tables",2)])
+
     def test_deepseek_uses_release_alias_and_requires_original_evidence(self):
         fake={"kind":"inquiry","why":"ask","source":"body","evidence":"old request","english":"Old request"}
         response={"choices":[{"finish_reason":"stop","message":{"content":json.dumps(fake)}}]}
