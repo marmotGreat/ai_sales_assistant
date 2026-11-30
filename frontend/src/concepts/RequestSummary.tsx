@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { AlignLeft, ArrowUpLeft, ChevronRight, ClipboardList, FileSpreadsheet, List, Mail, Plus, X } from "lucide-react";
+import { ArrowUpLeft, ChevronRight, ClipboardList, FileSpreadsheet, List, Mail, Plus, X } from "lucide-react";
 import { usd, type Product } from "../lib/model";
 import { productName } from "../lib/productText";
 import { useDesk } from "./context";
@@ -7,7 +7,7 @@ import { quoteProjectId, useText, type OrderLine } from "./model";
 import { CartQuantity } from "./OrderParts";
 import styles from "./PurchaseRequest.module.css";
 
-const sourceIcons = { email: Mail, describe: AlignLeft, list: List, file: FileSpreadsheet };
+const sourceIcons = { email: Mail, list: List, file: FileSpreadsheet };
 export type RequestSource = {
   key: string;
   kind: keyof typeof sourceIcons;
