@@ -9,22 +9,23 @@ from xml.sax.saxutils import escape
 import reportlab
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_RIGHT
-from reportlab.lib.pagesizes import A4
+from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import KeepTogether, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from business import BY_ID
 
 
 LABELS = {
-    "en": ("Quotation", "Project", "Reference", "Model / SKU", "Qty", "Unit price", "Net amount",
+    "en": ("Quotation", "Project", "Reference", ("Product Name", "Description", "Model ID", "Qty", "Unit Price", "Net Amount"),
            "Subtotal", "Discount", "Merchandise total", "Freight quoted separately.", "Page"),
-    "es": ("Cotización", "Proyecto", "Referencia", "Modelo / SKU", "Cant.", "Precio unitario", "Importe neto",
+    "es": ("Cotización", "Proyecto", "Referencia", ("Producto", "Descripción", "ID de modelo", "Cant.", "Precio unitario", "Importe neto"),
            "Subtotal", "Descuento", "Total de productos", "El flete se cotiza por separado.", "Página"),
-    "zh-CN": ("商品报价单", "项目", "询价主题", "商品型号 / SKU", "数量", "单价", "折后金额",
+    "zh-CN": ("商品报价单", "项目", "询价主题", ("商品名", "描述", "Model ID", "数量", "单价", "折后金额"),
               "商品小计", "折扣", "商品合计", "运费另计。", "第 %d 页"),
-    "zh-TW": ("商品報價單", "專案", "詢價主旨", "商品型號 / SKU", "數量", "單價", "折後金額",
+    "zh-TW": ("商品報價單", "專案", "詢價主旨", ("商品名", "描述", "Model ID", "數量", "單價", "折後金額"),
               "商品小計", "折扣", "商品合計", "運費另計。", "第 %d 頁"),
 }
 INK = colors.HexColor("#19231e")
@@ -34,6 +35,12 @@ LINE = colors.HexColor("#cfd6d0")
 
 def line_amount(row, discount):
     return ((row["unit"] * (100-discount) + 50) // 100) * row["qty"]
+
+
+def catalog_fields(product_id):
+    product = BY_ID.get(product_id, {})
+    return {"name": product.get("name", ""), "description": product.get("detail", ""),
+            "modelId": product.get("sku") or product_id}
 
 
 def money(cents):
@@ -64,7 +71,7 @@ def fonts(script):
 
 def render_quote(snapshot):
     lang = snapshot["language"]
-    title, project, ref, model, qty, unit, amount, sub, off, total, freight, page = LABELS[lang]
+    title, project, ref, columns, sub, off, total, freight, page = LABELS[lang]
     context = snapshot["project"] + snapshot["title"]
     script = lang if lang.startswith("zh-") else "zh-CN" if any("\u3000" <= c <= "\ufaff" for c in context) else "latin"
     regular, bold = fonts(script)
@@ -73,18 +80,18 @@ def render_quote(snapshot):
     heading = ParagraphStyle("title", fontName=bold, fontSize=28, leading=35, textColor=INK)
     right = ParagraphStyle("number", fontName=regular, fontSize=9, leading=13, alignment=TA_RIGHT)
     buf = BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=43, rightMargin=43, topMargin=64,
-                            bottomMargin=52, invariant=1, title=title+" "+snapshot["id"], author="LX Studio")
+    doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=43, rightMargin=43, topMargin=64,
+                            bottomMargin=52, invariant=1, title=title+" "+snapshot["id"], author="AI Sales Agent")
     # The default page frame has six points of internal padding on either side.
     width = doc.width-12
     date = datetime.fromtimestamp(snapshot["issued"]/1000, timezone.utc).date().isoformat()
 
     def frame(canvas, document):
-        w, h = A4
+        w, h = document.pagesize
         canvas.saveState()
         canvas.setFillColor(INK)
         canvas.setFont(bold, 13)
-        canvas.drawString(49, h-39, "LX Studio")
+        canvas.drawString(49, h-39, "AI Sales Agent")
         canvas.setFont(regular, 9)
         canvas.drawRightString(w-49, h-39, date)
         canvas.setStrokeColor(LINE)
@@ -103,16 +110,26 @@ def render_quote(snapshot):
         story.append(Paragraph(escape(ref+" · "+snapshot["title"]), meta))
     story.append(Spacer(1, 16))
     discount = snapshot.get("discount", 0)
-    rows = [[model, qty, unit, amount]]
+    item_style = ParagraphStyle("item", fontName=regular, fontSize=9, leading=13, textColor=INK)
+    rows = [columns]
+    numeric_widths = [pdfmetrics.stringWidth(label, bold, 9) for label in columns[3:]]
     subtotal = 0
     for r in snapshot["rows"]:
         subtotal += r["unit"] * r["qty"]
-        rows.append([r["product"], f"{r['qty']:,}", money(r["unit"]), money(line_amount(r, discount))])
-    table = LongTable(rows, colWidths=[width*.37, width*.11, width*.24, width*.28], repeatRows=1)
+        # Old snapshots contain only the internal catalog key and the quoted prices.
+        fields = r if "modelId" in r else catalog_fields(r["product"])
+        text = [Paragraph(escape(fields[key] or "—"), item_style) for key in ("name", "description", "modelId")]
+        numbers = [f"{r['qty']:,}", money(r["unit"]), money(line_amount(r, discount))]
+        numeric_widths = [max(size, pdfmetrics.stringWidth(value, regular, 9)) for size, value in zip(numeric_widths, numbers)]
+        rows.append([*text, *numbers])
+    numeric_widths = [size + 20 for size in numeric_widths]
+    model_width = width * .17
+    text_width = width - model_width - sum(numeric_widths)
+    table = LongTable(rows, colWidths=[text_width*.42, text_width*.58, model_width, *numeric_widths], repeatRows=1)
     table.setStyle(TableStyle([
         ("FONT", (0,0), (-1,-1), regular, 9), ("FONT", (0,0), (-1,0), bold, 9),
         ("BACKGROUND", (0,0), (-1,0), INK), ("TEXTCOLOR", (0,0), (-1,0), colors.white),
-        ("ALIGN", (1,0), (-1,-1), "RIGHT"), ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
+        ("ALIGN", (3,0), (-1,-1), "RIGHT"), ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
         ("TOPPADDING", (0,0), (-1,-1), 8), ("BOTTOMPADDING", (0,0), (-1,-1), 8),
         ("LEFTPADDING", (0,0), (-1,-1), 8), ("RIGHTPADDING", (0,0), (-1,-1), 8),
         ("LINEBELOW", (0,1), (-1,-1), .35, LINE),

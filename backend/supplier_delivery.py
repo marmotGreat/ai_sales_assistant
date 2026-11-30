@@ -44,14 +44,16 @@ def local_only():
         abort(403, description="请在本机的报价助手中连接和使用公司邮箱。")
 
 
-def account(scope):
+def account(scope, *, use_configured=False):
     with _lock:
         current = _accounts.get(scope)
     if current or not live_config.private_mode():return current
     address = os.environ.get("QUOTE_IMAP_ADDRESS","")
-    with store.db() as con:
-        enabled = con.execute("SELECT 1 FROM private_senders WHERE scope=? AND address=?",(scope,address)).fetchone()
-    if enabled:return Mailbox(address,"smtp.163.com",465,"tls",address,live_config.secret("QUOTE_IMAP_PASSWORD"))
+    if not use_configured:
+        with store.db() as con:
+            if not con.execute("SELECT 1 FROM private_senders WHERE scope=? AND address=?",(scope,address)).fetchone():
+                return None
+    if address:return Mailbox(address,"smtp.163.com",465,"tls",address,live_config.secret("QUOTE_IMAP_PASSWORD"))
 
 
 def draft(scope, data):

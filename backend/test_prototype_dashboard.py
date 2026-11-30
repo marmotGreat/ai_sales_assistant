@@ -292,6 +292,19 @@ class DashboardAndReplyTest(unittest.TestCase):
             self.assertEqual(str(msg["To"]),"buyer@example.test")
             self.assertEqual(msg.get_body().get_content().replace("\r\n","\n"),payload["body"])
 
+    def test_attachment_uses_catalog_description_and_customer_model_for_each_variant(self):
+        models=["LIT-AEHP36-ISDD","LIT-AEHP36-ISDD#2"]
+        quote={"id":"Q-SPECS","discount":10,"rows":[{"product":key,"qty":2,"unit":100,"description":"unverified"} for key in models]}
+        with store.db() as con:
+            root=mail.ensure_root(con,self.scope,"I-2401")
+            snapshot=mail.quote_snapshot(con,self.scope,root,quote,None,draft=True)
+        rows=snapshot["rows"]
+        self.assertEqual([store.BY_ID[key]["name"] for key in models],[r["name"] for r in rows])
+        self.assertEqual([store.BY_ID[key]["detail"] for key in models],[r["description"] for r in rows])
+        self.assertNotEqual(rows[0]["description"],rows[1]["description"])
+        self.assertEqual([models[0],models[0]],[r["modelId"] for r in rows])
+        self.assertEqual(360,snapshot["total"])
+
     def test_pdf_is_the_actual_replayable_mail_attachment(self):
         job=store.begin_check(self.scope,dict(inquiry="I-2401",project="P-2401",
             rows=[{"product":"MET-WTH-2430","qty":2}]))["id"]

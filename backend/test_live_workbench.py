@@ -167,10 +167,14 @@ class Workbench(unittest.TestCase):
             def send_message(self,msg):sent.append(msg)
         @contextmanager
         def deliver(_box):yield Transport()
-        box=supplier_delivery.Mailbox(ADDRESS,"smtp.example.test",465,"tls",ADDRESS,"test")
-        with patch.object(supplier_delivery,"account",return_value=box),patch.object(supplier_delivery,"connection",deliver):
+        self.assertIsNone(supplier_delivery.account(self.scope))
+        payload["from"]=ADDRESS
+        with patch.dict(os.environ,{"QUOTE_IMAP_PASSWORD_FILE":"","QUOTE_IMAP_PASSWORD":"test-only"}),patch.object(supplier_delivery,"connection",deliver):
+            with self.assertRaises(Conflict):
+                customer_delivery.send(self.scope,{**payload,"from":"different@example.test"},"quote")
             one=customer_delivery.send(self.scope,payload,"quote")
             two=customer_delivery.send(self.scope,payload,"quote")
+        self.assertIsNone(supplier_delivery.account(self.scope))
         self.assertEqual(one["mid"],two["mid"])
         self.assertEqual(1,len(sent))
         self.assertEqual(ADDRESS,sent[0]["From"])
@@ -179,6 +183,9 @@ class Workbench(unittest.TestCase):
         pdf=next(sent[0].iter_attachments()).get_payload(decode=True)
         self.assertTrue(pdf.startswith(b"%PDF"))
         self.assertEqual(pdf,threads.quote_file(self.scope,{"inquiry":ident,"quote":{"id":"Q-LIVE-001"},"sent":True})[0])
+        row=one["snapshot"]["rows"][0]
+        self.assertEqual(("FLO-305PT",store.BY_ID["FLO-305PT"]["name"],store.BY_ID["FLO-305PT"]["detail"]),
+                         (row["modelId"],row["name"],row["description"]))
         self.assertEqual("<buyer@example.test>",sent[0]["In-Reply-To"])
 
     def test_shortages_use_verified_rows_and_replies_match_recipient(self):

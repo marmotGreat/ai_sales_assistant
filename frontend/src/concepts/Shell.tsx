@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, Frame, Globe2, Shapes } from "lucide-react";
+import { ArrowRight, Bot, ChevronDown, Frame, Globe2, Shapes } from "lucide-react";
 import { useState } from "react";
 import { langNames, labels, locales, titles, useText, variants, type Locale, type Screen, type Variant } from "./model";
 import { useDesk } from "./context";
@@ -6,7 +6,7 @@ import { WorkspaceNavigation } from "./WorkspaceNavigation";
 import { StepBack } from "./StepBack";
 import { readyMadeRooms } from "../lib/readyMadeRooms";
 
-export function Brand(){return <span className="lx-brand"><svg aria-hidden="true" viewBox="0 0 34 34"><path fill="currentColor" d="M3 3h7v16H3zM3 24h14v7H3zM13 3h8l5 8-4 6zm10.7 17.4 4.3-6.7L32 20v11h-2zM13 31l6.7-10.5 4 6.2L21 31z"/></svg><b>LX<span> Studio</span></b></span>}
+export function Brand(){return <span className="lx-brand"><Bot aria-hidden="true"/><b>AI<span> Sales Agent</span></b></span>}
 export function Drawing({index=0,detail=false,furnished=true}:{index?:number;detail?:boolean;furnished?:boolean}){
   const {catalog}=useDesk();
   const p=readyMadeRooms[index%3], w=p.widthFt*12,h=p.depthFt*12;
@@ -29,17 +29,17 @@ export function Shell({ children, setLang, compare }: {
 }) {
   const d = useDesk(), t = useText();
   const compareLabel = t("Compare designs", "比较三套方案", "比較三套方案", "Comparar diseños");
-  const mailbox = d.scenario?.inbox?.address;
-  const identity = mailbox || "Alex Morgan · " + t("Sales", "销售", "銷售", "Ventas");
+  const role = t("Sales", "销售", "銷售", "Ventas");
+  const identity = d.scenario?.live ? role : "Alex Morgan · " + role;
 
   return <div className={"lx-shell lx-" + d.variant + " lx-page-" + d.screen}>
     <header className="lx-top">
-      <button className="lx-logo-button" aria-label={"LX Studio · " + t(...labels.home)} onClick={() => d.go("home")}><Brand/></button>
+      <button className="lx-logo-button" aria-label={"AI Sales Agent · " + t(...labels.home)} onClick={() => d.go("home")}><Brand/></button>
       <WorkspaceNavigation/>
       <div className="lx-top-tools">
         {d.scenario && !d.scenario.live && <button className="lx-compare-designs" onClick={compare} aria-label={compareLabel} title={compareLabel}><Shapes size={16}/></button>}
         <Language value={d.locale} onChange={setLang}/>
-        <span className="lx-mini-avatar" role="img" title={identity} aria-label={identity}>{mailbox ? mailbox.slice(0,2).toUpperCase() : "AM"}</span>
+        <span className="lx-mini-avatar" role="img" title={identity} aria-label={identity}>{d.scenario?.live ? "SA" : "AM"}</span>
       </div>
     </header>
     {d.error && <div role="alert" className="lx-error">{t("The local service is unavailable.", "本地服务暂时不可用。", "本機服務暫時無法使用。", "El servicio local no está disponible.")}

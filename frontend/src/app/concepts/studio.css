@@ -256,12 +256,19 @@
 .lx-tools-side :is(h2,p,dl,form,label){margin:8px 0}.studio dl>div{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}.studio dt{color:#666}
 .lx-products{border-top:1px solid var(--line)}.lx-products>div{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:5px 4px}.lx-products>div.selected{background:var(--soft)}
 .lx-products>div>button:first-child{border:0;border-radius:0;display:grid;justify-content:start;gap:0;text-align:left;flex:1;background:transparent}
-.lx-products strong,.lx-cart-row b,.lx-invoice-row{font-size:12px}.lx-products>div>button:last-child{min-height:26px;padding:4px}
+.lx-products strong,.lx-cart-row b{font-size:12px}.lx-products>div>button:last-child{min-height:26px;padding:4px}
 .lx-cart-row{display:flex;align-items:center;gap:5px;margin-top:5px}.lx-cart-row b{flex:1}.lx-cart-row input{width:55px!important}.lx-cart-row button{padding:4px;min-height:22px}
 .lx-import{display:grid;gap:12px;padding:18px 0}.lx-import textarea{min-width:0;resize:vertical}.lx-import>button{justify-self:start}
 .lx-pagination{justify-content:center;margin:10px 0;font:11px var(--mono)}.lx-pagination button{min-height:25px;padding:4px 9px}
 .lx-quote-list,.lx-quote-detail{max-width:880px}.lx-quote-list>button{padding:12px}.lx-quote-detail>.lx-hstack{margin:12px 0}
-.lx-invoice-row{display:grid;grid-template-columns:minmax(80px,1.4fr) 44px 1fr 1fr;gap:7px;padding:10px 0;border-bottom:1px solid var(--line)}.lx-invoice-row.head{color:#62625e}
+.lx-invoice-scroll{max-width:100%;overflow-x:auto}
+.lx-invoice-lines{width:100%;min-width:580px;border-collapse:collapse;font-size:12px}
+.lx-invoice-lines th,.lx-invoice-lines td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.lx-invoice-lines th{color:var(--muted);font-weight:600}
+.lx-invoice-lines :is(th,td):nth-child(n+4){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lx-invoice-lines td:last-child{font-weight:650}
+.lx-mail-row .lx-status{flex-shrink:0}
+.lx-mail-row .status-processed>i{background:#459267;border-color:#459267}
 .lx-invoice-total{border-top:1px solid #333;padding:13px 0}.lx-invoice-total strong{font-size:27px;letter-spacing:-.045em}
 .lx-quote-attachment{margin:16px 0;color:var(--ink);min-width:0}
 .lx-quote-attachment h3{display:flex;align-items:center;gap:6px;margin:0 0 7px;font-size:14px}
@@ -272,7 +279,6 @@
 .lx-file-actions{margin-left:auto;flex-wrap:wrap}
 .studio .lx-file-actions a{border:1px solid var(--line);border-radius:4px;background:white;padding:5px 7px;text-decoration:none;font-size:12px}
 .studio .lx-file-actions a:hover{text-decoration:underline}
-.studio .lx-export-mail{margin-top:5px;padding:5px 0;border:0;background:transparent;font-size:12px}
 .lx-invoice>p,.lx-reply>div{margin:12px 0}.lx-reply pre,.lx-audit-pair pre{margin-top:5px;font-size:13px}.lx-reply>div> b{font-size:12px;color:#666}
 .lx-log-picker{max-width:500px;margin-bottom:16px}.lx-log-grid{grid-template-columns:minmax(175px,26%) minmax(0,1fr)}
 .lx-timeline>button{width:100%;justify-content:start;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:10px 6px}

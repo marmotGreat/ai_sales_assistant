@@ -91,12 +91,13 @@ export const inquiries: Inquiry[] = seeds.map(([project,sender,initials,lang,sub
   ({ id: "I-"+(2401+i), project,sender,initials,lang,subject,qty,attachments,time,owner: i===12 ? "Lena Park" : "Alex Morgan" }));
 export const tableSku = "MET-WTH-2430";
 export const sinkSku = "MET-UBS-118";
-export type MailMessage={mid:string;inquiry:string|null;direction:"in"|"out";kind:"original"|"question"|"quote"|"reply";sender:string;subject:string;body:string;stamp:number;parent:string;method:string;docs:DocumentSource[];attachments?:{filename:string;contentType:string}[];snapshot:{id:string;version:number;total:number;recipient?:string;discount?:number;buyer?:Buyer|null;rows:{product:string;qty:number;unit:number}[]}|null};
+export type QuoteLine = CartRow & {unit:number;name?:string;description?:string;modelId?:string};
+export type MailMessage={mid:string;inquiry:string|null;direction:"in"|"out";kind:"original"|"question"|"quote"|"reply";sender:string;subject:string;body:string;stamp:number;parent:string;method:string;docs:DocumentSource[];attachments?:{filename:string;contentType:string}[];snapshot:{id:string;version:number;total:number;recipient?:string;discount?:number;buyer?:Buyer|null;rows:QuoteLine[]}|null};
 export type ThreadData={root:string;mailbox:string;messages:MailMessage[];answers:{mid:string;sku:string;qty:number;excerpt:string}[]};
 export type Scenario = {token:string;start:number;stages:Record<string,Stage>;events:Record<string,Partial<Record<Stage,number>>>;mail?:{unlinked:number;revision:number;byInquiry:Record<string,{count:number;stamp:number}>};
   live?:boolean;deepseek?:boolean;recordsVersion?:number;inbox?:{address:string;intervalSeconds:number;busy:boolean;checked:number;error:string;total:number|null;unseen:number|null;counts:Record<string,number>}};
 export type EventEntry = {when:number; actor:string; action:"confirm"|"draft"|"send"|"layout"|"stock"|"assign"|"project"|"import"|"checkStart"|"checkRow"|"receive"|"link"|"message"|"answer"|"reviewFields"|"supplierInquiry"|"supplierSent"|"supplierReply"|"manufacturer"|"aiClassify"|"aiExtract"|"aiDraft"; before:string; after:string; source?:string};
-export type DemoQuote = { id:string; parent:string;projectId?:string;verification?:CheckBatch;buyer?:Buyer;order?:OrderDraft;needsCheck?:boolean;revisedFrom?:string; name:string; rows:(CartRow & {unit:number})[]; discount:number; total:number; created:number;generatedAt?:number; sent?:boolean;sentAt?:number;version?:number;outgoing?:string;recipient?:string;sentLanguage?:SourceLang };
+export type DemoQuote = { id:string; parent:string;projectId?:string;verification?:CheckBatch;buyer?:Buyer;order?:OrderDraft;needsCheck?:boolean;revisedFrom?:string; name:string; rows:QuoteLine[]; discount:number; total:number; created:number;generatedAt?:number; sent?:boolean;sentAt?:number;version?:number;outgoing?:string;recipient?:string;sentLanguage?:SourceLang };
 export function quoteProjectId(quote: DemoQuote, assignments: WorkspaceData["assignments"]) {
   return quote.projectId || quote.verification?.project || assignments[quote.parent] ||
     (quote.parent.startsWith("room-") ? quote.parent.slice(5) : "");
@@ -129,6 +130,10 @@ export function disposition(q:Inquiry, scenario:Scenario|null, data:UserData):St
   return "pending";
 }
 export type IntakeStatus = "pending" | "processed";
+export const intakeStatusText: Record<IntakeStatus, Text> = {
+  pending: ["Pending", "待处理", "待處理", "Pendiente"],
+  processed: ["Processed", "已处理", "已處理", "Procesada"],
+};
 export function intakeStatus(q: Inquiry, data: UserData, scenario: Scenario|null): IntakeStatus {
   const stage = disposition(q, scenario, data);
   return stage === "draft" || stage === "sent" ? "processed" : "pending";

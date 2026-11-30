@@ -17,7 +17,7 @@ import prototype_store as store
 import supplier_delivery
 from live_config import private_mode
 from prototype_intake import INQUIRY_EXAMPLES, workbook
-from quote_pdf import line_amount, render_quote
+from quote_pdf import catalog_fields, line_amount, render_quote
 
 MAILBOX="sales@example.invalid"
 
@@ -267,6 +267,8 @@ def quote_snapshot(con,scope,root,quote,job,*,draft=False):
             rows.append({"product":r["product"],"qty":integer(r.get("qty"),"Quantity",1,999999),
                          "unit":integer(r.get("unit"),"Unit price",0,999999999)})
         created=root["stamp"]
+    for row in rows:
+        row.update(catalog_fields(row["product"]))
     meta=quote_context(con,scope,root)
     if isinstance(quote.get("title"),str) and quote["title"].strip():meta["title"]=quote["title"].strip()[:180]
     issued=integer(quote.get("created",created),"Quote timestamp",0,253402214400000)

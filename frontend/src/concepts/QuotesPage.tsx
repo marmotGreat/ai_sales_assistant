@@ -10,7 +10,6 @@ import { Cart, OrderSteps } from "./OrderParts";
 import { LoadingState } from "./LoadingState";
 import { QuoteAttachmentCard, quoteFields, useQuotePdf } from "./QuoteAttachment";
 import { ProjectSelect } from "./Tools";
-import {CompanyMailbox} from "./CompanyMailbox";
 import {CustomerDeliveryStatus} from "./CustomerDeliveryStatus";
 import { differences, queryRows } from "./Verification";
 function checkedQuote(quote:DemoQuote,check:CheckBatch):DemoQuote{
@@ -18,13 +17,20 @@ function checkedQuote(quote:DemoQuote,check:CheckBatch):DemoQuote{
   return {...quote,rows,verification:check,needsCheck:false,total:quoteTotal(rows,quote.discount)};
 }
 function Invoice({quote}:{quote:DemoQuote}){
-  const t=useText();
+  const t=useText(),{catalog}=useDesk();
   return <article className="lx-invoice"><div className="lx-section-head">
-    <h2>{t("Quotation","商品报价单","商品報價單","Cotización")}</h2><b>LX Studio</b></div>
-    <div className="lx-invoice-row head"><span>SKU</span><span>{t("Qty","数量","數量","Cant.")}</span>
-      <span>{t("Unit price","销售单价","銷售單價","Precio")}</span><span>{t("Amount","折后金额","折後金額","Importe")}</span></div>
-    {quote.rows.map(row=><div className="lx-invoice-row" data-invoice-product={row.product} key={row.product}>
-      <b>{row.product}</b><span>{row.qty}</span><span>{usd(row.unit)}</span><b>{usd(lineNet(row.unit,row.qty,quote.discount))}</b></div>)}
+    <h2>{t("Quotation","商品报价单","商品報價單","Cotización")}</h2><b>AI Sales Agent</b></div>
+    <div className="lx-invoice-scroll"><table className="lx-invoice-lines"><thead><tr>
+      <th>{t("Product Name","商品名","商品名","Producto")}</th><th>{t("Description","描述","描述","Descripción")}</th>
+      <th>{t("Model ID","Model ID","Model ID","ID de modelo")}</th><th>{t("Qty","数量","數量","Cant.")}</th>
+      <th>{t("Unit Price","单价","單價","Precio unitario")}</th><th>{t("Net Amount","折后金额","折後金額","Importe neto")}</th>
+    </tr></thead><tbody>{quote.rows.map(row=>{
+      const product=catalog[row.product];
+      return <tr data-invoice-product={row.product} key={row.product}>
+        <td>{row.name||product?.name||"—"}</td><td>{(row.description??product?.detail)||"—"}</td>
+        <td>{row.modelId||product?.sku||row.product}</td><td>{row.qty}</td>
+        <td>{usd(row.unit)}</td><td>{usd(lineNet(row.unit,row.qty,quote.discount))}</td></tr>;
+    })}</tbody></table></div>
     <p>{quote.buyer&&t(...buyerTypes[quote.buyer].label)+" · "}{t("Discount","折扣","折扣","Descuento")} {quote.discount}%</p>
     <div className="lx-invoice-total"><span>{t("Merchandise total","商品合计","商品合計","Total de productos")}</span><strong>{usd(quote.total)}</strong></div>
     <small>{t("Freight quoted separately.","运费另计。","運費另計。","El flete se cotiza por separado.")}</small></article>;
@@ -53,7 +59,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
   const quote=useMemo(()=>pending?checkedQuote(saved,pending):saved,[saved,pending]);
   const {api,setData}=d,project=quoteProjectId(saved,d.workspace.assignments)||d.project.id;
   const empty=!saved.rows.length;
-  const [connect,setConnect]=useState(false),[thread,setThread]=useState<ThreadData|null>(null);
+  const [thread,setThread]=useState<ThreadData|null>(null);
   const [contactError,setContactError]=useState(""),[contactRetry,setContactRetry]=useState(0);
   useEffect(()=>{
     if(!source)return;
@@ -65,6 +71,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
   },[api,source?.id,contactRetry]);
   const draft=d.data.quoteReplies?.[saved.id];
   const company=d.workspace.supplierSender||"";
+  const sender=company||d.scenario?.inbox?.address||thread?.mailbox||"";
   const sentMessage=quote.sent?thread?.messages.find(m=>m.snapshot?.id===saved.id):undefined;
   const contact=replyContact(thread,company,sentMessage?.parent||draft?.parent);
   const recipient=quote.recipient??sentMessage?.snapshot?.recipient??(contact?.to||draft?.to||"");
@@ -131,7 +138,6 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
 
   async function send(){
     if(!source||saved.sent||saved.needsCheck||empty||sending.current||!thread||!validRecipient||!body.trim())return;
-    if(companyDelivery&&!company){setConnect(true);return}
     sending.current=true;setBusy(true);setError("");
     try{
       const next=await queryRows(api,project,saved.parent,quote.rows,true);
@@ -142,7 +148,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
       if(changed){setReview({revision,check:next});return}
       const verified=checkedQuote(quote,next);
       const out=await api<MailMessage>("record-outgoing",{inquiry:saved.parent,quote:quoteFields(verified),body:bodyFor(verified),job:next.id,
-        parent:contact?.parent,to:recipient.trim(),delivery:companyDelivery?"smtp":"simulated"});
+        parent:contact?.parent,to:recipient.trim(),from:companyDelivery?sender:undefined,delivery:companyDelivery?"smtp":"simulated"});
       const snap=out.snapshot;
       // A retry can return the snapshot already sent from another tab.
       const matches=!snap||(snap.discount===verified.discount&&snap.rows.length===verified.rows.length&&
@@ -173,9 +179,9 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
       <Invoice quote={quote}/>
       {empty&&<p>{t("Choose products in Order entry to prepare the quotation.","请先在订单录入页选择商品，再生成报价单。","請先在訂單輸入頁選擇商品，再產生報價單。","Elige productos en el pedido para preparar la cotización.")}</p>}
       {source&&!empty&&<section className="lx-reply"><div className="lx-section-head"><h2>{quote.sent?t("Sent reply","已发给客户的回复","已寄給客戶的回覆","Respuesta enviada"):t("Reply draft","回复草稿","回覆草稿","Borrador")}</h2>
-        <small>{langNames[language]}</small></div>
+        </div>
         <div className="lx-quote-envelope">
-          <label>{t("From","发件人","寄件人","De")}<span data-quote-from>{(quote.sent&&sentMessage?.sender)||company||thread?.mailbox||"—"}</span></label>
+          <label>{t("From","发件人","寄件人","De")}<span data-quote-from>{(quote.sent&&sentMessage?.sender)||sender||"—"}</span></label>
           <label>{t("To","收件人","收件人","Para")}{quote.sent?<span data-quote-to>{recipient||"—"}</span>
             :<input data-quote-to type="email" required maxLength={254} value={recipient} readOnly={!!contact?.to} disabled={busy||!thread}
               placeholder={t("Customer email address","填写客户邮箱","填寫客戶信箱","Correo del cliente")} onChange={e=>changeDraft({to:e.target.value})}/>}</label>
@@ -187,21 +193,19 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
           <textarea data-quote-body rows={16} maxLength={60000} lang={language} disabled={busy||!thread} value={body} onChange={e=>changeDraft({},e.target.value)}/></label>}
         {!quote.sent&&draft?.bodies?.[language]!==undefined&&<button type="button" className="lx-back" disabled={busy||!thread} onClick={()=>changeDraft({},null)}>
           {t("Restore quotation draft","恢复报价草稿","還原報價草稿","Restaurar borrador de cotización")}</button>}
-        {!recheck?<QuoteAttachmentCard id={quote.id} file={file} body={quote.sent?undefined:body} recipient={quote.sent?undefined:recipient.trim()} parent={contact?.parent}/>
+        {!recheck?<QuoteAttachmentCard id={quote.id} file={file}/>
           :!error&&<LoadingState>{t("Checking updated quantities…","正在按新数量核验售价与库存…","正在按新數量核驗售價與庫存…","Verificando las nuevas cantidades…")}</LoadingState>}
         {pending&&<div className="lx-conflict"><b>{t("Review refreshed values","请确认最新值","請確認最新值","Revisar valores actualizados")}</b>
           {pending.rows.map(r=><p key={r.product}>{r.product} · {usd(saved.rows.find(x=>x.product===r.product)?.unit??0)} → {usd(r.unit??0)} · {saved.verification?.rows.find(x=>x.product===r.product)?.onHand??"—"} → {r.onHand??"—"}</p>)}</div>}
         <CustomerDeliveryStatus inquiry={saved.parent} id={quote.id}/>
-        {!quote.sent&&<button className="lx-dark" data-send-quote disabled={busy||!!recheck||!thread||!validRecipient||!body.trim()} onClick={()=>void send()}><Send size={14}/>
-          {companyDelivery?(company?t("Verify and send quotation","复核并发送报价","複核並寄送報價","Verificar y enviar"):t("Connect sending mailbox","连接发件邮箱","連接寄件信箱","Conectar correo de envío"))
-            :pending?t("Accept changes and simulate send","确认变动并模拟发送","確認變動並模擬寄送","Aceptar y simular envío"):t("Verify and simulate send","复查并模拟发送","複查並模擬寄送","Verificar y simular envío")} · {langNames[language]}</button>}
+        {!quote.sent&&<button className="lx-dark" data-send-quote aria-busy={busy} disabled={busy||!!recheck||!thread||!validRecipient||!body.trim()||(companyDelivery&&!sender)} onClick={()=>void send()}><Send size={14}/>
+          {companyDelivery?t("Verify and send email","校验并发送邮件","校驗並寄送郵件","Verificar y enviar correo"):t("Verify and simulate email","校验并发送邮件（模拟）","校驗並寄送郵件（模擬）","Verificar y simular envío")}</button>}
       </section>}
       {error&&<p className="lx-form-error" role="alert">{error} {recheck&&<button type="button" onClick={()=>setRetry(i=>i+1)}>{t("Retry","重新核验","重新核驗","Reintentar")}</button>}</p>}
     </div><Cart draft={orderFromQuote(quote)} verified={!recheck} afterCart={actions}
       prices={id=>quote.rows.find(row=>row.product===id)?.unit??null} updateQty={editQuantity} disabled={busy} defer={quote.sent}
       note={quote.sent&&t("Editing a quantity creates a new quotation draft.","修改数量会生成一份新的报价草稿。","修改數量會產生一份新的報價草稿。","Editar la cantidad crea un nuevo borrador.")}/>
     </div></div>
-    {connect&&<CompanyMailbox close={()=>setConnect(false)}/>}
     {!source&&<dialog ref={localPreview} className="so-file-dialog" aria-label={t("Quotation preview","报价单预览","報價單預覽","Vista previa de la cotización")}
       onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}><div>
       <header><h2>{quote.name}</h2><button type="button" aria-label={t("Close","关闭","關閉","Cerrar")} onClick={()=>localPreview.current?.close()}><X size={16}/></button></header>

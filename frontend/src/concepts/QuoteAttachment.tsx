@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, ExternalLink, FileText, Mail, Paperclip } from "lucide-react";
+import { Download, ExternalLink, FileText, Paperclip } from "lucide-react";
 import { useDesk } from "./context";
 import { useText, type DemoQuote } from "./model";
 import { LoadingState } from "./LoadingState";
@@ -29,28 +29,15 @@ export function useQuotePdf(inquiry:string|undefined,id:string,draft?:DemoQuote)
   return {request,ready,error,retry:()=>setAttempt(n=>n+1)};
 }
 
-export function QuoteAttachment({inquiry,id,draft,body}:{inquiry:string;id:string;draft?:DemoQuote;body?:string}) {
+export function QuoteAttachment({inquiry,id,draft}:{inquiry:string;id:string;draft?:DemoQuote}) {
   const file=useQuotePdf(inquiry,id,draft);
-  return <QuoteAttachmentCard id={id} file={file} body={body} showPreview/>;
+  return <QuoteAttachmentCard id={id} file={file} showPreview/>;
 }
 
-export function QuoteAttachmentCard({id,file,body,recipient,parent,showPreview=false}:{
-  id:string;file:ReturnType<typeof useQuotePdf>;body?:string;recipient?:string;parent?:string;showPreview?:boolean;
+export function QuoteAttachmentCard({id,file,showPreview=false}:{
+  id:string;file:ReturnType<typeof useQuotePdf>;showPreview?:boolean;
 }) {
-  const {quoteFile}=useDesk(),t=useText();
-  const {request,ready}=file;
-  const [exporting,setExporting]=useState(false),[emailError,setEmailError]=useState("");
-  const error=file.error||emailError;
-  async function exportEmail(){
-    if(exporting||!ready||!request)return;
-    setExporting(true);setEmailError("");
-    try{
-      const blob=await quoteFile({...request,body,to:recipient,parent,format:"eml"});
-      const url=URL.createObjectURL(blob),link=document.createElement("a");
-      link.href=url;link.download=id+".eml";document.body.appendChild(link);link.click();link.remove();
-      window.setTimeout(()=>URL.revokeObjectURL(url),1500);
-    }catch(e){setEmailError((e as Error).message)}finally{setExporting(false)}
-  }
+  const t=useText(),{ready,error}=file;
   return <section className="lx-quote-attachment" data-quote-attachment={id}>
     <h3><Paperclip size={15}/>{t("Attachment","附件","附件","Adjunto")}</h3>
     <div className="lx-file-card"><FileText size={23} aria-hidden="true"/><div className="lx-file-name">
@@ -60,8 +47,6 @@ export function QuoteAttachmentCard({id,file,body,recipient,parent,showPreview=f
         {showPreview&&<a href={ready.url} target="_blank" rel="noopener noreferrer" data-preview-pdf><ExternalLink size={14}/>{t("Preview","预览","預覽","Ver")}</a>}
         <a href={ready.url} download={id+".pdf"} data-download-pdf><Download size={14}/>{t("Download PDF","下载 PDF","下載 PDF","Descargar PDF")}</a>
       </div>}</div>
-    <button type="button" className="lx-export-mail" data-export-eml disabled={!ready||exporting||(body!==undefined&&!body.trim())||recipient===""} onClick={()=>void exportEmail()}>
-      <Mail size={14}/>{t("Download email with attachment (.eml)","下载含附件的邮件（.eml）","下載含附件的郵件（.eml）","Descargar correo con adjunto (.eml)")}</button>
-    {error&&<div role="alert" className="lx-form-error">{error} {file.error&&<button type="button" onClick={file.retry}>{t("Retry","重试","重試","Reintentar")}</button>}</div>}
+    {error&&<div role="alert" className="lx-form-error">{error} <button type="button" onClick={file.retry}>{t("Retry","重试","重試","Reintentar")}</button></div>}
   </section>;
 }

@@ -4,13 +4,8 @@ import { useDesk } from "./context";
 import { Original } from "./Review";
 import { StepBack } from "./StepBack";
 import { useStepField } from "./stepHistory";
-import { disposition, intakeStatus, labels, useText, type Inquiry, type IntakeStatus, type Scenario, type SourceFocus, type Text } from "./model";
+import { disposition, intakeStatus, intakeStatusText, labels, useText, type Inquiry, type Scenario, type SourceFocus } from "./model";
 import { sources } from "./sources";
-
-const taskStates: Record<IntakeStatus, Text> = {
-  pending: ["Pending", "待处理", "待處理", "Pendiente"],
-  processed: ["Processed", "已处理", "已處理", "Procesada"],
-};
 
 export function receivedAt(q:Inquiry,scenario:Scenario|null){
   if(q.created)return q.created;
@@ -52,7 +47,7 @@ function InquiryTable({items}:{items:Inquiry[]}){
           if(q.projectId)setFile(q);
           else open(q,{tab:Math.max(0,sources(q).findIndex(doc=>doc.kind==="workbook")),sheet:0,anchor:""});
         }}><Paperclip size={15}/>{files} {t("files","份","份","archivos")}</button>:<span className="so-muted">0</span>}</td>
-        <td><span className={"lx-status status-"+state}><i/>{t(...taskStates[state])}</span></td>
+        <td><span className={"lx-status status-"+state}><i/>{t(...intakeStatusText[state])}</span></td>
         <td data-mail-project={q.projectId||""}>{q.projectId?q.project:<span className="so-unassigned">{t("Unassigned","待归属项目","待歸屬專案","Sin proyecto")}</span>}</td></tr>})}</tbody></table></div>
     {!items.length&&<div className="so-empty"><Inbox size={23}/><p>{t("No inquiries match this list.","此列表暂无符合条件的询价。","此清單尚無符合條件的詢價。","No hay consultas que coincidan.")}</p></div>}
     {file&&<FilePreview q={file} onClose={()=>setFile(null)} onProcess={focus=>open(file,focus)}/>}</>
@@ -66,7 +61,7 @@ export function TaskList({initial,projectFilter}:{initial:string;projectFilter:s
     .sort((a,b)=>receivedAt(b,d.scenario)-receivedAt(a,d.scenario));
   return <div className="so-page so-tasks"><StepBack className="lx-back"/>
     <div className="so-title"><h1>{t(...labels.tasks)}</h1>{d.scenario?.inbox&&<button onClick={()=>d.go("inbox")}><Inbox size={15}/>{t("Synced messages","已同步来信","已同步來信","Correo sincronizado")}</button>}</div>
-    <div className="so-task-controls"><div className="lx-segment">{filters.map(s=><button key={s} aria-pressed={filter===s} className={filter===s?"on":""} onClick={()=>d.openProject(projectFilter,"tasks",s)}>{t(...taskStates[s])}</button>)}</div>
+    <div className="so-task-controls"><div className="lx-segment">{filters.map(s=><button key={s} aria-pressed={filter===s} className={filter===s?"on":""} onClick={()=>d.openProject(projectFilter,"tasks",s)}>{t(...intakeStatusText[s])}</button>)}</div>
     <select data-task-project-filter aria-label={t("Filter by project","筛选所属项目","篩選所屬專案","Filtrar por proyecto")} value={projectFilter} onChange={e=>d.openProject(e.target.value,"tasks",filter)}>
       <option value="">{t("All projects","全部项目","全部專案","Todos los proyectos")}</option>
       <option value="unassigned">{t("Unassigned","待归属项目","待歸屬專案","Sin proyecto")}</option>
