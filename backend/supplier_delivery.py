@@ -43,6 +43,13 @@ MAIL_COPY = {
     "zh-TW": (1, "廠家詢貨", "（另 {} 款）"),
     "es": (2, "Consulta de disponibilidad", " (+{} más)"),
 }
+ITEM_LABEL = {"en":"Item", "zh-CN":"商品", "zh-TW":"商品", "es":"Artículo"}
+STANDARD_PROSE = {
+    "en": ("Hello, please confirm the available quantity, earliest ship date and estimated delivery for the items below.", "Thank you."),
+    "zh-CN": ("您好，请逐项确认以下商品的可供数量、最早发货日和预计到货日。", "谢谢！"),
+    "zh-TW": ("您好，請逐項確認以下商品的可供數量、最早出貨日和預計到貨日。", "謝謝！"),
+    "es": ("Hola, confirmen por artículo la cantidad disponible, la primera fecha de envío y la fecha estimada de entrega.", "Gracias."),
+}
 
 
 def local_only():
@@ -68,13 +75,13 @@ def account(scope, *, use_configured=False):
 def inquiry_items(lines, language):
     title_index = MAIL_COPY[language][0]
     items = []
-    for line in lines:
+    for index, line in enumerate(lines, 1):
         product = BY_ID.get(line["product"], {})
         name = product.get("name", "")
         if title_index is not None and name in TITLES:
             name = TITLES[name][title_index]
         description = " · ".join(filter(None, (name, product.get("detail")))) or product.get("category")
-        label = " · ".join(filter(None, (product.get("sku") or line["product"], description)))
+        label = description or f"{ITEM_LABEL[language]} {index}"
         items.append(" ".join(label.split()) + f" × {line['needed'] - line['onHand']}")
     return items
 
@@ -108,12 +115,18 @@ def draft(scope, data):
     content = deepseek_client.json_chat(
         "Draft a polite availability inquiry to a manufacturer in the specified language. Return JSON with string fields "
         "opening and closing. Opening asks for available quantity, earliest ship date and estimated delivery. "
-        "The application inserts the verified product descriptions, models and quantities between these fields. "
-        "Keep them out of the opening and closing. Do not invent prices, email addresses, dates or delivery promises.",
+        "The application inserts this supplier's verified product descriptions and quantities between these fields. "
+        "Do not include or ask for product codes, model IDs or SKUs. Keep item details out of the opening and closing. "
+        "Do not invent prices, email addresses, dates or delivery promises.",
         {"language":language,"itemCount":len(items)})
     limits = {"opening":1800,"closing":800}
     if any(not isinstance(content.get(k),str) or not 0<len(content[k].strip())<=limit for k,limit in limits.items()):
         raise deepseek_client.ModelError("DeepSeek 返回的邮件草稿不完整，请重试。")
+    for field, fallback in zip(("opening","closing"),STANDARD_PROSE[language]):
+        text = content[field]
+        codes = re.findall(r"\b[A-Z0-9]+(?:-[A-Z0-9]+)+(?:#\d+)?\b",text,re.I)
+        if any(code.upper() in BY_ID for code in codes) or re.search(r"\b(SKU|model[ -]?ID)s?\b",text,re.I):
+            content[field] = fallback
     with store.db() as con:
         verified_lines(con,scope,data,manufacturer)
         store.event(con,scope,data["inquiry"],"aiDraft","",subject,"DeepSeek")

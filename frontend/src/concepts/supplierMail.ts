@@ -56,11 +56,11 @@ export function migrateSupplierMail(data: UserData): UserData {
 const inquiryTitle = (locale: Locale) => inSource(locale, "Availability request", "厂家询货", "廠家詢貨", "Consulta de disponibilidad");
 
 export function supplierItems(lines: SupplierLine[], locale: Locale, catalog: Catalog): string[] {
-  return lines.map(line => {
+  return lines.map((line, index) => {
     const product = catalog[line.product];
-    const description = product && (catalogDescription(product, locale) || product.category);
-    const label = [product?.sku || line.product, description].filter(Boolean).join(" · ").replace(/\s+/g, " ").trim();
-    return label + " × " + (line.needed - line.onHand);
+    const description = product && (catalogDescription(product, locale) || product.category)?.trim();
+    const label = description || inSource(locale, "Item ", "商品 ", "商品 ", "Artículo ") + (index + 1);
+    return label.replace(/\s+/g, " ") + " × " + (line.needed - line.onHand);
   });
 }
 
@@ -86,11 +86,11 @@ export function proposal(lines: SupplierLine[], locale: Locale, catalog: Catalog
   const items = supplierItems(lines, locale, catalog);
   const intro = inSource(locale, "Hello,\n\nWe need the following items.", "您好，\n\n我们需要补充以下商品。", "您好，\n\n我們需要補充以下商品。", "Hola,\n\nNecesitamos los siguientes artículos.");
   const question = inSource(locale,
-    "Please confirm the available quantity, earliest ship date and estimated delivery date for each model. If shipments are split, please give the quantity and dates for each shipment.\n\nThank you.",
-    "请按型号回复可供数量、最早发货日和预计到货日。如需分批供货，请注明每批数量和日期。\n\n谢谢！",
-    "請按型號回覆可供數量、最早出貨日和預計到貨日。如需分批供貨，請註明每批數量和日期。\n\n謝謝！",
-    "Confirmen por modelo la cantidad disponible, la primera fecha de envío y la fecha estimada de entrega. Si hay entregas parciales, indiquen cantidades y fechas por lote.\n\nGracias.");
-  return { to: "", subject: inquirySubject(items, locale), body: [intro, items.join("\n"), "", question].join("\n"), itemLanguage: locale };
+    "Please confirm the available quantity, earliest ship date and estimated delivery date for each item. If shipments are split, please give the quantity and dates for each shipment.\n\nThank you.",
+    "请逐项确认可供数量、最早发货日和预计到货日。如需分批供货，请注明每批数量和日期。\n\n谢谢！",
+    "請逐項確認可供數量、最早出貨日和預計到貨日。如需分批供貨，請註明每批數量和日期。\n\n謝謝！",
+    "Confirmen por artículo la cantidad disponible, la primera fecha de envío y la fecha estimada de entrega. Si hay entregas parciales, indiquen cantidades y fechas por lote.\n\nGracias.");
+  return { to: "", subject: inquirySubject(items, locale), body: [intro, items.join("\n"), "", question].join("\n"), itemLanguage: locale, itemFormat: "description" };
 }
 
 export function replaceSupplierItems(body: string, oldItems: string[], newItems: string[]) {
@@ -99,17 +99,32 @@ export function replaceSupplierItems(body: string, oldItems: string[], newItems:
 }
 
 export function upgradeSupplierDraft(mail: SupplierMail, lines: SupplierLine[], locale: Locale, catalog: Catalog): SupplierMail {
-  if (mail.itemLanguage || mail.sentAt || !lines.length) return mail;
-  const previous = lines.map(l => l.product + " × " + (l.needed - l.onHand));
+  if (mail.itemFormat === "description" || mail.sentAt || !lines.length) return mail;
+  const language = mail.itemLanguage ?? locales.find(lang =>
+    mail.subject === inquiryTitle(lang) || mail.subject.startsWith(inquiryTitle(lang) + " · ")) ?? locale;
+  const items = supplierItems(lines, language, catalog);
   const n = lines.length;
-  const originalLocale = locales.find(lang => {
-    const title = n === 1 ? previous[0] : inSource(lang, n + " models", n + " 个型号", n + " 個型號", n + " modelos");
-    return mail.subject === inquiryTitle(lang) + " · " + title || mail.subject === inquiryTitle(lang);
+  const oldTitle = n === 1 ? lines[0].product + " × " + (lines[0].needed - lines[0].onHand)
+    : inSource(language, n + " models", n + " 个型号", n + " 個型號", n + " modelos");
+  const names = new Map<string, string>();
+  const oldItems = lines.map((line, i) => {
+    const sku = catalog[line.product]?.sku || line.product;
+    const label = items[i].slice(0, items[i].lastIndexOf(" × "));
+    names.set(line.product, label);
+    if (!names.has(sku)) names.set(sku, label);
+    return catalog[line.product] ? sku + " · " + items[i] : line.product + " × " + (line.needed - line.onHand);
   });
-  const language = originalLocale ?? locale, items = supplierItems(lines, language, catalog);
-  const replacements = new Map(previous.map((line, index) => [line, items[index]]));
-  return { ...mail, itemLanguage: language, subject: originalLocale ? inquirySubject(items, language) : mail.subject,
-    body: mail.body.split(/(\r?\n)/).map(line => replacements.get(line) ?? line).join("") };
+  // Older drafts used either "SKU × quantity" or "SKU · description × quantity".
+  const withoutCodes = (text: string) => text.replace(/\b([A-Z0-9]+(?:-[A-Z0-9]+)+(?:#\d+)?)\b([ \t]+·[ \t]+)?/gi,
+    (match, code: string, separator?: string) => {
+      const label = names.get(code.toUpperCase());
+      return label === undefined ? match : separator ? "" : label;
+    });
+  const title = inquiryTitle(language);
+  const standard = mail.subject === title || mail.subject === title + " · " + oldTitle || mail.subject === inquirySubject(oldItems, language);
+  const body = withoutCodes(mail.body).replace("date for each model.", "date for each item.").replace("请按型号回复可供数量", "请逐项确认可供数量")
+    .replace("請按型號回覆可供數量", "請逐項確認可供數量").replace("Confirmen por modelo la cantidad disponible", "Confirmen por artículo la cantidad disponible");
+  return { ...mail, itemFormat: "description", itemLanguage: language, subject: standard ? inquirySubject(items, language) : withoutCodes(mail.subject), body };
 }
 
 export const emptyAnswer = (): SupplierAnswer => ({ available: null, ship: "", eta: "", evidence: "", reviewed: false });

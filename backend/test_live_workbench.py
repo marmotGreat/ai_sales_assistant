@@ -246,7 +246,7 @@ class Workbench(unittest.TestCase):
         payload={"project":project,"inquiry":ident,"job":job["id"],"manufacturer":manufacturer,"lines":lines,"language":"en"}
         with patch.object(deepseek_client,"json_chat",return_value={"opening":"Please confirm stock.","closing":"Thanks."}):
             draft=supplier_delivery.draft(self.scope,payload)
-        items=[f"{sku} · {store.BY_ID[sku]['name']} · {store.BY_ID[sku]['detail']} × {qty}" for sku,qty in [(sku1,3),(sku2,4)]]
+        items=[f"{store.BY_ID[sku]['name']} · {store.BY_ID[sku]['detail']} × {qty}" for sku,qty in [(sku1,3),(sku2,4)]]
         self.assertEqual("Availability request · "+" / ".join(items),draft["subject"])
         self.assertEqual("Please confirm stock.\n\n"+"\n".join(items)+"\n\nThanks.",draft["body"])
         self.assertNotIn("to",draft)

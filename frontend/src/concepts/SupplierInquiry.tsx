@@ -69,7 +69,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,checks,toda
     const addresses=new Set(selected.map(l=>d.data.supplierMail?.[draftKey([l])]?.to.trim()).filter(Boolean));
     if(addresses.size===1)initial.to=[...addresses][0]!;
   }
-  const saved=d.data.supplierMail?.[key]??(priorDemo&&{to:priorDemo.to,subject:priorDemo.subject,body:priorDemo.body,itemLanguage:priorDemo.itemLanguage});
+  const saved=d.data.supplierMail?.[key]??(priorDemo&&{to:priorDemo.to,subject:priorDemo.subject,body:priorDemo.body,itemLanguage:priorDemo.itemLanguage,itemFormat:priorDemo.itemFormat});
   const stored=saved?upgradeSupplierDraft(saved,selected,d.locale,d.catalog):initial,recipient=d.data.supplierRecipients?.[scope];
   const companyDelivery=!!(d.scenario?.live||d.workspace.supplierSender);
   const mail={...stored,to:recipient??stored.to};
@@ -109,7 +109,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,checks,toda
     try{
       const generated=await d.api<{subject:string;body:string}>("draft-supplier",{project,inquiry,job,manufacturer:manufacturer.id,language:d.locale,lines:selected});
       if(mounted.current&&approval.current===key)d.setData(prev=>({...prev,supplierMail:{...prev.supplierMail,
-        [key]:{...(prev.supplierMail?.[key]??mail),...generated,itemLanguage:d.locale}}}));
+        [key]:{...(prev.supplierMail?.[key]??mail),...generated,itemLanguage:d.locale,itemFormat:"description"}}}));
     }catch(e){if(mounted.current)setError((e as Error).message)}finally{if(mounted.current)setDrafting(false)}
   }
   async function confirm() {

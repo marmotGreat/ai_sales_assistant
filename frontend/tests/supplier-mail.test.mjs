@@ -4,19 +4,35 @@ import test from "node:test";
 import jiti from "jiti";
 
 const { extractSupplierAnswers, proposal, replaceSupplierItems, supplierItems, upgradeSupplierDraft } = jiti(import.meta.url)("../src/concepts/supplierMail.ts");
+const { businessDay, supplierInquiryGroups } = jiti(import.meta.url)("../src/concepts/shortages.ts");
 const products = JSON.parse(readFileSync(new URL("../../backend/data/catalog.json", import.meta.url), "utf8"));
 const catalog = Object.fromEntries(products.map(p => [p.id, p]));
 const shortage = (product, gap) => ({ product, needed: 10 + gap, onHand: 10 });
 const cabinet = "LIT-AEHP36-ISDD";
 const variants = [shortage(cabinet, 3), shortage(cabinet + "#2", 7)];
 
-test("both variants use their public model, actual description and individual shortage", () => {
+test("a faucet for A and a shelf for B produce two independent emails with descriptions only", () => {
+  const now = Date.now(), faucet = "FLO-410", shelf = "MET-WS-1424";
+  const checks = [shortage(faucet, 3), shortage(shelf, 7)].map(line => ({...line, checked:now, project:"P", inquiry:"I"}));
+  const workspace = { manufacturers:[{id:"A",name:"Supplier A"},{id:"B",name:"Supplier B"}], productManufacturers:{[faucet]:"A",[shelf]:"B"} };
+  const { groups } = supplierInquiryGroups(checks, {}, workspace, businessDay(now));
+  assert.equal(groups.size, 2);
+  for (const [owner, own, other, qty] of [["A", faucet, shelf, 3], ["B", shelf, faucet, 7]]) {
+    const { subject, body } = proposal(groups.get(owner), "en", catalog);
+    const item = catalog[own].name + " · " + catalog[own].detail + " × " + qty;
+    assert.equal(subject, "Availability request · " + item);
+    assert.ok(body.includes("\n"+item+"\n"));
+    for (const absent of [faucet, shelf, catalog[other].name]) assert.ok(!(subject+body).includes(absent));
+  }
+});
+
+test("variants of a model retain distinct descriptions and individual shortages", () => {
   const { subject, body } = proposal(variants, "zh-CN", catalog);
   const lines = variants.map(({ product, needed }) =>
-    cabinet + " · 保温醒发柜 · " + catalog[product].detail + " × " + (needed - 10));
+    "保温醒发柜 · " + catalog[product].detail + " × " + (needed - 10));
   assert.equal(subject, "厂家询货 · " + lines.join(" / "));
   assert.ok(body.includes(lines.join("\n")));
-  assert.ok(!body.includes("#2"));
+  assert.ok(!(subject + body).includes(cabinet));
   const single = proposal([variants[1]], "zh-CN", catalog);
   assert.equal(single.subject, "厂家询货 · " + lines[1]);
   assert.ok(single.body.includes(lines[1]));
@@ -58,4 +74,20 @@ test("old default lines upgrade in place and custom text and sent copies survive
   assert.strictEqual(upgradeSupplierDraft(edited, variants, "en", catalog), edited);
   const sent = { ...saved, sentAt: 1 };
   assert.strictEqual(upgradeSupplierDraft(sent, variants, "zh-CN", catalog), sent);
+});
+
+test("open drafts from the SKU plus description format lose the code and keep notes, recipient and language", () => {
+  const items = supplierItems(variants, "zh-CN", catalog);
+  const oldItems = items.map(item => cabinet + " · " + item);
+  const old = { to:"a@example.test", itemLanguage:"zh-CN", subject:"厂家询货 · "+oldItems.join(" / "),
+    body:"周五开工，请优先处理。\r\n"+oldItems.join("\r\n")+"\r\n谢谢。" };
+  const upgraded = upgradeSupplierDraft(old, variants, "en", catalog);
+  assert.equal(upgraded.subject, proposal(variants, "zh-CN", catalog).subject);
+  assert.equal(upgraded.body, ["周五开工，请优先处理。", ...items, "谢谢。"].join("\r\n"));
+  assert.equal(upgraded.to, old.to);
+  assert.equal(upgraded.itemLanguage, "zh-CN");
+  assert.equal(upgradeSupplierDraft({...old,subject:"加急 · "+oldItems[1]},variants,"en",catalog).subject, "加急 · "+items[1]);
+  const unknown = proposal([shortage("DISCONTINUED-001", 2)], "en", {});
+  assert.ok(unknown.body.includes("Item 1 × 2"));
+  assert.ok(!(unknown.subject + unknown.body).includes("DISCONTINUED-001"));
 });

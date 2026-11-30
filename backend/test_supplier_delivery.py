@@ -50,25 +50,41 @@ class SupplierDeliveryTest(unittest.TestCase):
                 with self.assertRaises(Invalid): action(self.scope,{**data,"manufacturer":""})
                 with self.assertRaises(Conflict): action(self.scope,data)
             owner_a = self.mail["manufacturer"]
-            store.assign_manufacturer(self.scope,{"id":owner_a,"products":{skus[0]:"",skus[1]:""}})
-            owner_b = store.assign_manufacturer(self.scope,{"name":"B Supply","products":{skus[2]:""}})["id"]
+            store.assign_manufacturer(self.scope,{"id":owner_a,"products":{skus[0]:"",skus[2]:""}})
+            owner_b = store.assign_manufacturer(self.scope,{"name":"B Supply","products":{skus[1]:""}})["id"]
             for action in (delivery.draft,delivery.send):
                 with self.assertRaises(Conflict): action(self.scope,data)
             model.assert_not_called()
             self.client.send_message.assert_not_called()
-            for owner,group,to in [(owner_a,lines[:2],"a@example.test"),(owner_b,lines[2:],"b@example.test")]:
+            for owner,group,to in [(owner_a,[lines[0],lines[2]],"a@example.test"),(owner_b,[lines[1]],"b@example.test")]:
                 payload = {**data,"manufacturer":owner,"lines":group,"to":to}
                 draft = delivery.draft(self.scope,payload)
                 item_lines = [line for line in draft["body"].splitlines() if " × " in line]
                 self.assertEqual(len(group),len(item_lines))
                 for line,item in zip(item_lines,group):
-                    self.assertIn(item["product"],line)
-                    self.assertTrue(line.endswith(" × "+str(item["needed"]-item["onHand"])))
+                    product = store.BY_ID[item["product"]]
+                    self.assertEqual(f"{product['name']} · {product['detail']} × {item['needed']-item['onHand']}",line)
+                    self.assertIn(product["name"],draft["subject"])
                 receipt = delivery.send(self.scope,{**payload,**draft})
                 self.assertEqual((owner,to,group),(receipt["manufacturer"]["id"],receipt["to"],receipt["lines"]))
-                for sku in set(skus)-{row["product"] for row in group}:
-                    self.assertNotIn(sku,receipt["body"])
+                message = self.client.send_message.call_args.args[0]
+                self.assertEqual(to,str(message["To"]))
+                self.assertEqual(draft["body"],message.get_content().strip())
+                visible = str(message["Subject"]) + "\n" + message.get_content()
+                for sku in skus:
+                    self.assertNotIn(sku,visible)
+                    if sku not in {row["product"] for row in group}:
+                        self.assertNotIn(store.BY_ID[sku]["name"],visible)
             self.assertEqual(2,self.client.send_message.call_count)
+
+    def test_model_prose_cannot_reinsert_a_catalog_code_into_the_draft(self):
+        with patch.object(delivery.deepseek_client,"json_chat",return_value={
+                "opening":"Please check MET-WS-1424 for our site.","closing":"Please provide the SKU."}):
+            mail = delivery.draft(self.scope,{**self.mail,"language":"en"})
+        text = mail["subject"] + "\n" + mail["body"]
+        for code in ("FLO-305PT","MET-WS-1424","SKU"):
+            self.assertNotIn(code,text)
+        self.assertIn(store.BY_ID["FLO-305PT"]["detail"],text)
 
     def test_supplier_reassignment_invalidates_an_open_draft(self):
         sku = self.mail["lines"][0]["product"]
