@@ -12,6 +12,7 @@ import RoomSettings from "./RoomSettings";
 import { EquipmentLibrary } from "./EquipmentLibrary";
 import { productName, productUse, seatingLabel } from "../lib/productText";
 import { PlacedItemList } from "./PlacedItemList";
+import { MaterialChoice } from "./MaterialChoice";
 import { StepBack } from "./StepBack";
 import { labels, presetIndex, useText, type Inquiry, type RoomStep } from "./model";
 
@@ -247,12 +248,12 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
         {k.toUpperCase()} · in<input type="number" aria-label={k.toUpperCase() + " in"} value={chosen[k]} onChange={e => change(sel, { [k]: Number(e.target.value) })}/>
       </label>)}</div>
       <p>{(furnishing??product)!.widthIn} × {(furnishing??product)!.depthIn} in · {chosen.rotation}°</p>
-      <label className="lx-replace-model">{t("Replace model","替换型号","替換型號","Cambiar modelo")}
+      {product ? <MaterialChoice product={product} lineKey={chosen.key} onCanvas onChange={id=>change(chosen.key,{product:id})}/>
+      : <label className="lx-replace-model">{t("Replace model","替换型号","替換型號","Cambiar modelo")}
         <select data-room-replace value={chosen.product} onChange={e=>change(chosen.key,{product:e.target.value})}>
-          {furnishing ? furnitureTypes.map(([id,f])=><option key={id} value={id}>{furnitureName(f,d.locale)}</option>)
-            : Object.values(c).filter(p=>p.placeable).map(p=><option key={p.id} value={p.id}>{p.sku} · {nameOf(p.id)}</option>)}
+          {furnitureTypes.map(([id,f])=><option key={id} value={id}>{furnitureName(f,d.locale)}</option>)}
         </select>
-      </label>
+      </label>}
       <div className="lx-hstack">
         {button(t("Rotate 90°","旋转 90°","旋轉 90°","Girar 90°"), RotateCw, rotate)}
         {button(t("Duplicate","复制设备","複製設備","Duplicar"), Copy, duplicate)}
@@ -267,7 +268,7 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
     {!plan.items.length && <p className="lx-quote-hint">{t("Add catalog equipment to create a quotation.","从设备库添加商品即可报价。","從設備庫新增商品即可報價。","Añade equipos del catálogo para cotizar.")}</p>}
     {matched.length<plan.items.length && <p className="lx-quote-hint">{t("Match the remaining models before quoting.","请在已摆放清单中核对待匹配型号。","請在已擺放清單中核對待匹配型號。","Vincula los modelos pendientes para cotizar.")}</p>}
     <button className="lx-dark" data-room-quote disabled={quoting||!canQuote} onClick={()=>void quote()}>
-      {quoting?<LoadingState/>:<>{t("Create equipment quotation","生成设备报价","建立設備報價","Cotizar equipos")}<ArrowRight size={15}/></>}
+      {quoting?<LoadingState/>:<>{t("Next: choose options","下一步：选配材质","下一步：選配材質","Siguiente: elegir opciones")}<ArrowRight size={15}/></>}
     </button>
     {quoteError&&<p role="alert" className="lx-form-error">{quoteError}</p>}
   </aside>;

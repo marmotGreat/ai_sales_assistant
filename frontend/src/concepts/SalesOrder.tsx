@@ -6,7 +6,7 @@ import { disposition, langNames, useText, type CheckBatch, type Inquiry, type So
 import { Buyers, Cart, OrderFooter, OrderSteps } from "./OrderParts";
 import { ProjectLink } from "./ProjectGate";
 import { catalogDescription, productName } from "../lib/productText";
-import { catalogVariants, variantLabel, variantSpecification } from "../lib/productVariants";
+import { MaterialChoice } from "./MaterialChoice";
 import { consolidate, mergeRecognized, orderFromLayout, rateFor, recordReview, useOrder } from "./ordering";
 import { ColumnMapping, Original, QuantityComparison } from "./Review";
 import { sourceMap, sources, type Demand } from "./sources";
@@ -229,21 +229,16 @@ export function SalesOrder({q}:{q:Inquiry}){
 export function SalesOptions({q}:{q:Inquiry}){
   const d=useDesk(),t=useText(),{draft,update,updateQty,remove}=useOrder(q.id);
   const layout=q.floorPlan;
-  const specLabel=t("Model and specifications","型号与规格","型號與規格","Modelo y especificaciones");
   function choose(key:string,id:string){
     update(old=>({...old,cart:old.cart.map(r=>r.key===key?{...r,product:id}:r)}));
   }
   return <div className="so-workflow"><OrderSteps step={2} inquiry={q.id} canChoose={!!draft.cart.length}/>
     <div className="so-page"><OrderTitle q={q}/><div className="so-options-grid"><div>
-    {layout?.room.priceSource!=="pdf" && <Buyers draft={draft} onChange={buyer=>update(old=>({...old,buyer,discountOverride:undefined}))}/>}
+    <Buyers draft={draft} onChange={buyer=>update(old=>({...old,buyer,discountOverride:undefined}))}/>
     <section className="so-panel so-materials"><header><h2>{t("Materials & specifications","选配材质","選配材質","Materiales y especificaciones")}</h2></header>
     {draft.cart.map(row=>{const p=d.catalog[row.product];if(!p)return null;
-      const choices=catalogVariants(p,d.catalog);
       return <article key={row.key}><div><strong>{productName(p,d.locale)}</strong><small>{p.sku}</small></div>
-        {choices.length>1?<label>{specLabel}
-          <select data-material={row.key} aria-label={specLabel+" · "+p.sku} value={p.id} onChange={e=>choose(row.key,e.target.value)}>
-            {choices.map(option=><option key={option.id} value={option.id}>{variantLabel(option,d.locale)}</option>)}
-          </select></label>:<p>{variantSpecification(p,d.locale)}</p>}</article>
+        <MaterialChoice product={p} lineKey={row.key} onChange={id=>choose(row.key,id)}/></article>
     })}{!draft.cart.length&&(layout
       ? <button type="button" data-restore-room-items onClick={()=>update(old=>({...old,cart:orderFromLayout(layout).cart}))}>
           {t("Restore equipment from layout","从布局恢复设备清单","從配置還原設備清單","Recuperar equipos del plano")}</button>

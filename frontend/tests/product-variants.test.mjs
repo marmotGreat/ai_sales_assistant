@@ -2,8 +2,14 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import jiti from "jiti";
+import transform from "jiti/dist/babel.js";
 
-const {catalogVariants, variantLabel} = jiti(import.meta.url)("../src/lib/productVariants.ts");
+const load = jiti(import.meta.url, {
+  extensions:[".ts",".tsx",".js",".json"],
+  transform:options=>transform({...options,ts:options.ts||options.filename.endsWith(".tsx")}),
+});
+const {catalogVariants, variantLabel} = load("../src/lib/productVariants.ts");
+const {blankOrder, orderFromLayout, orderFromQuote, rateFor, quoteTotal} = load("../src/concepts/ordering.ts");
 const products = JSON.parse(readFileSync(new URL("../../backend/data/catalog.json",import.meta.url),"utf8"));
 const catalog = Object.fromEntries(products.map(p=>[p.id,p]));
 const choices = id => catalogVariants(catalog[id],catalog);
@@ -47,4 +53,20 @@ test("new families are discovered from the supplied catalog", () => {
   const unrelated={...base,id:"OTHER",category:"Another category"};
   const entries=Object.fromEntries([base,longer,unrelated].map(p=>[p.id,p]));
   assert.deepEqual(catalogVariants(base,entries),[base,longer]);
+});
+
+test("new room orders share intake's buyer discount and keep the selected equipment quantities", () => {
+  const product="MET-WTH-2430";
+  const roomOrder=orderFromLayout({room:{furniture:[{product:"chair"}]},items:[{product},{product}]});
+  assert.deepEqual(roomOrder.cart,[{key:product,requested:product,product,qty:2}]);
+  assert.equal(roomOrder.buyer,blankOrder().buyer);
+  assert.equal(rateFor(roomOrder),10);
+  assert.equal(quoteTotal([{...roomOrder.cart[0],unit:54400}],rateFor(roomOrder)),97920);
+  assert.equal(rateFor({...roomOrder,buyer:"dealer"}),30);
+});
+
+test("reopening an existing full-price or negotiated quotation retains its saved discount", () => {
+  const previous={id:"Q-ROOM",rows:[{product:"MET-WTH-2430",qty:2,unit:54400}],discount:0};
+  assert.equal(rateFor(orderFromQuote(previous)),0);
+  assert.equal(rateFor(orderFromQuote({...previous,buyer:"contractor",discount:18})),18);
 });

@@ -40,7 +40,7 @@ export function priceDraft(quote:DemoQuote,order:OrderDraft,catalog:Catalog):Dem
 }
 export function orderFromLayout(plan:FloorPlan):OrderDraft {
   const cart=combined({cart:[],items:plan.items}).map(row=>({...row,key:row.product,requested:row.product}));
-  return {buyer:"restaurant",discountOverride:0,cart};
+  return {...blankOrder(),cart};
 }
 export function useOrder(inquiry:string){
   const d=useDesk();
