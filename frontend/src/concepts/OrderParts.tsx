@@ -31,7 +31,7 @@ export function Buyers({draft,onChange}:{draft:OrderDraft;onChange:(b:Buyer)=>vo
   return <section className="so-panel so-buyers"><header><h2>{t("Buyer discount","采购方折扣","採購方折扣","Descuento del comprador")}</h2><small>{t("Applied discount","本单折扣","本單折扣","Descuento aplicado")} {rateFor(draft)}%</small></header>
     <div>{(Object.entries(buyerTypes) as [Buyer,typeof buyerTypes[Buyer]][]).map(([key,v])=><button data-buyer={key} aria-pressed={draft.buyer===key&&draft.discountOverride===undefined} key={key} onClick={()=>onChange(key)}><b>{t(...v.label)}</b><small>{v.rate}% {t("off","折扣","折扣","de descuento")}</small></button>)}</div></section>
 }
-function CartQuantity({value,label,disabled,onChange}:{value:number;label:string;disabled?:boolean;onChange:(n:number)=>void}){
+export function CartQuantity({value,label,disabled,onChange}:{value:number;label:string;disabled?:boolean;onChange:(n:number)=>void}){
   const t=useText(),[editing,setEditing]=useState<string|null>(null);
   function commit(raw:string){
     const n=Number(raw);

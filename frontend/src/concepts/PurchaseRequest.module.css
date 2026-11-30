@@ -1,0 +1,84 @@
+.purchase {
+  --request-green: #31503e;
+  --request-soft: #f0f4ef;
+  background: #f8f9f7;
+}
+.heading { align-items: start; gap: 12px 22px; }
+.heading p { margin-top: 9px; color: var(--muted); font-size: 15px; }
+.heading :global(.lx-project-link) { align-self: center; }
+.editor { min-width: 0; margin: 0; padding: 0; border: 0; }
+.purchase .editor :global(.so-mode-tabs) button[aria-selected="true"],
+.purchase :global(.so-footer) button:global(.lx-dark),
+.purchase :global(.so-steps) button[aria-current="step"] {
+  background: var(--request-green);
+  border-color: var(--request-green);
+  color: white;
+}
+.purchase :global(.so-steps) button[aria-current="step"] i { background: #506b59; }
+.editor textarea, .files li { scroll-margin-block: 82px; }
+.metadata { margin-top: 14px; border-top: 1px solid var(--line); }
+.metadata summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  gap: 5px;
+  padding: 12px 0 2px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+.metadata summary::-webkit-details-marker { display: none; }
+.metadata[open] summary svg { transform: rotate(90deg); }
+.metadata > div { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.files, .rows { list-style: none; margin: 0; padding: 0; }
+.files { margin-top: 8px; }
+.files li { display: flex; align-items: center; gap: 7px; padding: 5px 0; }
+.files li span { min-width: 0; overflow-wrap: anywhere; }
+.files li:focus { outline: 2px solid var(--request-green); outline-offset: 2px; }
+.editor .files button, .summary .remove { min-height: 30px; min-width: 30px; padding: 5px; border-color: transparent; color: var(--muted); }
+.summary { min-width: 0; }
+.summary > header { padding-bottom: 14px; margin-bottom: 0; }
+.summary header h2 svg, .source > svg:first-child, .example h3 svg { color: var(--request-green); }
+.group { margin-top: 17px; }
+.group h3 { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; font-size: 14px; }
+.group h3 span { font-size: 12px; font-weight: 450; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rows > li + li { border-top: 1px solid var(--line); }
+.rows strong, .rows small { display: block; overflow-wrap: anywhere; }
+.rows strong { font-weight: 560; font-size: 14px; }
+.summary .source {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 2px;
+  border: 0;
+  text-align: start;
+}
+.source > span { flex: 1; min-width: 0; }
+.source > svg:last-child { color: var(--muted); }
+.source small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.product { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0; }
+.productName { flex: 1 1 125px; min-width: 0; }
+.productName small { font-variant-numeric: tabular-nums; }
+.actions { display: flex; align-items: center; gap: 5px; }
+.actions :global(.so-qty) button { min-width: 28px; min-height: 32px; }
+.actions :global(.so-qty) input { min-height: 32px; }
+.summary .add { min-height: 32px; min-width: 32px; padding: 6px; color: var(--request-green); }
+.subtotal { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 13px; border-top: 1px solid var(--line); }
+.subtotal span { font-size: 13px; }
+.subtotal strong { color: var(--request-green); font-size: 20px; font-variant-numeric: tabular-nums; }
+.example { margin-top: 16px; padding: 16px; border-radius: 6px; background: var(--request-soft); }
+.example h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.example p { margin: 8px 0 14px; color: #4a574d; overflow-wrap: anywhere; }
+.summary .example button { border-color: #bdcbbf; color: var(--request-green); }
+@media (min-width: 781px) {
+  .summary { position: sticky; top: 77px; }
+}
+@media (max-width: 600px) {
+  .heading { flex-wrap: wrap; }
+  .heading :global(.lx-project-link) { max-width: 100%; }
+  .metadata > div { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .actions :global(.so-qty) button, .summary .remove { min-width: 34px; min-height: 36px; }
+}

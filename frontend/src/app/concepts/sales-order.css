@@ -98,9 +98,6 @@
 .studio .so-quote-actions>:is(a,button){min-height:38px;padding:7px 14px;white-space:nowrap}
 .studio .so-quote-actions>a{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #1b1b1a;border-radius:5px;background:#1b1b1a;color:#fff;text-decoration:none;font-size:13px;font-weight:530;line-height:1.4}
 .studio .so-quote-actions>a:hover{background:#393938}
-.so-picked-products{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
-.so-picked-products>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
-.so-picked-products button{padding:2px 8px}
 .so-panel,.so-original-column>.lx-source-pane{min-width:0;padding:clamp(15px,1.6vw,25px);background:white;border:1px solid var(--line);border-radius:8px}
 .so-panel>header{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px;flex-wrap:wrap}.studio .so-panel h2{font-size:21px}
 .so-original-column>.lx-source-pane{padding:0;overflow:hidden}
