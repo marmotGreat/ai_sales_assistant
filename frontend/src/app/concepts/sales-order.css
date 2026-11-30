@@ -435,6 +435,11 @@
 .studio .lx-supplier-switch button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .studio .lx-shortage-picker th label span { display: grid; gap: 2px; font-size: 12px; white-space: normal; }
 .studio .lx-shortage-picker th label small { font: 500 11px var(--mono); color: var(--muted); }
+.studio .lx-shortage-picker .lx-owner-picker { display: inline-flex; align-items: center; gap: 4px; max-width: 15rem; min-height: 28px; padding: 3px 7px; font-size: 12px; text-align: start; }
+.lx-owner-picker svg { flex: none; }
+.lx-owner-editor { margin: 10px 13px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; }
+.lx-owner-editor .lx-manufacturer-form { padding: 0; }
+.lx-assign-actions { padding: 9px 13px; }
 .studio .lx-simulate-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .studio .lx-simulate-actions [data-send-supplier] { min-height: 36px; padding-inline: 14px; font-size: 13px; }
 @media(max-width:600px) {

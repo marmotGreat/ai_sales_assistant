@@ -115,6 +115,7 @@ def draft(scope, data):
     if any(not isinstance(content.get(k),str) or not 0<len(content[k].strip())<=limit for k,limit in limits.items()):
         raise deepseek_client.ModelError("DeepSeek 返回的邮件草稿不完整，请重试。")
     with store.db() as con:
+        verified_lines(con,scope,data,manufacturer)
         store.event(con,scope,data["inquiry"],"aiDraft","",subject,"DeepSeek")
     return {"subject":subject, "body":"\n\n".join((content["opening"].strip(),"\n".join(items),content["closing"].strip()))}
 
@@ -203,6 +204,8 @@ def business_day(stamp):
 
 
 def verified_lines(con, scope, data, manufacturer_id):
+    if not manufacturer_id:
+        raise Invalid("请先为每个缺货型号指定供应商。")
     project, inquiry, job = data.get("project"), data.get("inquiry"), data.get("job")
     if not all(isinstance(v, str) for v in (project, inquiry, job)) or not con.execute("""
         SELECT 1 FROM checks c JOIN assignments a ON a.scope=c.scope AND a.inquiry=c.inquiry AND a.project=c.project
@@ -223,11 +226,14 @@ def verified_lines(con, scope, data, manufacturer_id):
         row = rows.pop(sku, None)
         if not row or row["status"] not in ("short","out") or business_day(row["checked"]) != business_day(store.timestamp()):
             abort(409, description="所选型号或核验日期已变更，请重新核验库存。")
-        stock = con.execute("""SELECT i.qty,p.manufacturer FROM inventory i LEFT JOIN product_manufacturers p
-            ON p.scope=i.scope AND p.product=i.product WHERE i.scope=? AND i.product=?""", (scope,sku)).fetchone()
-        if (not stock or stock["qty"] != row["onHand"] or line.get("onHand") != row["onHand"] or line.get("needed") != row["qty"]
-                or (stock["manufacturer"] and stock["manufacturer"] != manufacturer_id)):
-            abort(409, description="订单缺口或厂家归属已变更，请重新核验后发送。")
+        stock = con.execute("""SELECT i.qty,m.id AS supplier FROM inventory i
+            LEFT JOIN product_manufacturers p ON p.scope=i.scope AND p.product=i.product
+            LEFT JOIN manufacturers m ON m.scope=p.scope AND m.id=p.manufacturer
+            WHERE i.scope=? AND i.product=?""", (scope,sku)).fetchone()
+        if not stock or stock["qty"] != row["onHand"] or line.get("onHand") != row["onHand"] or line.get("needed") != row["qty"]:
+            abort(409, description="订单缺口已变更，请重新核验库存。")
+        if stock["supplier"] != manufacturer_id:
+            abort(409, description=f"{sku} 的供应商归属与本草稿不符，请核对后按供应商分别询货。")
         checked.append({"product":sku,"needed":row["qty"],"onHand":row["onHand"]})
     return checked
 
@@ -265,15 +271,13 @@ def send(scope, data):
         project, inquiry = data["project"], data["inquiry"]
         delivery = {"project":project,"inquiry":inquiry,"from":box.address,"to":to,"subject":subject,"body":body,
                     "lines":lines,"replies":[],"messageId":mid,"delivery":"smtp"}
-        if manufacturer_id:
-            m = con.execute("SELECT id,name FROM manufacturers WHERE scope=? AND id=?", (scope,manufacturer_id)).fetchone()
-            if not m: raise Invalid("请选择已登记的厂家。")
-            delivery["manufacturer"] = dict(m)
+        m = con.execute("SELECT id,name FROM manufacturers WHERE scope=? AND id=?", (scope,manufacturer_id)).fetchone()
+        delivery["manufacturer"] = dict(m)
         stamp = store.timestamp()
         day = business_day(stamp)
         selected = {l["product"] for l in lines}
         for row in con.execute("""SELECT state,payload FROM supplier_deliveries WHERE scope=? AND day=?
-                AND ((manufacturer!='' AND manufacturer=?) OR (project=? AND inquiry=?))""",(scope,day,manufacturer_id,project,inquiry)):
+                AND (manufacturer=? OR (manufacturer='' AND project=? AND inquiry=?))""",(scope,day,manufacturer_id,project,inquiry)):
             old = json.loads(row["payload"])
             if selected.isdisjoint(l["product"] for l in old["lines"]):
                 continue

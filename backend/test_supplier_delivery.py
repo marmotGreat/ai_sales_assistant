@@ -34,6 +34,48 @@ class SupplierDeliveryTest(unittest.TestCase):
         self.mail = dict(project="P-2401",inquiry="I-2401",job=batch["id"],to="supplier@example.test",subject="已编辑的询货",
                          body="您好！\n请确认周五交期。",lines=[dict(product="FLO-305PT",needed=10,onHand=5)])
         self.mail["from"] = self.box["address"]
+        self.mail["manufacturer"] = store.assign_manufacturer(self.scope,{"name":"A Supply","products":{"FLO-305PT":""}})["id"]
+
+    def test_drafts_and_deliveries_use_only_the_confirmed_supplier_and_shortfall(self):
+        skus = ["FLO-410","MET-WS-1424","MET-WTH-3048"]
+        rows = [{"product":sku,"qty":qty} for sku,qty in zip(skus,[40,40,20])]
+        for sku in skus:
+            store.edit_stock(self.scope,{"product":sku,"unit":store.BY_ID[sku]["priceCents"],"qty":10})
+        job = store.begin_check(self.scope,{"project":"P-2401","inquiry":"I-2401","rows":rows})
+        for _ in rows: store.advance_checks()
+        lines = [{"product":row["product"],"needed":row["qty"],"onHand":10} for row in rows]
+        data = {**self.mail,"job":job["id"],"lines":lines,"language":"en"}
+        with patch.object(delivery.deepseek_client,"json_chat",return_value={"subject":"Availability","opening":"Hello","closing":"Thanks"}) as model:
+            for action in (delivery.draft,delivery.send):
+                with self.assertRaises(Invalid): action(self.scope,{**data,"manufacturer":""})
+                with self.assertRaises(Conflict): action(self.scope,data)
+            owner_a = self.mail["manufacturer"]
+            store.assign_manufacturer(self.scope,{"id":owner_a,"products":{skus[0]:"",skus[1]:""}})
+            owner_b = store.assign_manufacturer(self.scope,{"name":"B Supply","products":{skus[2]:""}})["id"]
+            for action in (delivery.draft,delivery.send):
+                with self.assertRaises(Conflict): action(self.scope,data)
+            model.assert_not_called()
+            self.client.send_message.assert_not_called()
+            for owner,group,to in [(owner_a,lines[:2],"a@example.test"),(owner_b,lines[2:],"b@example.test")]:
+                payload = {**data,"manufacturer":owner,"lines":group,"to":to}
+                draft = delivery.draft(self.scope,payload)
+                item_lines = [line for line in draft["body"].splitlines() if " × " in line]
+                self.assertEqual(len(group),len(item_lines))
+                for line,item in zip(item_lines,group):
+                    self.assertIn(item["product"],line)
+                    self.assertTrue(line.endswith(" × "+str(item["needed"]-item["onHand"])))
+                receipt = delivery.send(self.scope,{**payload,**draft})
+                self.assertEqual((owner,to,group),(receipt["manufacturer"]["id"],receipt["to"],receipt["lines"]))
+                for sku in set(skus)-{row["product"] for row in group}:
+                    self.assertNotIn(sku,receipt["body"])
+            self.assertEqual(2,self.client.send_message.call_count)
+
+    def test_supplier_reassignment_invalidates_an_open_draft(self):
+        sku = self.mail["lines"][0]["product"]
+        current = self.mail["manufacturer"]
+        store.assign_manufacturer(self.scope,{"name":"New supplier","products":{sku:current}})
+        with self.assertRaises(Conflict): delivery.send(self.scope,self.mail)
+        self.client.send_message.assert_not_called()
 
     def test_accepted_message_is_archived_once_with_actual_edits(self):
         receipt = delivery.send(self.scope,self.mail)

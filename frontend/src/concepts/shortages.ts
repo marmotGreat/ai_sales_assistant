@@ -19,15 +19,10 @@ export type ShortageRow = {
 type MailEvent = {stamp:number;threadId:string;thread:SupplierThread;line:SupplierLine;reply?:SupplierReply;answer?:SupplierAnswer};
 export const orderKey=(project:string,inquiry:string)=>JSON.stringify([project,inquiry]);
 const orderSku=(day:number,project:string,inquiry:string,sku:string)=>JSON.stringify([day,project,inquiry,sku]);
-export function onlyManufacturer(ids:Iterable<string>) {
-  const unique=new Set(ids);
-  return unique.size===1?[...unique][0]:"";
-}
-
 /** A row is one Shanghai day, manufacturer and model. Unassigned models stay within their source order. */
 export function shortageRows(checks:ShortageCheck[],threads:Record<string,SupplierThread>,workspace:WorkspaceData,today:number) {
   const entries=new Map<string,ShortageRow>(), manufacturers=new Map((workspace.manufacturers??[]).map(m=>[m.id,m]));
-  const mailOwners=new Map<string,string>(), skuContacts=new Map<string,Set<string>>(), events:MailEvent[]=[];
+  const mailOwners=new Map<string,string>(), events:MailEvent[]=[];
   for(const [threadId,thread] of Object.entries(threads)){
     if(thread.manufacturer&&!manufacturers.has(thread.manufacturer.id))manufacturers.set(thread.manufacturer.id,thread.manufacturer);
     for(const line of thread.lines){
@@ -58,11 +53,6 @@ export function shortageRows(checks:ShortageCheck[],threads:Record<string,Suppli
     // Old demo records without a delivery marker retain their original historical behavior.
     if(day===today&&!thread.delivery)continue;
     mailOwners.set(orderSku(day,thread.project,thread.inquiry,line.product),m?.id??"");
-    if(m){
-      const skuDay=JSON.stringify([day,line.product]);
-      if(!skuContacts.has(skuDay))skuContacts.set(skuDay,new Set());
-      skuContacts.get(skuDay)!.add(m.id);
-    }
     const row=rowFor(day,m,{...line,project:thread.project,inquiry:thread.inquiry,stamp:thread.sentAt});
     if(reply&&answer){
       if(answer.available!==null)row.available=answer.available;
@@ -73,19 +63,34 @@ export function shortageRows(checks:ShortageCheck[],threads:Record<string,Suppli
     else {row.stage="waiting";if(reply){row.unmatched=true;row.replyId=reply.id;}}
     row.updated=stamp;row.threadId=threadId;
   }
-  const prepared=checks.map(check=>{
+  for(const check of checks){
     const day=businessDay(check.checked);
     const catalog=day===today?workspace.productManufacturers?.[check.product]:check.manufacturerId;
     const orderContact=mailOwners.get(orderSku(day,check.project,check.inquiry,check.product));
-    const id=catalog||orderContact||"";
-    return {check,day,id,unassignedContact:orderContact===""};
-  });
-  for(const {check,day,id,unassignedContact} of prepared){
-    const contacted=skuContacts.get(JSON.stringify([day,check.product]));
-    const suggested=id||(unassignedContact?"":onlyManufacturer(contacted??[]));
-    rowFor(day,manufacturers.get(suggested),{...check,stamp:check.checked},!id);
+    const owner=manufacturers.get(catalog||orderContact||"");
+    rowFor(day,owner,{...check,stamp:check.checked},!owner);
   }
   return [...entries.values()].sort((a,b)=>b.day-a.day||a.product.localeCompare(b.product)||a.key.localeCompare(b.key));
+}
+
+export function supplierInquiryGroups(checks:ShortageCheck[],threads:Record<string,SupplierThread>,workspace:WorkspaceData,today:number) {
+  const active=checks.filter(c=>businessDay(c.checked)===today);
+  const book=shortageRows(active,threads,workspace,today);
+  const covered:ShortageRow[]=[], unassigned:SupplierLine[]=[];
+  const suppliers=new Map((workspace.manufacturers??[]).map(m=>[m.id,m]));
+  const groups=new Map<string,SupplierLine[]>();
+  for(const c of active){
+    const supplier=suppliers.get(workspace.productManufacturers?.[c.product]??"");
+    const prior=book.find(r=>r.day===today&&r.product===c.product&&r.stage!=="unasked"
+      &&r.orders.has(orderKey(c.project,c.inquiry))&&(!supplier||!r.manufacturer||r.manufacturer.id===supplier.id));
+    if(prior){covered.push(prior);continue;}
+    const line={product:c.product,needed:c.needed,onHand:c.onHand};
+    if(!supplier){unassigned.push(line);continue;}
+    const lines=groups.get(supplier.id)??[];
+    lines.push(line);
+    groups.set(supplier.id,lines);
+  }
+  return {groups,unassigned,covered};
 }
 
 export function inShortagePeriod(row:ShortageRow,today:number,period:ShortagePeriod) {
