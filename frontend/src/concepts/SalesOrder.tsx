@@ -175,6 +175,7 @@ export function SalesOrder({q}:{q:Inquiry}){
     {processing||(loading&&!items.length)?<LoadingState className="so-pane-loading">{processing?t("Recognizing this inquiry…","正在识别这份询价…","正在辨識此詢價…","Procesando esta consulta…"):t("Loading recognition results…","正在加载识别结果…","正在載入辨識結果…","Cargando los resultados…")}</LoadingState>:
     recognition.failed?<div className="so-rec-error"><p role="alert">{t("Couldn’t load the results.","识别结果加载失败。","辨識結果載入失敗。","No se pudieron cargar los resultados.")}</p><button onClick={recognition.retry}>{t("Retry","重新加载","重新載入","Reintentar")}</button></div>:<>
     {sheet&&mapping&&<ColumnMapping key={tab+"-"+sheetNo} sheet={sheet} mapping={mapping} onChange={m=>void edit("map:"+tab+":"+sheetNo,m,JSON.stringify(mapping))}/>}
+    {doc.kind==="text"&&doc.translation&&doc.lang!=="en"&&<details className="lx-translation"><summary>{t("Original and English translation","正文双语对照","正文雙語對照","Original y traducción al inglés")}</summary>{doc.text?.split("\n").map((s,i)=><div key={i}><p>{s}</p><small>{doc.translation?.split("\n")[i]}</small></div>)}</details>}
     <form id={formId} className="rec-toolbar" aria-label={t("Recognition controls","识别结果工具栏","辨識結果工具列","Herramientas de resultados")} noValidate onSubmit={e=>{e.preventDefault();void saveCorrections()}}>
       <ResultRowButton disabled={working||loading} onClick={()=>setRowAction("add")}/>
       {pending.length>0?<><small>{t("Edited rows","待保存","待儲存","Filas editadas")} · {pending.length}</small>
@@ -188,7 +189,7 @@ export function SalesOrder({q}:{q:Inquiry}){
           {!available.length&&readyItems.length>0?<><Check size={14}/>{t("Added to cart","已加入购物车","已加入購物車","Añadidos al carrito")}</>:<><Plus size={14}/>{t("Add to cart","加入购物车","加入購物車","Añadir al carrito")} ({selected.length})</>}
         </button></>}
     </form>
-    <RecognitionTable id={resultId} label={t("Recognition results","识别结果","辨識結果","Resultados de extracción")} columns={columns}
+    <RecognitionTable fillPanel id={resultId} label={t("Recognition results","识别结果","辨識結果","Resultados de extracción")} columns={columns}
       empty={!visible.length ? t("No product lines found in this source.","当前来源尚未识别到商品行。","此來源尚無辨識出的商品列。","No se han encontrado productos en esta fuente.") : undefined}>
     {visible.map(({item,ev})=>{
       const p=d.catalog[item.product];
@@ -220,7 +221,6 @@ export function SalesOrder({q}:{q:Inquiry}){
           onChoose={(qty, at) => void edit("qty:" + item.key, qty, item.options.map(o => o.qty).join(" / "), at)}/>}
       </RecognitionEditor>;
     })}</RecognitionTable>
-    {doc.kind==="text"&&doc.translation&&doc.lang!=="en"&&<details className="lx-translation"><summary>{t("Original and English translation","正文双语对照","正文雙語對照","Original y traducción al inglés")}</summary>{doc.text?.split("\n").map((s,i)=><div key={i}><p>{s}</p><small>{doc.translation?.split("\n")[i]}</small></div>)}</details>}
     </>}</section>
     {rowAction&&<ResultRowDialog inquiry={q.id} tab={tab} sheet={sheetNo} language={doc.lang} action={rowAction} onClose={()=>setRowAction(null)}/>}
     </div></div></div>

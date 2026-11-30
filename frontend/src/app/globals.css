@@ -1181,6 +1181,20 @@ progress::-webkit-progress-value {
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
+.recognition-table-frame {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+/* Keep a long list scrollable by default, but use all the space offered by a taller source. */
+.recognition-table-frame > .recognition-scroll {
+  min-height: 100%;
+  overscroll-behavior-y: auto;
+}
+.recognition-table-frame .recognition-table, .recognition-table .rec-table-fill { height: 100%; }
+.recognition-table .rec-table-fill td { padding: 0; border-block: 0; }
 .recognition-table {
   width: 100%;
   border-collapse: separate;

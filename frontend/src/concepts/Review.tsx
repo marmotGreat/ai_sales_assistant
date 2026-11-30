@@ -134,9 +134,10 @@ export function Review({q}:{q:Inquiry}){
     <section className="lx-result-pane"><div className="lx-pane-head"><span><ScanLine size={16}/>{t("Recognition results","识别结果","辨識結果","Resultados")}</span><small>{doc.lang==="en"?"English":langNames[doc.lang]+" / English"}</small></div>
     {status==="processing"?<div className="lx-processing"><CircleDashed size={26}/><h2>{t(...statusText.processing)}</h2><p>{t("The original is available. Results refresh automatically.","可以先看原文，识别结果会自动出现。","可先閱讀原文，辨識結果會自動顯示。","La fuente está disponible. Los resultados se actualizan automáticamente.")}</p><small>{t(...stageText[d.scenario?.stages[q.id]||"received"])}</small></div>:
     <div className="lx-result-body">
+    {doc.kind==="text"&&doc.translation&&doc.lang!=="en"&&<details className="lx-translation"><summary>{t("Original and English translation","原文与英语译文","原文與英語譯文","Original y traducción al inglés")}</summary>{doc.text!.split("\n").map((p,i)=><div key={i}><p>{p}</p><small>{doc.translation!.split("\n")[i]}</small></div>)}</details>}
     <ResultRowButton disabled={busy} onClick={()=>setRowAction("add")}/>
     {sheet&&mapping&&<ColumnMapping key={tab+"-"+sheetNo} sheet={sheet} mapping={mapping} onChange={m=>void edit("map:"+tab+":"+sheetNo,m,JSON.stringify(mapping))}/>} 
-    <RecognitionTable label={t("Recognition results","识别结果","辨識結果","Resultados")} columns={columns}
+    <RecognitionTable fillPanel label={t("Recognition results","识别结果","辨識結果","Resultados")} columns={columns}
       empty={!docLines.length ? t("No product lines found. Check the column mapping or add a list of models.","此来源尚未识别到商品行。可检查列对应或补充型号清单。","此來源尚無商品列。可檢查欄位對應或補充型號清單。","No hay líneas reconocidas. Revisa las columnas o agrega una lista de SKU.") : undefined}>
       {docLines.map(item => {
         const local = item.evidence.filter(e => e.at.tab === tab && (doc.kind === "text" || e.at.sheet === sheetNo));
@@ -180,7 +181,6 @@ export function Review({q}:{q:Inquiry}){
     </RecognitionTable>
     {rowAction&&<ResultRowDialog inquiry={q.id} tab={tab} sheet={sheetNo} language={doc.lang} action={rowAction}
       onClose={()=>setRowAction(null)} onSaved={()=>{setBatch(null);setChanged(null)}}/>}
-    {doc.kind==="text"&&doc.translation&&doc.lang!=="en"&&<details className="lx-translation"><summary>{t("Original and English translation","原文与英语译文","原文與英語譯文","Original y traducción al inglés")}</summary>{doc.text!.split("\n").map((p,i)=><div key={i}><p>{p}</p><small>{doc.translation!.split("\n")[i]}</small></div>)}</details>}
     </div>}</section></div>
     {status!=="processing"&&<><Verification inquiry={q.id} project={d.project.id} rows={lines} onReady={setBatch}/>{changed&&<div className="lx-conflict"><b>{t("Values changed during recheck","复查时数值已变化","複查時數值已變更","Valores actualizados")}</b>{differences(changed.old,changed.next).map(x=>{const old=changed.old.rows.find(o=>o.product===x.product);return <p key={x.product}>{x.product} · {usd(old?.unit??0)} → {usd(x.unit??0)} · {old?.onHand??"—"} → {x.onHand??"—"}</p>})}<button onClick={()=>make(changed.next)}>{t("Use refreshed values","采用最新值生成草稿","採用最新值建立草稿","Usar valores actualizados")}</button></div>}
     <div className="lx-review-actions"><button data-review-fields disabled={busy||!allResolved} onClick={confirmFields}><Check size={14}/>{reviewed?t("Fields reviewed","字段已核对","欄位已覆核","Campos revisados"):t("Confirm model & quantity","确认型号与数量","確認型號與數量","Confirmar modelo y cantidad")}</button><label>{t("Demo discount","模拟折扣","模擬折扣","Descuento de demo")}<select value={discount} onChange={e=>setDiscount(Number(e.target.value))}>{[0,5,10].map(n=><option key={n} value={n}>{n}%</option>)}</select></label><button className="lx-dark" data-prepare-quote disabled={busy||!allResolved||!batch||batch.rows.some(x=>x.unit==null)} onClick={prepare}>{busy?t("Rechecking…","正在复查…","正在複查…","Verificando…"):t("Recheck & prepare quote","复查并生成报价","複查並建立報價","Verificar y cotizar")}<ArrowRight size={14}/></button></div></>}
