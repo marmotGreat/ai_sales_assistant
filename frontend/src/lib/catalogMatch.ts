@@ -2,7 +2,7 @@ import type { Product } from "./model";
 import { categoryText, productName } from "./productText.ts";
 
 type Axis = "widthIn" | "depthIn" | "heightIn";
-type Limit = "exact" | "max" | "min";
+type Limit = "target" | "exact" | "max" | "min";
 type Dimension = { axis: Axis; inches: number; limit: Limit };
 const locales = ["en", "zh-CN", "zh-TW", "es"] as const;
 
@@ -10,16 +10,17 @@ const locales = ["en", "zh-CN", "zh-TW", "es"] as const;
 const number = String.raw`(?:\d+[- ]\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)`;
 const unit = String.raw`(?:millimet(?:er|re)s?|centimet(?:er|re)s?|met(?:er|re)s?|inches|inch|in\b|feet|foot|ft\b|mm\b|cm\b|m\b|毫米|厘米|公分|公尺|米|英寸|英吋|英尺|["'])`;
 const axis = String.raw`(?:\b(?:width|wide|depth|deep|height|high|tall|length|long|ancho|fondo|profundidad|alto|altura|largo)\b|(?<![a-z])[wdhl](?![a-z])|面宽|面寬|宽度?|寬度?|进深|進深|深度?|高度?|长度?|長度?)`;
-const bounds = String.raw`(?:不能超过|不能超過|不超过|不超過|不大于|不大於|最多|最大|以内|以內|不小于|不小於|不少于|不少於|至少|最小|at most|up to|max(?:imum)?\.?|no more than|at least|min(?:imum)?\.?|<=|>=|≤|≥)`;
-const prefixAxis = new RegExp("(" + axis + ")\\s*(?:[:=：]|必须为|必須為|等于|等於|为|為|is\\b|of\\b)?\\s*(" + bounds + ")?\\s*(" + number + ")\\s*(" + unit + ")?", "gi");
+const bounds = String.raw`(?:不能超过|不能超過|不超过|不超過|不大于|不大於|最多|最大|以内|以內|不小于|不小於|不少于|不少於|至少|最小|(?:必须|必須)(?:为|為|是)?|等于|等於|at most|up to|max(?:imum)?\.?|no more than|(?:must not|cannot) exceed|at least|min(?:imum)?\.?|(?:must be )?exactly|must be|como maximo|como minimo|exactamente|<=|>=|≤|≥)`;
+const prefixAxis = new RegExp("(" + axis + ")\\s*(?:[:=：]|为|為|is\\b|of\\b)?\\s*(?:约|約|大约|大約|≈|about\\b|around\\b|approx(?:imately)?\\.?)?\\s*(" + bounds + ")?\\s*(" + number + ")\\s*(" + unit + ")?", "gi");
 const suffixAxis = new RegExp("(" + bounds + ")?\\s*(" + number + ")\\s*(" + unit + ")?\\s*(" + axis + ")(?!\\s*[\\d:=：])", "gi");
 const tuple = new RegExp("(" + number + ")\\s*(" + unit + ")?\\s*[×x*]\\s*(" + number + ")\\s*(" + unit + ")?(?:\\s*[×x*]\\s*(" + number + ")\\s*(" + unit + ")?)?", "gi");
-const maxWords = /超|大于|大於|最多|最大|以[內内]|at most|up to|max|no more|<=|≤/i;
+const maxWords = /超|大于|大於|最多|最大|以[內内]|at most|up to|max|exceed|no more|<=|≤/i;
 const minWords = /少|最小|小于|小於|at least|min|>=|≥/i;
 
 function norm(text: string) {
   return text.toLowerCase().replace(/″/g,'"').replace(/(\d)([¼½¾⅛⅜⅝⅞])/g, "$1 $2").normalize("NFKC")
-    .replace(/⁄/g, "/").replace(/[″“”]/g, '"').replace(/[′’]/g, "'").normalize("NFD").replace(/\p{M}/gu, "");
+    .replace(/⁄/g, "/").replace(/[″“”]/g, '"').replace(/[′’]/g, "'").replace(/(\d)[-‑](?=inch|mm\b|cm\b)/g,"$1 ")
+    .normalize("NFD").replace(/\p{M}/gu, "");
 }
 
 function toInches(value: string, units = "") {
@@ -39,22 +40,27 @@ function readDimensions(input: string, reference?: Product) {
     if (/高|^(h|height|high|tall|alto|altura)$/.test(label)) axis = "heightIn";
     else if (/深|^(d|depth|deep|fondo|profundidad)$/.test(label) ||
       (lengthAndWidth && /宽|寬|^(width|wide|ancho|w)$/.test(label))) axis = "depthIn";
-    dimensions.push({axis, inches:toInches(value,units), limit:maxWords.test(bound) ? "max" : minWords.test(bound) ? "min" : "exact"});
+    const inches=toInches(value,units);
+    const limit:Limit=maxWords.test(bound) ? "max" : minWords.test(bound) ? "min" : bound ? "exact" : "target";
+    if (!dimensions.some(d=>d.axis===axis && d.limit===limit && Math.abs(d.inches-inches)<=0.00001))
+      dimensions.push({axis,inches,limit});
   }
   // Named counts such as "36 pans" are never interpreted as exterior dimensions.
   const outerSize = input.replace(new RegExp("(?:出水管|出水口|出水嘴|出水臂|spout)\\s*(?:长度?|長度?|length)?\\s*"+number+"\\s*(?:"+unit+")?", "gi")," ");
-  let words = outerSize.replace(tuple, (_,w,wu,d,du,h,hu) => {
+  const precedingBound = (text:string, offset:number) => text.slice(0,offset).match(new RegExp("("+bounds+")\\s*$","i"))?.[1] || "";
+  let words = outerSize.replace(tuple, (_,w,wu,d,du,h,hu,offset) => {
     const sharedUnit = hu || du || wu;
+    const bound = precedingBound(outerSize,offset);
     // Price-book rows also use D × W. An explicit SKU disambiguates unlabeled pairs.
     const reversed = reference && reference.widthIn !== null && reference.depthIn !== null &&
       Math.abs(reference.widthIn-toInches(d,du||sharedUnit))<0.00001 && Math.abs(reference.depthIn-toInches(w,wu||sharedUnit))<0.00001;
-    add(reversed?"d":"length", w, wu || sharedUnit, "");
-    add(reversed?"length":"d", d, du || sharedUnit, "");
-    if (h) add("h", h, hu || sharedUnit, "");
+    add(reversed?"d":"length", w, wu || sharedUnit, bound);
+    add(reversed?"length":"d", d, du || sharedUnit, bound);
+    if (h) add("h", h, hu || sharedUnit, bound);
     return " ";
   });
   words = words.replace(prefixAxis, (match,label,bound,value,units,offset,full) => {
-    const preceding = full.slice(Math.max(0,offset-20),offset).match(new RegExp("("+bounds+")\\s*$","i"))?.[1];
+    const preceding = precedingBound(full,offset);
     const following = full.slice(offset + match.length).match(/^\s*(以[內内]|以下|以上)/)?.[1];
     add(label,value,units,bound || preceding || (following === "以上" ? "min" : following ? "max" : ""));
     return " ";
@@ -63,6 +69,10 @@ function readDimensions(input: string, reference?: Product) {
     return " ";
   });
   return {words, dimensions};
+}
+
+export function requestedSizeKey(text:string) {
+  return readDimensions(norm(text)).dimensions.map(d=>d.axis+":"+d.limit+":"+Number(d.inches.toFixed(5))).sort().join("/");
 }
 
 const aliases: [RegExp, string][] = [
@@ -90,14 +100,18 @@ function tokens(text: string) {
 function includesPhrase(text: string, phrase: string) {
   return phrase.length>0 && (/\p{Script=Han}/u.test(phrase) ? text.includes(phrase) : (" "+text+" ").includes(" "+phrase+" "));
 }
-function fits(product: Product, dims: Dimension[]) {
-  // Only absorb floating point error from unit conversion, never round a near size into a match.
-  return dims.every(({axis,inches,limit}) => {
+function dimensionDistance(product: Product, dims: Dimension[], allowNear: boolean) {
+  let distance = 0;
+  for (const {axis,inches,limit} of dims) {
     const value = product[axis];
-    if (value === null || !Number.isFinite(inches)) return false;
+    if (value == null || !Number.isFinite(inches)) return Infinity;
     const difference = value - inches;
-    return limit === "max" ? difference <= 0.00001 : limit === "min" ? difference >= -0.00001 : Math.abs(difference) <= 0.00001;
-  });
+    if (Math.abs(difference) <= 0.00001) continue;
+    if (limit === "max" && difference <= 0 || limit === "min" && difference >= 0) continue;
+    if (limit !== "target" || !allowNear) return Infinity;
+    distance += Math.abs(difference);
+  }
+  return distance;
 }
 
 export function createCatalogMatcher(products: Product[]) {
@@ -122,7 +136,7 @@ export function createCatalogMatcher(products: Product[]) {
   const categories = [...new Set(products.map(p=>p.category))].map(key=>({
     key, names:[key,...(categoryText[key] || [])].map(plain),
   }));
-  return (label: string, description = ""): string[] => {
+  return (label: string, description = "", family?: string): string[] => {
     const specified = exact.get(label.trim().toUpperCase());
     const input = norm(specified ? description : label + " " + description);
     const {words,dimensions} = readDimensions(input);
@@ -138,19 +152,24 @@ export function createCatalogMatcher(products: Product[]) {
     };
     if (specified) {
       // A printed SKU may identify two independent catalog entries.
-      return specified.filter(p=>(!category || p.category===category) && fits(p,readDimensions(input,p).dimensions))
+      return specified.filter(p=>(!category || p.category===category) && dimensionDistance(p,readDimensions(input,p).dimensions,false)===0)
         .sort((a,b)=>descriptorScore(b)-descriptorScore(a)).map(p=>p.id);
     }
     const needsRefrigeration = refrigeration.test(input);
     const eligible = (p:Product) => !needsRefrigeration || refrigerated.has(p.id);
-    const ranked = [...groups.values()].filter(group=>(!category || group.category===category) && group.products.some(eligible)).map(group=>{
+    const ranked = [...groups.values()].filter(group=>(!category || group.category===category) &&
+      (!family || group.products[0].name===family) && group.products.some(eligible)).map(group=>{
       const phrase = Math.max(0,...group.names.filter(n=>includesPhrase(familyWords,n) || includesPhrase(query,n)).map(n=>n.length));
       const hits = group.terms.filter(term=>includesPhrase(query,term)).length;
       return {group,score:(phrase ? 100 + phrase : 0) + hits};
     });
     const highest = Math.max(0,...ranked.map(r=>r.score));
-    if (!highest && !category) return [];
-    const matched = ranked.filter(r=>r.score===highest).flatMap(r=>r.group.products).filter(p=>eligible(p) && fits(p,dimensions));
-    return matched.sort((a,b)=>descriptorScore(b)-descriptorScore(a) || a.id.localeCompare(b.id,"en",{numeric:true})).map(p=>p.id);
+    if (!highest && !category && !family) return [];
+    const matched = ranked.filter(r=>r.score===highest).flatMap(r=>r.group.products).filter(eligible)
+      .map(p=>({id:p.id, distance:dimensionDistance(p,dimensions,true), detail:descriptorScore(p)}))
+      .filter(p=>Number.isFinite(p.distance));
+    const exactSize = matched.some(p=>p.distance===0);
+    return matched.filter(p=>!exactSize || p.distance===0)
+      .sort((a,b)=>a.distance-b.distance || b.detail-a.detail || a.id.localeCompare(b.id,"en",{numeric:true})).map(p=>p.id);
   };
 }

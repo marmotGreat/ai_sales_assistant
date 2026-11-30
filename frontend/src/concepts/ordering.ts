@@ -42,14 +42,20 @@ export function orderFromLayout(plan:FloorPlan):OrderDraft {
   const cart=combined({cart:[],items:plan.items}).map(row=>({...row,key:row.product,requested:row.product}));
   return {...blankOrder(),cart};
 }
+function keepActiveRows(order:OrderDraft, edits:Record<string,unknown>|undefined):OrderDraft {
+  if (!edits) return order;
+  const cart=order.cart.filter(line=>edits["row:"+line.key]!==false);
+  return cart.length===order.cart.length ? order : {...order,cart};
+}
 export function useOrder(inquiry:string){
   const d=useDesk();
   const quote=d.data.quotes.find(v=>v.parent===inquiry);
   const layout=d.list.find(q=>q.id===inquiry)?.floorPlan;
-  const draft=d.data.orders?.[inquiry]??(quote?orderFromQuote(quote):layout?orderFromLayout(layout):blankOrder());
+  const edits=d.workspace.edits[inquiry];
+  const draft=keepActiveRows(d.data.orders?.[inquiry]??(quote?orderFromQuote(quote):layout?orderFromLayout(layout):blankOrder()),edits);
   function update(change:(current:OrderDraft)=>OrderDraft){
     d.setData(prev=>{
-      const order=change(prev.orders?.[inquiry]??draft);
+      const order=change(keepActiveRows(prev.orders?.[inquiry]??draft,edits));
       const quotes=order.quoteId?prev.quotes.map(q=>q.id===order.quoteId&&q.parent===inquiry&&!q.sent?priceDraft(q,order,d.catalog):q):prev.quotes;
       return {...prev,orders:{...prev.orders,[inquiry]:order},quotes};
     });
@@ -70,6 +76,7 @@ export async function recordReview(d:Desk,q:Inquiry,items:Demand[]){
   const original=new Map(demands(sources(q),{},d.catalog).map(i=>[i.key,i]));
   const history=d.workspace.history[q.id]||[];
   const fields=items.flatMap(item=>{
+    if(item.manual)return [];
     const first=original.get(item.key),ev=item.evidence[0];
     const rows:{item:string;field:string;proposed:string|number|null;confirmed:string|number;anchor:typeof ev.at}[]=[];
     if(item.product)rows.push({item:item.key,field:"sku",proposed:first?.product||null,confirmed:item.product,anchor:ev.at});

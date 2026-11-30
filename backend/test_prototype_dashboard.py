@@ -207,6 +207,34 @@ class DashboardAndReplyTest(unittest.TestCase):
         self.assertEqual(40200,data["stock"]["MET-WT-2430"]["unit"])
         self.assertEqual(4,sum(e["action"]=="confirm" for e in data["history"][inquiry]))
 
+    def test_add_and_remove_result_rows_survive_reopen_and_retry(self):
+        inquiry = store.import_inquiry(self.scope, dict(project="P-2401", text="Please quote 2 FLO-410.", files=[]))
+        common = dict(inquiry=inquiry, tab=0, sheet=0, language="en")
+        item = "MANUAL:" + "F"*32
+        add = dict(common, operation="add", item=item, model="MET-UBGR-243", qty=3)
+        store.correct_result(self.scope, add)
+        store.correct_result(self.scope, add)
+        with self.assertRaises(Conflict):
+            store.correct_result(self.scope, dict(add, qty=4))
+        with self.assertRaises(Invalid):
+            store.correct_result(self.scope, dict(add, item="MANUAL:"+"E"*32, sheet=1))
+        before = store.workspace(self.scope)
+        self.assertEqual(before["edits"][inquiry]["row:"+item], dict(tab=0,sheet=0,model="MET-UBGR-243",qty=3))
+        store.correct_result(self.scope, dict(common, item=item, changes={"qty":{"value":5,"expected":None}}))
+        for key in (item, "FLO-410"):
+            remove = dict(common, operation="remove", item=key)
+            store.correct_result(self.scope, remove)
+            store.correct_result(self.scope, remove)
+        with self.assertRaises(Conflict):
+            store.correct_result(self.scope, add)
+        with self.assertRaises(Conflict):
+            store.correct_result(self.scope, dict(common,item=item,changes={"qty":{"value":6,"expected":5}}))
+        after = store.workspace(self.scope)
+        self.assertIs(after["edits"][inquiry]["row:FLO-410"], False)
+        self.assertIs(after["edits"][inquiry]["row:"+item], False)
+        self.assertEqual(after["imported"], before["imported"])
+        self.assertEqual(sum(e["action"]=="confirm" for e in after["history"][inquiry]), 4)
+
     def test_model_switch_replaces_catalog_fields_across_languages(self):
         inquiry = store.import_inquiry(self.scope, dict(project="P-2401", text="2 Liquor Displays", files=[]))
         item = "LIQUOR DISPLAYS"

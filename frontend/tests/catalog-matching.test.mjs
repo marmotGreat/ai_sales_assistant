@@ -103,6 +103,44 @@ test("recommendations keep source evidence and are distinct from catalog model m
 });
 const values=rows=>rows.map(r=>[r.label,r.qty]);
 
+test("AI picks the nearest eligible catalog dimensions and keeps hard limits",()=>{
+  const label="stands to hold racks of clean drinking glasses";
+  const asked=spec=>"Please quote 2 "+label+", "+spec+".";
+  const modeled=(spec,qty=2,anchor="p0")=>{
+    const quote=asked(spec), start=quote.indexOf(label);
+    const at={tab:0,anchor,range:[start,start+label.length]};
+    return {key:label.toUpperCase(),label,qty,at,qtyAt:at,descriptionAt:at,quote,recommendedFamily:"Glass Rack Station"};
+  };
+  const read=(...fields)=>demands([{kind:"text",lang:"en",extracted:fields,extractionVersion:2}],{},catalog);
+  for(const spec of ["17 inches wide","width around 17 inches","宽431.8毫米","17 x 21.125 x 33 in"]){
+    const [row]=read(modeled(spec));
+    assert.deepEqual(row.choices,["MET-UBGR-243","MET-UBGR-242"],spec);
+    assert.equal(row.product,"MET-UBGR-243");
+    assert.equal(row.exactProduct,"");
+  }
+  assert.deepEqual(read(modeled("width at most 17 inches"))[0].choices,["MET-UBGR-242"]);
+  assert.deepEqual(read(modeled("width must be exactly 17 inches"))[0].choices,[]);
+  assert.deepEqual(read(modeled("宽不超过11英寸"))[0].choices,[]);
+  assert.deepEqual(read(modeled("at least 17 inches wide"))[0].choices,["MET-UBGR-243"]);
+  assert.deepEqual(read(modeled("width 17 inches, depth at most 20 inches"))[0].choices,[]);
+  assert.deepEqual(read(modeled("width 12 inches",2),modeled("width 18 inches",3,"p1"))
+    .map(r=>[r.product,r.qty]),[["MET-UBGR-242",2],["MET-UBGR-243",3]]);
+});
+
+test("saved row additions and removals are scoped to the inquiry and source sheet",()=>{
+  const model="MET-UBGR-243", key="MANUAL:"+"F".repeat(32), second="MANUAL:"+"E".repeat(32);
+  const docs=[{kind:"text",lang:"en",text:"2 "+model},{kind:"workbook",lang:"en",sheets:[
+    {name:"A",rows:[],merges:[],mapping:{header:0,sku:0,description:-1,qty:1}},
+    {name:"B",rows:[],merges:[],mapping:{header:0,sku:0,description:-1,qty:1}}]}];
+  const marker={tab:1,sheet:1,model,qty:5};
+  const edits={["row:"+model]:false,["row:"+key]:marker,["row:"+second]:marker,["qty:"+key]:7};
+  const rows=demands(docs,edits,catalog);
+  assert.deepEqual(rows.map(r=>[r.key,r.product,r.qty,r.manual,r.evidence[0].at.sheet]),
+    [[key,model,7,true,1],[second,model,5,true,1]]);
+  assert.deepEqual(demands(docs,{...edits,["row:"+key]:false},catalog).map(r=>r.key),[second]);
+  assert.deepEqual(demands(docs,{},catalog).map(r=>r.key),[model]);
+});
+
 test("one sentence identifies three quantities independently of any catalog match",()=>{
   const rows=text(compound);
   assert.deepEqual(values(rows),requested);

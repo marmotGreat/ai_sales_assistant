@@ -14,6 +14,7 @@ import { LoadingState } from "./LoadingState";
 import RecognitionTable, { type ResultColumn } from "../components/RecognitionTable";
 import { useOrderRecognition } from "./useOrderRecognition";
 import { correctionKeys, correctionsFor, RecognitionEditor, type EditSession } from "./RecognitionEditor";
+import { ResultRowButton, ResultRowDialog } from "./ResultRowDialog";
 import { differences, queryRows, Verification } from "./Verification";
 
 const defaultSourceWidth = 44;
@@ -35,6 +36,7 @@ export function SalesOrder({q}:{q:Inquiry}){
   const mapping=sheet?sourceMap(doc,tab,sheetNo,edits||{}):null;
   const [error,setError]=useState(""),[working,setWorking]=useState(false);
   const [drafts,setDrafts]=useState<Record<string,EditSession>>({}), [saving,setSaving]=useState("");
+  const [rowAction,setRowAction]=useState<"add"|Demand|null>(null);
   const [excluded,setExcluded]=useState<Set<string>>(()=>new Set());
   const pending=Object.values(drafts);
   const products=useMemo(()=>Object.values(d.catalog),[d.catalog]);
@@ -84,6 +86,7 @@ export function SalesOrder({q}:{q:Inquiry}){
     ...(doc.lang === "en" ? [] : [{ key: "english", label: t("Description","描述","描述","Descripción"), note: "English" }]),
     { key: "recognitionType", label: t("Recognition type","识别类型","辨識類型","Tipo de identificación") },
     { key: "total", label: t("Catalog total","目录价小计","目錄價小計","Total de catálogo"), note: "USD" },
+    { key: "actions", label: t("Edit","操作","操作","Editar") },
   ];
   const tag=(i:number)=>docs[i].name||t("Email","邮件正文","郵件正文","Correo");
   function draftKey(s:Pick<EditSession,"tab"|"sheet"|"item">){return JSON.stringify([s.tab,s.sheet,s.item])}
@@ -175,6 +178,7 @@ export function SalesOrder({q}:{q:Inquiry}){
     recognition.failed?<div className="so-rec-error"><p role="alert">{t("Couldn’t load the results.","识别结果加载失败。","辨識結果載入失敗。","No se pudieron cargar los resultados.")}</p><button onClick={recognition.retry}>{t("Retry","重新加载","重新載入","Reintentar")}</button></div>:<>
     {sheet&&mapping&&<ColumnMapping key={tab+"-"+sheetNo} sheet={sheet} mapping={mapping} onChange={m=>void edit("map:"+tab+":"+sheetNo,m,JSON.stringify(mapping))}/>}
     <form id={formId} className="rec-toolbar" aria-label={t("Recognition controls","识别结果工具栏","辨識結果工具列","Herramientas de resultados")} noValidate onSubmit={e=>{e.preventDefault();void saveCorrections()}}>
+      <ResultRowButton disabled={working||loading} onClick={()=>setRowAction("add")}/>
       {pending.length>0?<><small>{t("Edited rows","待保存","待儲存","Filas editadas")} · {pending.length}</small>
         <button type="button" disabled={working} onClick={()=>{setDrafts({});setError("")}}>{t("Discard changes","撤销修改","撤銷修改","Descartar cambios")}</button>
         <button type="submit" className="lx-dark" data-save-correction disabled={working}>{t("Save changes","保存修改","儲存修改","Guardar cambios")}</button></>:
@@ -205,12 +209,12 @@ export function SalesOrder({q}:{q:Inquiry}){
       const conflict=new Set(item.options.map(o=>o.qty)).size>1;
       return <RecognitionEditor key={key} formId={formId} tableId={resultId} columnCount={columns.length} session={session}
         changed={!!drafts[key]} busy={working} saving={saving===key}
-        candidates={item.choices} exactProduct={item.exactProduct} categories={categories} sourceModel={ev.label} sourceQty={ev.qty}
-        onLocate={field=>{
+        candidates={item.choices} exactProduct={item.manual?session.values.model:item.exactProduct} categories={categories} sourceModel={ev.label} sourceQty={ev.qty}
+        onLocate={item.manual?undefined:field=>{
           const target=anchors[field];
           const otherSource=target.tab!==tab||(target.sheet??0)!==sheetNo;
           d.setFocus(otherSource?{...target,resultSource:{tab,sheet:sheetNo}}:{...target});
-        }} onChange={change}
+        }} onChange={change} action={<ResultRowButton item={item} disabled={working||loading||pending.some(s=>s.item===item.key)} onClick={()=>setRowAction(item)}/>}
         selection={<input type="checkbox" data-pick-line={item.key} checked={included||!!(p&&item.qty&&!excluded.has(item.key))}
           disabled={working||loading||included||!p||!item.qty} aria-label={(included?t("In cart","已加入购物车","已加入購物車","En el carrito"):t("Select product","选择商品","選擇商品","Seleccionar producto"))+" "+item.key}
           onChange={e=>selectItem(item.key,e.target.checked)}/>}>
@@ -220,6 +224,7 @@ export function SalesOrder({q}:{q:Inquiry}){
     })}</RecognitionTable>
     {doc.kind==="text"&&doc.translation&&doc.lang!=="en"&&<details className="lx-translation"><summary>{t("Original and English translation","正文双语对照","正文雙語對照","Original y traducción al inglés")}</summary>{doc.text?.split("\n").map((s,i)=><div key={i}><p>{s}</p><small>{doc.translation?.split("\n")[i]}</small></div>)}</details>}
     </>}</section>
+    {rowAction&&<ResultRowDialog inquiry={q.id} tab={tab} sheet={sheetNo} language={doc.lang} action={rowAction} onClose={()=>setRowAction(null)}/>}
     </div></div></div>
     <OrderFooter next={t("Next: choose options","下一步：选配材质","下一步：選配材質","Siguiente: elegir opciones")} disabled={!draft.cart.length||processing||working||!!pending.length} onNext={()=>d.go("options",q.id)}/>
   </div>

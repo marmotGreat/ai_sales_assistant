@@ -47,10 +47,10 @@ export function correctionsFor({values,initial,language,previous}:EditSession,ca
 }
 
 export function RecognitionEditor({session,changed,busy,saving,candidates,exactProduct,categories,sourceModel,sourceQty,onChange,onLocate,
-  formId,tableId,columnCount,selection,children}:{
+  formId,tableId,columnCount,selection,action,children}:{
   session:EditSession;changed:boolean;busy:boolean;saving:boolean;candidates:string[];exactProduct:string;categories:string[];
-  sourceModel:string;sourceQty:number|null;onChange:(s:EditSession)=>void;onLocate:(field:"model"|"qty"|"description")=>void;
-  formId:string; tableId:string; columnCount:number; selection:ReactNode; children?:ReactNode;
+  sourceModel:string;sourceQty:number|null;onChange:(s:EditSession)=>void;onLocate?:(field:"model"|"qty"|"description")=>void;
+  formId:string; tableId:string; columnCount:number; selection:ReactNode; action:ReactNode; children?:ReactNode;
 }){
   const d=useDesk(),t=useText(),detailsId=useId(),[expanded,setExpanded]=useState(false);
   const {values,language}=session;
@@ -60,7 +60,7 @@ export function RecognitionEditor({session,changed,busy,saving,candidates,exactP
   const count=Number(values.qty),total=selected&&Number.isSafeInteger(count)&&count>0?selected.priceCents*count:null;
   const locateModel=t("Locate original model","定位原文型号","定位原文型號","Ver modelo original");
   const locateQty=t("Locate original quantity","定位原文数量","定位原文數量","Ver cantidad original");
-  const locateDescription = () => onLocate("description");
+  const locateDescription = () => onLocate?.("description");
   const set=(field:Field,value:string)=>onChange({...session,values:{...values,[field]:value}});
   function selectModel(id:string) {
     const p=d.catalog[id];
@@ -78,18 +78,18 @@ export function RecognitionEditor({session,changed,busy,saving,candidates,exactP
       <td>
         <div className="rec-model-choice">{selection}<div className="rec-linked-value">
           <CatalogModelSelect {...fieldProps("model")} catalog={d.catalog} candidates={candidates} value={values.model}
-            locale={d.locale} onFocus={()=>onLocate("model")} onSelectModel={selectModel}/>
-          <button type="button" title={locateModel + " · " + sourceModel} aria-label={locateModel}
-            data-source-model={session.item} onClick={() => onLocate("model")}><Crosshair size={12}/></button>
+            locale={d.locale} onFocus={()=>onLocate?.("model")} onSelectModel={selectModel}/>
+          {onLocate && <button type="button" title={locateModel + " · " + sourceModel} aria-label={locateModel}
+            data-source-model={session.item} onClick={() => onLocate("model")}><Crosshair size={12}/></button>}
         </div></div>
         {children && <button type="button" className="rec-disclosure" aria-expanded={expanded} aria-controls={detailsId}
           onClick={() => setExpanded(!expanded)}><ChevronRight size={12}/>{t("Quantity conflict","数量差异","數量差異","Revisar cantidad")}</button>}
       </td>
       <td><div className="rec-linked-value">
         <input {...fieldProps("qty")} type="number" min={1} max={999999} step={1} value={values.qty}
-          onFocus={() => onLocate("qty")} onChange={e => set("qty", e.target.value)}/>
-        <button type="button" title={locateQty + " · " + (sourceQty ?? "—")} aria-label={locateQty}
-          data-source-qty={session.item} onClick={() => onLocate("qty")}><Crosshair size={12}/></button>
+          onFocus={() => onLocate?.("qty")} onChange={e => set("qty", e.target.value)}/>
+        {onLocate && <button type="button" title={locateQty + " · " + (sourceQty ?? "—")} aria-label={locateQty}
+          data-source-qty={session.item} onClick={() => onLocate("qty")}><Crosshair size={12}/></button>}
       </div></td>
       <td><select {...fieldProps("category")} value={values.category} onChange={e => set("category", e.target.value)}
         title={category ? categoryName(category, d.locale) : undefined}>
@@ -102,10 +102,11 @@ export function RecognitionEditor({session,changed,busy,saving,candidates,exactP
         value={values.english} onFocus={locateDescription} onClick={locateDescription} onChange={e => set("english", e.target.value)}/></td>}
       <td className="rec-recognition-type"><strong>{exact
         ? t("Exact match","精准匹配","精準匹配","Coincidencia exacta")
-        : t("AI recommendation","AI推荐","AI推薦","Sugerencia de IA")}</strong></td>
+        : t("AI pick","AI推荐","AI推薦","Sugerencia de IA")}</strong></td>
       <td className="rec-amount"><b className="so-line-total">{total === null ? "—" : usd(total)}</b>
         {total !== null && selected && <small>{count} × {usd(selected.priceCents)}</small>}
       </td>
+      <td>{action}</td>
     </tr>
     {expanded&&children&&<tr className="rec-detail-row"><td colSpan={columnCount}><div id={detailsId}>{children}</div></td></tr>}
   </>;

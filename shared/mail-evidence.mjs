@@ -76,6 +76,26 @@ function purchaseParts(line){
   return parts;
 }
 
+// Recover specifications from the same purchase clause in previously saved text extractions.
+export function withSourceSpecs(fields){
+  const lines=new Map();
+  for(const field of fields){
+    const anchor=field.at.anchor;
+    if(!lines.has(anchor))lines.set(anchor,[]);
+    lines.get(anchor).push(field);
+  }
+  return fields.map(field=>{
+    if(!field.quote || !field.at.range)return field;
+    const [start,end]=field.at.range;
+    const part=purchaseParts(field.quote).find(p=>p.start<=start && end<=p.start+p.text.length);
+    if(!part || (field.specs && part.text.includes(field.specs)))return field;
+    const overlaps=lines.get(field.at.anchor).filter(e=>!e.at.range ||
+      e.at.range[0]<part.start+part.text.length && e.at.range[1]>part.start);
+    if(overlaps.length===1 && part.text.trim()!==field.label)return {...field,specs:part.text.trim()};
+    return field.specs ? {...field,specs:undefined} : field;
+  });
+}
+
 function partEvidence(part,start,line,at,match,inList){
   const unmarked=part.replace(bulletMarker,"").trim();
   const request=unmarked.replace(requestLead,"").replace(/[\\。.!！?？]+$/u,"").trim();

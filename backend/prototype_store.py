@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import sqlite3
 import threading
@@ -172,7 +173,7 @@ def workspace(scope):
             elif row["state"]=="uncertain" or row["started"]<timestamp()-300000:
                 unresolved.append({k:delivery[k] for k in ("project","inquiry","messageId","from","to","subject")})
         edits={}
-        for r in con.execute("SELECT inquiry,key,value FROM evidence_edits WHERE scope=?",(scope,)):
+        for r in con.execute("SELECT inquiry,key,value FROM evidence_edits WHERE scope=? ORDER BY rowid",(scope,)):
             edits.setdefault(r[0],{})[r[1]]=json.loads(r[2])
         history={}
         for r in con.execute("SELECT * FROM events WHERE scope=? ORDER BY rowid",(scope,)):
@@ -324,7 +325,7 @@ def import_inquiry(scope,payload,actor="Alex Morgan",connection=None):
 
 def evidence_edit(scope,payload,actor="Alex Morgan",connection=None):
     inquiry,key,value=payload.get("inquiry"),str(payload.get("key","")),payload.get("value")
-    if not key or len(key)>4096 or len(dump(value))>4096: raise Invalid("Invalid field selection.")
+    if not key or key.startswith("row:") or len(key)>4096 or len(dump(value))>4096: raise Invalid("Invalid field selection.")
     with (nullcontext(connection) if connection is not None else db()) as con:
         if not con.execute("SELECT 1 FROM assignments WHERE scope=? AND inquiry=?",(scope,inquiry)).fetchone(): abort(404)
         old=con.execute("SELECT value FROM evidence_edits WHERE scope=? AND inquiry=? AND key=?",(scope,inquiry,key)).fetchone()
@@ -344,6 +345,33 @@ def record_extraction(scope, payload):
             event(con, scope, inquiry, "aiExtract", "", str(count), "Recognition")
 
 
+def change_result_row(con, scope, inquiry, item, tab, payload, previous):
+    operation = payload["operation"]
+    if operation == "add":
+        model = payload.get("model")
+        if not re.fullmatch(r"MANUAL:[0-9A-Z-]{12,64}", item) or not isinstance(model, str) or model not in BY_ID:
+            raise Invalid("Choose a model from the price book.")
+        qty = integer(payload.get("qty"), "Quantity", 1, 999999)
+        sheet = integer(payload.get("sheet"), "Sheet", 0, 29)
+        intake = con.execute("SELECT payload FROM intakes WHERE scope=? AND id=?", (scope, inquiry)).fetchone()
+        if intake:
+            docs = json.loads(intake[0])["docs"]
+            if tab >= len(docs) or sheet >= (len(docs[tab]["sheets"]) if docs[tab]["kind"] == "workbook" else 1):
+                raise Invalid("Choose a source in this inquiry.")
+        value = dict(tab=tab, sheet=sheet, model=model, qty=qty)
+        if previous is not None and previous != value:
+            abort(409, description="This line changed while you were editing.")
+    elif operation == "remove":
+        value = False
+    else:
+        raise Invalid("Unknown row operation.")
+    if previous == value:
+        return
+    key = "row:" + item
+    con.execute("INSERT OR REPLACE INTO evidence_edits VALUES(?,?,?,?)", (scope, inquiry, key, dump(value)))
+    event(con, scope, inquiry, "confirm", key, key + " · " + dump(value))
+
+
 def correct_result(scope, payload):
     inquiry, item = payload.get("inquiry"), payload.get("item")
     lang, tab, changes = payload.get("language"), payload.get("tab"), payload.get("changes")
@@ -354,12 +382,19 @@ def correct_result(scope, payload):
             "amount": f"sourceAmount:{tab}"}
     if lang != "en":
         keys["english"] = "description:en"
-    if not isinstance(changes, dict) or not changes or not changes.keys() <= keys.keys():
+    if "operation" not in payload and (not isinstance(changes, dict) or not changes or not changes.keys() <= keys.keys()):
         raise Invalid("Choose the fields to correct.")
     with db() as con:
         con.execute("BEGIN IMMEDIATE")
         if not con.execute("SELECT 1 FROM assignments WHERE scope=? AND inquiry=?", (scope, inquiry)).fetchone():
             abort(404)
+        marker = con.execute("SELECT value FROM evidence_edits WHERE scope=? AND inquiry=? AND key=?",
+                             (scope, inquiry, "row:" + item)).fetchone()
+        row_state = json.loads(marker[0]) if marker else None
+        if "operation" in payload:
+            return change_result_row(con, scope, inquiry, item, tab, payload, row_state)
+        if row_state is False:
+            abort(409, description="This line changed while you were editing.")
         if "expectedModel" in payload:
             row = con.execute("SELECT value FROM evidence_edits WHERE scope=? AND inquiry=? AND key=?",
                               (scope, inquiry, "sku:" + item)).fetchone()
