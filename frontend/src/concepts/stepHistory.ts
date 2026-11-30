@@ -61,7 +61,6 @@ export function previousStep(r: Route, hasFloorPlan: boolean): Partial<Route> {
   if (r.screen === "order" && r.mail) return {screen:"order", mail:undefined};
   if (r.screen === "room") {
     if (r.roomStep === "layout") return { roomStep: "setup" };
-    if (r.roomStep === "setup") return { roomStep: "project", id: "" };
   }
   if (r.screen === "options") return hasFloorPlan ? { screen: "room", roomStep: "layout" } : { screen: "order" };
   if (r.screen === "verification") return { screen: "options" };

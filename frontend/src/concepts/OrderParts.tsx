@@ -6,15 +6,19 @@ import { labels, useText, type Buyer, type OrderDraft } from "./model";
 import { productName } from "../lib/productText";
 import { buyerTypes, lineNet, rateFor } from "./ordering";
 import { LoadingState } from "./LoadingState";
+import { RoomSteps } from "./RoomSteps";
 import { StepBack } from "./StepBack";
 
 export function OrderSteps({step,inquiry,canChoose=false,onQuote}:{step:1|2|3|4;inquiry?:string;canChoose?:boolean;onQuote?:()=>void}){
   const d=useDesk(),t=useText();
   const source=d.list.find(q=>q.id===inquiry&&q.floorPlan);
+  if(source) return <><header className="lx-room-head"><h1>{t(...labels.room)}</h1></header>
+    <RoomSteps current={step===4?5:step===3?4:step===2?3:2} actions={{
+      1:()=>d.openRoom("setup",source.projectId,source.id),2:()=>d.openRoom("layout",source.projectId,source.id),
+      3:()=>d.go("options",source.id),4:step>=3||canChoose?()=>d.go("verification",source.id):undefined,5:onQuote
+    }}/></>;
   const steps=[
-    source
-      ?{name:t("Room layout","房间布局","房間配置","Plano de sala"),select:()=>d.openRoom("layout",source.projectId,source.id)}
-      :{name:t(...labels.order),select:()=>d.go(inquiry?"order":"needs",inquiry)},
+    {name:t(...labels.order),select:()=>d.go(inquiry?"order":"needs",inquiry)},
     {name:t(...labels.options),select:inquiry&&(step>1||canChoose)?()=>d.go("options",inquiry):undefined},
     {name:t(...labels.verification),select:inquiry&&step>=2&&(canChoose||step===4)?()=>d.go("verification",inquiry):undefined},
     {name:t("Quotation","报价单","報價單","Cotización"),select:onQuote},

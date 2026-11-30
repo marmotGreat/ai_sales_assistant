@@ -55,7 +55,7 @@ export default function ProjectGate({ entry, suggested, onContinue }: {
   }
   const room = entry === "room";
   return <div className="lx-room-start" data-project-gate={entry} data-room-project-gate={room || undefined}>
-    <header className="lx-room-head"><h1>{t(...labels[entry])}</h1><StepBack/></header>
+    {!room&&<header className="lx-room-head"><h1>{t(...labels[entry])}</h1><StepBack/></header>}
     <form ref={form} className="lx-project-form" onSubmit={enter}>
       <h2>{t("Choose or create a project", "选择或创建项目", "選擇或建立專案", "Elegir o crear un proyecto")}</h2>
       <p>{room ? t("Your layout and equipment quotation will be saved under this project.", "布局和设备报价将归入这个项目。", "配置與設備報價將歸入這個專案。", "El plano y la cotización de equipos se guardarán en este proyecto.")
@@ -75,7 +75,7 @@ export default function ProjectGate({ entry, suggested, onContinue }: {
       </label>}
       {error && <p className="lx-form-error" role="alert">{error}</p>}
       <button type="submit" className="lx-dark" data-project-continue data-room-project-next={room || undefined} disabled={busy || !canContinue}>
-        {busy ? <LoadingState/> : <>{room ? t("Continue to room & entrance", "下一步：房间与入口", "下一步：房間與入口", "Continuar a sala y entrada")
+        {busy ? <LoadingState/> : <>{room ? t("Start placing", "开始布置", "開始配置", "Empezar a distribuir")
           : t("Start purchase request", "开始录入", "開始輸入", "Registrar solicitud")}<ArrowRight size={16}/></>}
       </button>
     </form>

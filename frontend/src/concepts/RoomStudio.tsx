@@ -8,6 +8,8 @@ import { clampPiece, empty, fitEntrance, place, roomChecks, uid, usd, type Entra
 import { editablePlan, getRoomTemplate, readyMadeRooms, templateRoom, templateItems, upgradeStarter, type ReadyMadeRoom } from "../lib/readyMadeRooms";
 import { useDesk } from "./context";
 import { LoadingState } from "./LoadingState";
+import ProjectGate from "./ProjectGate";
+import { RoomSteps } from "./RoomSteps";
 import RoomSettings from "./RoomSettings";
 import { EquipmentLibrary } from "./EquipmentLibrary";
 import { productName, productUse, seatingLabel } from "../lib/productText";
@@ -49,12 +51,12 @@ function initialPlan(key: string, projectId: string, saved?: Plan, source?: Plan
   if (saved) return editablePlan({ room: saved.room, items: saved.items });
   return planForMode(sample ?? readyMadeRooms[0]);
 }
-export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
-  const d=useDesk(),t=useText(),project=d.project.name;
-  const storageKey = d.scenario?.token + "-" + d.project.id + (source ? "-" + source.id : "");
-  const versions = d.data.layouts.filter(l => l.projectId === d.project.id);
+export function RoomStudio({phase,source,projectId}:{phase:Phase;source?:Inquiry;projectId?:string}){
+  const d=useDesk(),t=useText(),project=projectId?d.project.name:"";
+  const storageKey = d.scenario?.token + "-" + (projectId || "unassigned") + (source ? "-" + source.id : "");
+  const versions = d.data.layouts.filter(l => projectId && l.projectId === projectId);
   const [hist, setHist] = useState<HistoryState>(() => ({
-    current: initialPlan(storageKey, d.project.id, versions[0], source?.floorPlan), past: [], future: [],
+    current: initialPlan(storageKey, projectId || "", versions[0], source?.floorPlan), past: [], future: [],
   }));
   const c=d.catalog, ready=Object.keys(c).length>0;
   const plan=useMemo(()=>matchStoredPlan(hist.current,c),[hist.current,c]),room=plan.room;
@@ -62,7 +64,7 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
   const matched=plan.items.filter(piece=>Object.hasOwn(c,piece.product)), canQuote=matched.length>0 && matched.length===plan.items.length;
   const seats=seatsIn(room);
   const [sel,setSel]=useState(""),[snap,setSnap]=useState(true),[zoom,setZoom]=useState(100);
-  const [side,setSide]=useState<"furniture"|"library"|"layers">("furniture"),[panel,setPanel]=useState<"none"|"saved"|"save">("none"),[name,setName]=useState(project),[full,setFull]=useState(false);
+  const [side,setSide]=useState<"furniture"|"library"|"layers">("furniture"),[panel,setPanel]=useState<"none"|"saved"|"save"|"project">("none"),[name,setName]=useState(project),[full,setFull]=useState(false);
   const [scale,setScale]=useState(0),[quoting,setQuoting]=useState(false),[quoteError,setQuoteError]=useState("");
   const submitting=useRef(false),mounted=useRef(true);
   useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false}},[]);
@@ -73,7 +75,7 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
   }, [phase]);
   const setup = phase === "setup";
   const formId = useId();
-  const steps = useRef<HTMLElement>(null);
+
   const preset=getRoomTemplate(room);
   const chosen=items.find(p=>p.key===sel),product=chosen?c[chosen.product]:undefined;
   const furnishing=chosen && furnitureType(chosen.product);
@@ -103,14 +105,17 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
   }
   function showPhase(next: Phase) {
     d.openRoom(next,d.project.id,source?.id);
-    steps.current?.scrollIntoView({ block: "nearest" });
+
+  }
+  function startLayout(id:string) {
+    const parent=id===projectId?source?.id:undefined;
+    const key=d.scenario?.token+"-"+id+(parent?"-"+parent:"");
+    localStorage.setItem("lx-plan-v3-"+key,JSON.stringify(plan));
+    setPanel("none");
+    d.openRoom("layout",id,parent);
   }
   function selectPiece(key:string) {
-    if(key && setup){
-      const form=document.getElementById(formId);
-      if(form instanceof HTMLFormElement && !form.reportValidity())return;
-      showPhase("layout");
-    }
+    if(setup)return;
     setSel(key);
   }
   function setEntrance(next: Entrance) {
@@ -129,7 +134,7 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
     setEntrancePreview(null); setSel(""); setQuoteError(""); setZoom(100);
     setSide("furniture");
     setModeRevision(revision => revision + 1);
-    if(mode && setup)showPhase("layout");
+
   }
   function resize(width: number, depth: number) {
     if (width === room.width && depth === room.depth) return;
@@ -173,8 +178,6 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
           <span><b>{furnitureName(f,d.locale)}</b><small>{f.seats ? f.seats+" "+t("seats","座","座","plazas") : t("Pairs with booth seating","搭配卡座使用","搭配卡座使用","Para combinar con bancos")}</small></span><Plus size={13}/>
         </button>)}</section>)}</div>}
   </aside>;
-  const roomStep = t("Room & entrance", "房间与入口", "房間與入口", "Sala y entrada");
-  const layoutStep = t("Equipment layout", "设备布置", "設備配置", "Distribución de equipos");
   const saveTitle = t("Save layout", "保存布局", "儲存配置", "Guardar plano");
   const savedTitle = t("Saved layouts", "已存布局", "已存配置", "Planos guardados");
   const hasLayout = Boolean(items.length);
@@ -281,39 +284,35 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
 
   return <div className={"lx-room" + (full ? " canvas-focus" : "")}>
     <div className="lx-room-head"><div className="lx-room-title"><h1>{title}</h1>
-      <button className="lx-project-link" onClick={() => d.openRoom("project",d.project.id)} title={project}>
+      {projectId&&<button className="lx-project-link" onClick={() => d.openProject(projectId)} title={project}>
         <FolderOpen size={14}/><span>{project}</span>
-      </button></div><div className="lx-hstack">
-      <button onClick={() => setPanel("saved")}><History size={15}/>{savedTitle}</button>
-      <button onClick={() => {
+      </button>}</div><div className="lx-hstack">
+      <button disabled={!projectId} onClick={() => setPanel("saved")}><History size={15}/>{savedTitle}</button>
+      <button disabled={!projectId} onClick={() => {
         const form = document.getElementById(formId);
         if (setup && form instanceof HTMLFormElement && !form.reportValidity()) return;
         setName(project); setPanel("save");
       }}><Save size={15}/>{saveTitle}</button>
     </div></div>
     <div className="lx-room-nav">
-      <nav ref={steps} className="lx-plan-steps" aria-label={t("Planning steps","布局步骤","配置步驟","Pasos del plano")}>
-        <button type="button" onClick={()=>d.openRoom("project",d.project.id)}><span>1</span>{t("Project","项目","專案","Proyecto")}</button>
-        <ChevronRight size={14} aria-hidden="true"/>
-        <button type="button" aria-current={setup ? "step" : undefined} onClick={() => {if(!setup)showPhase("setup")}}><span>2</span>{roomStep}</button>
-        <ChevronRight size={14} aria-hidden="true"/>
-        <button type={setup ? "submit" : "button"} form={setup ? formId : undefined} aria-current={!setup ? "step" : undefined}><span>3</span>{layoutStep}</button>
-      </nav>
+      <RoomSteps current={setup?1:2} actions={setup?{2:()=>{const form=document.getElementById(formId);if(form instanceof HTMLFormElement)form.requestSubmit()}}:
+        {1:()=>showPhase("setup"),3:canQuote&&!quoting?()=>void quote():undefined}}/>
       <StepBack room/>
     </div>
     {setup ? <div className="lx-setup-grid">
       <RoomSettings formId={formId} room={room} preview={entrancePreview} names={names}
         onMode={applyMode}
-        onResize={resize} onEntrance={setEntrance} onNext={() => showPhase("layout")} />
+        onResize={resize} onEntrance={setEntrance} onNext={() => setPanel("project")} />
       {drawing}
     </div> : <div className="lx-editor-grid">
       {library}{drawing}{inspector}
     </div>}
     {panel !== "none" && <dialog ref={dialog} className="lx-dialog lx-room-dialog"
-      aria-label={panel === "save" ? saveTitle : savedTitle}
+      aria-label={panel==="project"?t("Choose or create a project","选择或创建项目","選擇或建立專案","Elegir o crear un proyecto"):panel === "save" ? saveTitle : savedTitle}
       onCancel={() => setPanel("none")} onClick={e => { if (e.target === e.currentTarget) setPanel("none"); }}>
-      <div><div className="lx-section-head"><h2>{panel === "save" ? saveTitle : savedTitle}</h2>
+      <div><div className="lx-section-head">{panel!=="project"&&<h2>{panel === "save" ? saveTitle : savedTitle}</h2>}
         <button onClick={() => setPanel("none")} aria-label={t("Close","关闭","關閉","Cerrar")}><X size={16}/></button></div>
+      {panel === "project" && <ProjectGate entry="room" suggested={projectId} onContinue={startLayout}/>}
       {panel === "save" && <form onSubmit={e => { e.preventDefault(); if (name.trim()) save(); }}>
         <label>{t("Layout name","布局名称","配置名稱","Nombre del plano")}<input autoFocus required maxLength={80} value={name} onChange={e => setName(e.target.value)}/></label>
         <button className="lx-dark" disabled={!name.trim()}>{t("Save","保存","儲存","Guardar")}</button>

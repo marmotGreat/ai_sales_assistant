@@ -211,3 +211,8 @@
   .lx-room .lx-drawing-title { display: none; }
   .lx-furniture-library { max-height: 285px; }
 }
+
+.studio .lx-room-dialog .lx-room-start { width: 100%; padding: 0; }
+.studio .lx-room-dialog .lx-project-form { max-width: none; margin: 0; padding: 0; border: 0; }
+.lx-room-dialog:has([data-room-project-gate]) .lx-section-head { justify-content: flex-end; }
+.studio .lx-room-nav [data-room-steps] { max-width: 100%; min-width: 0; padding-inline: 0; }

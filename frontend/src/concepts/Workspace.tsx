@@ -280,9 +280,8 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
       :r.screen==="projects"?<ProjectsPage/>
       :r.screen==="project"||r.screen==="review"?(requested&&variant!=="queue"?<ProjectPage key={project.id}/>:selectedProject?<ProjectOverview key={selectedProject.id}/>:<ProjectsPage/>)
       :r.screen==="inbox"?<InboxPage/>
-      :r.screen==="room"?(selectedProject&&r.roomStep!=="project"&&(!r.id||requested?.floorPlan)
-        ?<RoomStudio key={scenario?.token+"-"+selectedProject.id+"-"+r.id} phase={r.roomStep} source={requested}/>
-        :<ProjectGate key={"room"+r.pid} entry="room" suggested={selectedProject?.id} onContinue={id=>openRoom("setup",id)}/>)
+      :r.screen==="room"?<RoomStudio key={scenario?.token+"-"+(selectedProject?.id||"unassigned")+"-"+r.id}
+        projectId={selectedProject?.id} phase={r.roomStep==="layout" && selectedProject?"layout":"setup"} source={requested?.floorPlan?requested:undefined}/>
       :r.screen==="suppliers"?<SupplierSummaryPage example={!scenario?.live&&(r.id==="example"||r.id==="matching")} matching={r.id==="matching"} message={r.id}/>
       :r.screen==="catalog"?<CatalogPage initialProduct={r.id}/>
       :r.screen==="logs"?<ActivityLog/>:<QuotesPage projectFilter={r.pid} compose={!!r.compose}/>}
