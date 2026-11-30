@@ -1,6 +1,7 @@
 import {useState} from "react";
 import {useDesk} from "./context";
 import {useText, type MailMessage} from "./model";
+import {quoteDeliveryNotice, sentQuotation} from "./quoteDelivery";
 
 export function CustomerDeliveryStatus({inquiry,id}:{inquiry:string;id?:string}){
   const d=useDesk(),t=useText(),[busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -8,11 +9,12 @@ export function CustomerDeliveryStatus({inquiry,id}:{inquiry:string;id?:string})
   async function resolve(key:string,accepted:boolean){
     setBusy(true);setError("");
     try{
-      const message=await d.api<Partial<MailMessage>>("resolve-customer-send",{id:key,accepted});
-      const snap=message.snapshot;
-      if(accepted&&snap)d.setData(before=>({...before,quotes:before.quotes.map(q=>q.id===snap.id?
-        {...q,sent:true,sentAt:message.stamp,outgoing:message.body,rows:snap.rows,discount:snap.discount??q.discount,
-          buyer:snap.buyer??q.buyer,total:snap.total,version:snap.version,needsCheck:false,order:undefined,verification:undefined}:q)}));
+      const message=await d.api<MailMessage|{ok:true}>("resolve-customer-send",{id:key,accepted});
+      if(accepted&&"snapshot" in message&&message.snapshot){
+        const snapshot=message.snapshot;
+        d.setData(before=>({...before,quotes:before.quotes.map(q=>q.id===snapshot.id?sentQuotation(q,message):q)}));
+        d.announce(quoteDeliveryNotice(t,message.method,snapshot.recipient));
+      }
       await d.refresh();
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }

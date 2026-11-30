@@ -90,6 +90,9 @@
 .lx-quote-envelope input,.lx-quote-envelope select{width:100%;min-width:0}
 .lx-quote-body{display:grid;gap:6px;margin-block:12px;font-weight:550}
 .lx-quote-body textarea{width:100%;line-height:1.55;resize:vertical;font-weight:400}
+.lx-quote-sent{display:flex;align-items:flex-start;gap:9px;margin-top:12px;padding:11px 14px;border:1px solid #c8dccf;border-radius:5px;background:#f1f7f2;color:#235637;overflow-wrap:anywhere}
+.lx-quote-sent svg{flex:none;margin-top:2px}
+.lx-quote-sent time{display:block;margin-top:2px;color:var(--muted);font-size:12px}
 .studio .so-quote-actions>:is(a,button){min-height:38px;padding:7px 14px;white-space:nowrap}
 .studio .so-quote-actions>a{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #1b1b1a;border-radius:5px;background:#1b1b1a;color:#fff;text-decoration:none;font-size:13px;font-weight:530;line-height:1.4}
 .studio .so-quote-actions>a:hover{background:#393938}

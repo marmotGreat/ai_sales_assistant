@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, ChevronRight, Copy, Eye, FileText, Send, X } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, ChevronRight, Copy, Eye, FileText, Send, X } from "lucide-react";
 import { StepBack } from "./StepBack";
 import { usd, type CartRow } from "../lib/model";
 import { useDesk } from "./context";
 import { SenderAddress } from "./SenderAddress";
 import { labels, langNames, locales, quoteProjectId, useText, type CheckBatch, type DemoQuote, type MailMessage, type QuoteReplyDraft, type SourceLang, type ThreadData } from "./model";
 import { quoteBreakdown, quoteReply } from "./quoteReply";
+import { quoteDeliveryNotice, sentQuotation } from "./quoteDelivery";
 import { buyerTypes, consolidate, quoteTotal } from "./ordering";
 import { OrderSteps } from "./OrderParts";
 import { LoadingState } from "./LoadingState";
@@ -72,15 +73,23 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
     if(!source)return;
     let active=true;
     api<ThreadData>("conversation",undefined,"&inquiry="+encodeURIComponent(source.id)).then(value=>{
-      if(active){setThread(value);setContactError("")}
+      if(!active)return;
+      setThread(value);setContactError("");
+      const delivered=value.messages.find(m=>m.kind==="quote"&&m.direction==="out"&&m.snapshot?.id===saved.id);
+      if(delivered)setData(prev=>{
+        const draft=prev.quotes.find(q=>q.id===saved.id&&!q.sent);
+        return draft?{...prev,quotes:prev.quotes.map(q=>q===draft?sentQuotation(q,delivered):q)}:prev;
+      });
     }).catch(e=>{if(active)setContactError(e.message)});
     return ()=>{active=false};
-  },[api,source?.id,contactRetry]);
+  },[api,setData,source?.id,saved.id,contactRetry]);
   const draft=d.data.quoteReplies?.[saved.id];
   const company=d.workspace.supplierSender||"";
   const companyDelivery=!!(d.scenario?.live||company);
   const sender=companyDelivery?company:thread?.mailbox||"";
   const sentMessage=quote.sent?thread?.messages.find(m=>m.snapshot?.id===saved.id):undefined;
+  const sentAt=sentMessage?.stamp??quote.sentAt;
+  const notice=quoteDeliveryNotice(t,sentMessage?.method??quote.sentMethod,sentMessage?.snapshot?.recipient??quote.recipient);
   const contact=replyContact(thread,company,sentMessage?.parent||draft?.parent);
   const recipient=quote.recipient??sentMessage?.snapshot?.recipient??(contact?.to||draft?.to||"");
   const validRecipient=emailAddress.test(recipient.trim())&&![company,thread?.mailbox].some(v=>v&&v.toLowerCase()===recipient.trim().toLowerCase());
@@ -135,16 +144,11 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
       const verified=checkedQuote(quote,next);
       const out=await api<MailMessage>("record-outgoing",{inquiry:saved.parent,quote:quoteFields(verified,language),body:bodyFor(verified),job:next.id,
         parent:contact?.parent,to:recipient.trim(),from:companyDelivery?sender:undefined,delivery:companyDelivery?"smtp":"simulated"});
-      const snap=out.snapshot;
-      // A retry can return the snapshot already sent from another tab.
-      const matches=!snap||(snap.discount===verified.discount&&snap.rows.length===verified.rows.length&&
-        snap.rows.every(row=>verified.rows.some(v=>v.product===row.product&&v.qty===row.qty&&v.unit===row.unit)));
-      const sent:DemoQuote={...verified,sent:true,outgoing:out.body,recipient:snap?.recipient??recipient.trim(),sentLanguage:snap?.replyLanguage??language,sentAt:out.stamp,version:snap?.version,
-        order:matches?verified.order:undefined,verification:matches?next:undefined,buyer:snap&&"buyer" in snap?snap.buyer??undefined:verified.buyer,
-        rows:snap?.rows??verified.rows,total:snap?.total??verified.total,discount:snap?.discount??verified.discount};
+      const sent=sentQuotation({...verified,recipient:recipient.trim(),sentLanguage:language},out);
       setData(prev=>({...prev,quotes:prev.quotes.map(q=>q.id===saved.id?sent:q),history:{...prev.history,[saved.parent]:[...(prev.history[saved.parent]||[]),
         {when:out.stamp,actor:"Alex Morgan",action:"send",before:saved.id+" · "+usd(saved.total),after:out.body}]}}));
       setReview(null);
+      d.announce(quoteDeliveryNotice(t,out.method,sent.recipient));
     }catch(e){setError((e as Error).message);if(d.scenario?.live)await d.refresh().catch(()=>{})}finally{sending.current=false;setBusy(false)}
   }
   const loadingPdf=!!file.request&&!file.ready&&!file.error;
@@ -187,11 +191,14 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
           :!error&&<LoadingState>{t("Checking updated quantities…","正在按新数量核验售价与库存…","正在按新數量核驗售價與庫存…","Verificando las nuevas cantidades…")}</LoadingState>}
         {pending&&<div className="lx-conflict"><b>{t("Review refreshed values","请确认最新值","請確認最新值","Revisar valores actualizados")}</b>
           {pending.rows.map(r=><p key={r.product}>{r.product} · {usd(saved.rows.find(x=>x.product===r.product)?.unit??0)} → {usd(r.unit??0)} · {saved.verification?.rows.find(x=>x.product===r.product)?.onHand??"—"} → {r.onHand??"—"}</p>)}</div>}
-        <CustomerDeliveryStatus inquiry={saved.parent} id={quote.id}/>
-        {!quote.sent&&<button className="lx-dark" data-send-quote aria-busy={busy} disabled={busy||!!recheck||!thread||!validRecipient||!body.trim()||(companyDelivery&&!sender)} onClick={()=>void send()}><Send size={14}/>
-          {companyDelivery?t("Verify and send email","校验并发送邮件","校驗並寄送郵件","Verificar y enviar correo"):t("Verify and simulate email","校验并发送邮件（模拟）","校驗並寄送郵件（模擬）","Verificar y simular envío")}</button>}
+        {quote.sent?<p className="lx-quote-sent" data-quote-sent><CheckCircle2 size={18} aria-hidden="true"/><span><strong>{notice}</strong>
+          {sentAt!=null&&<time dateTime={new Date(sentAt).toISOString()}>{new Date(sentAt).toLocaleString(d.locale,{dateStyle:"medium",timeStyle:"short"})}</time>}</span></p>
+          :<><CustomerDeliveryStatus inquiry={saved.parent} id={quote.id}/>
+            <button className="lx-dark" data-send-quote aria-busy={busy} disabled={busy||!!recheck||!thread||!validRecipient||!body.trim()||(companyDelivery&&!sender)} onClick={()=>void send()}><Send size={14}/>
+              {busy?(companyDelivery?t("Verifying and sending…","正在核验并发送…","正在核驗並寄送…","Verificando y enviando…"):t("Simulating email…","正在模拟发送…","正在模擬寄送…","Simulando el envío…"))
+                :companyDelivery?t("Verify and send email","校验并发送邮件","校驗並寄送郵件","Verificar y enviar correo"):t("Verify and simulate email","校验并发送邮件（模拟）","校驗並寄送郵件（模擬）","Verificar y simular envío")}</button></>}
       </section>}
-      {error&&<p className="lx-form-error" role="alert">{error} {recheck&&<button type="button" onClick={()=>setRetry(i=>i+1)}>{t("Retry","重新核验","重新核驗","Reintentar")}</button>}</p>}
+      {!quote.sent&&error&&<p className="lx-form-error" role="alert">{error} {recheck&&<button type="button" onClick={()=>setRetry(i=>i+1)}>{t("Retry","重新核验","重新核驗","Reintentar")}</button>}</p>}
     </div></div>
     {!source&&<dialog ref={localPreview} className="so-file-dialog" aria-label={t("Quotation preview","报价单预览","報價單預覽","Vista previa de la cotización")}
       onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}><div>
