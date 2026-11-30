@@ -17,14 +17,18 @@ def session_signer(password):
     return URLSafeTimedSerializer(password, salt="rem-workspace-browser-v1")
 
 
-def has_session(password):
+def session_role(password):
     value = request.cookies.get(COOKIE)
     if value:
         try:
-            return session_signer(password).loads(value, max_age=LIFETIME) == ACCOUNT
+            identity = session_signer(password).loads(value, max_age=LIFETIME)
+            if identity == ACCOUNT:
+                return "operator"
+            if identity == "public-viewer":
+                return "viewer"
         except BadData:
             pass
-    return False
+    return None
 
 
 def destination(value):
@@ -40,8 +44,9 @@ def check_origin():
         abort(403)
 
 
-@login.route("/login", methods=["GET", "POST"])
-def sign_in():
+@login.route("/operator-login", methods=["GET", "POST"], defaults={"operator": True})
+@login.route("/login", methods=["GET", "POST"], defaults={"operator": False})
+def sign_in(operator):
     password = live_config.secret("QUOTE_OPERATOR_PASSWORD")
     requested = request.values.get("next", "")
     preferred = request.accept_languages.best_match(["zh-CN","zh","en"], default="zh-CN")
@@ -54,15 +59,15 @@ def sign_in():
         check_origin()
         if not password:
             abort(503)
-        if request.form.get("account") == ACCOUNT and hmac.compare_digest(
+        if request.form.get("account") == ACCOUNT and (not operator or hmac.compare_digest(
             request.form.get("password", "").encode(), password.encode()
-        ):
+        )):
             response = redirect(target, 303)
-            response.set_cookie(COOKIE, session_signer(password).dumps(ACCOUNT), max_age=LIFETIME,
+            response.set_cookie(COOKIE, session_signer(password).dumps(ACCOUNT if operator else "public-viewer"), max_age=LIFETIME,
                                 secure=True, httponly=True, samesite="Lax", path="/")
             return response
         error = True
-    response = make_response(render_template("workspace_login.html", account=ACCOUNT, target=target, error=error, en=english), 401 if error else 200)
+    response = make_response(render_template("workspace_login.html", account=ACCOUNT, target=target, error=error, en=english, operator=operator), 401 if error else 200)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Frame-Options"] = "DENY"
     return response
@@ -76,6 +81,6 @@ def photograph():
 @login.post("/logout")
 def sign_out():
     check_origin()
-    response = redirect(url_for("workspace_login.sign_in"), 303)
+    response = redirect(url_for("workspace_login.sign_in", operator=False), 303)
     response.delete_cookie(COOKIE, secure=True, httponly=True, samesite="Lax", path="/")
     return response

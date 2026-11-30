@@ -147,10 +147,22 @@ class Workbench(unittest.TestCase):
         target = "/concepts/?view=queue&screen=room"
         page = self.client.get(target, follow_redirects=True)
         self.assertIn(b"demo@rematlanta.com", page.data)
+        self.assertNotIn(b'type="password"', page.data)
+        self.assertNotIn(b"LX Group", page.data)
+        guest = dict(account="demo@rematlanta.com", next=target)
+        self.assertEqual(self.client.post("/login", data=guest).location, target)
+        with patch("ui_demo.run_jobs"):
+            snapshot = self.client.post("/api/ui-demo", json={}).get_json()
+        self.assertTrue(snapshot["live"])
+        headers = {"X-Prototype-Token": snapshot["token"]}
+        self.assertEqual(self.client.get("/api/ui-demo?action=workspace", headers=headers).status_code, 200)
+        for action in ("project", "desk-records", "send-supplier", "record-outgoing"):
+            self.assertEqual(self.client.post("/api/ui-demo?action="+action, json={}, headers=headers).status_code, 403)
+        self.client.post("/logout")
         form = dict(account="demo@rematlanta.com", password="wrong", next=target)
-        self.assertEqual(self.client.post("/login", data=form).status_code, 401)
+        self.assertEqual(self.client.post("/operator-login", data=form).status_code, 401)
         form["password"] = "test-only-password"
-        response = self.client.post("/login", data=form)
+        response = self.client.post("/operator-login", data=form)
         self.assertEqual(response.location, target)
         for flag in ("Secure", "HttpOnly", "SameSite=Lax"):
             self.assertIn(flag, response.headers["Set-Cookie"])
@@ -158,7 +170,7 @@ class Workbench(unittest.TestCase):
         self.client.post("/logout")
         self.assertEqual(self.client.get("/api/ui-demo?catalog=1").status_code, 401)
         form["next"] = "//example.invalid"
-        self.assertTrue(self.client.post("/login", data=form).location.startswith("/concepts/"))
+        self.assertTrue(self.client.post("/operator-login", data=form).location.startswith("/concepts/"))
 
     def test_private_workspace_requires_login_and_has_no_demo_mail(self):
         self.assertEqual(302,self.client.get("/concepts/").status_code)
