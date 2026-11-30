@@ -113,7 +113,7 @@ export function Review({q}:{q:Inquiry}){
   const lines=consolidate(items.filter(x=>x.product&&x.qty).map(x=>({product:x.product,qty:x.qty!})));
   const allResolved=items.length>0&&items.every(x=>x.qty&&x.product);
   const tag=(i:number)=>docs[i].name||t("Email body","邮件正文","郵件正文","Correo");
-  const make=(result:CheckBatch)=>{const quote=d.createQuote(q.id,d.project.name,lines,discount,result);if(quote)d.openQuote(quote.id);};
+  const make=(result:CheckBatch)=>d.createQuote(q.id,d.project.name,lines,discount,result);
   async function prepare(){if(!allResolved||!batch)return;setBusy(true);setErr("");try{
     const next=await queryRows(d.api,d.project.id,q.id,lines,true);
     if(next.rows.some(r=>r.unit==null))throw Error(t("A price still needs verification.","有商品单价尚待核验。","有商品單價尚待核驗。","Falta verificar un precio."));

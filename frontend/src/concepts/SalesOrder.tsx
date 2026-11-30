@@ -272,8 +272,7 @@ export function SalesVerification({q}:{q:Inquiry}){
       if(next.rows.some(r=>r.unit==null))throw Error(t("A selling price is missing.","有商品售价尚待核验。","有商品售價尚待核驗。","Falta verificar un precio."));
       const comparisons=differences(revised||current,next);
       if(comparisons.length){setUpdated(next);return;}
-      const saved=d.createQuote(q.id,q.subject,rows,rateFor(draft),next,draft.discountOverride===undefined?draft.buyer:undefined,draft);
-      if(saved)d.openQuote(saved.id);
+      d.createQuote(q.id,q.subject,rows,rateFor(draft),next,draft.discountOverride===undefined?draft.buyer:undefined,draft);
     }catch(e){setError((e as Error).message)}finally{inFlight.current=false;setWorking(false)}
   }
   return <div className="so-workflow"><OrderSteps step={3} inquiry={q.id} canChoose={!!draft.cart.length} onQuote={ready&&!working?quote:undefined}/>

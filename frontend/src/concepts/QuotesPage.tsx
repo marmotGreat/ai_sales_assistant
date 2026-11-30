@@ -55,19 +55,24 @@ function replyContact(thread:ThreadData|null,company:string,pinned?:string){
   });
   return contacts.find(m=>m.parent===pinned)??contacts.find(m=>!!m.to)??contacts.find(m=>m.parent===thread?.root);
 }
-function QuoteDetail({saved}:{saved:DemoQuote}){
+function QuoteDetail({saved,compose}:{saved:DemoQuote;compose:boolean}){
   const d=useDesk(),t=useText(),source=d.list.find(i=>i.id===saved.parent),sales=!!source&&(d.variant==="queue"||!!saved.order||!!source.floorPlan);
-  const revision=JSON.stringify([saved.id,saved.parent,saved.projectId,saved.sent,saved.needsCheck,saved.discount,saved.buyer,saved.rows,saved.verification?.id]);
+  const [thread,setThread]=useState<ThreadData|null>(null);
+  const sentMessage=thread?.messages.find(m=>m.kind==="quote"&&m.direction==="out"&&m.snapshot?.id===saved.id);
+  const editable=compose&&!saved.sent&&!sentMessage;
+  const revision=JSON.stringify([editable,saved.id,saved.parent,saved.projectId,saved.sent,saved.needsCheck,saved.discount,saved.buyer,saved.rows,saved.verification?.id]);
   const [review,setReview]=useState<{revision:string;check:CheckBatch}|null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[retry,setRetry]=useState(0);
   const sending=useRef(false),latest=useRef(revision);
   latest.current=revision;
   useEffect(()=>()=>{latest.current=""},[]);
-  const pending=review?.revision===revision&&!saved.sent?review.check:undefined;
-  const quote=useMemo(()=>pending?checkedQuote(saved,pending):saved,[saved,pending]);
+  const pending=editable&&review?.revision===revision?review.check:undefined;
+  const quote=useMemo(()=>{
+    if(sentMessage)return sentQuotation(saved,sentMessage);
+    return pending?checkedQuote(saved,pending):saved;
+  },[saved,sentMessage,pending]);
   const {api,setData}=d,project=quoteProjectId(saved,d.workspace.assignments)||d.project.id;
-  const empty=!saved.rows.length;
-  const [thread,setThread]=useState<ThreadData|null>(null);
+  const empty=!quote.rows.length;
   const [contactError,setContactError]=useState(""),[contactRetry,setContactRetry]=useState(0);
   useEffect(()=>{
     if(!source)return;
@@ -75,29 +80,31 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
     api<ThreadData>("conversation",undefined,"&inquiry="+encodeURIComponent(source.id)).then(value=>{
       if(!active)return;
       setThread(value);setContactError("");
-      const delivered=value.messages.find(m=>m.kind==="quote"&&m.direction==="out"&&m.snapshot?.id===saved.id);
-      if(delivered)setData(prev=>{
-        const draft=prev.quotes.find(q=>q.id===saved.id&&!q.sent);
-        return draft?{...prev,quotes:prev.quotes.map(q=>q===draft?sentQuotation(q,delivered):q)}:prev;
-      });
     }).catch(e=>{if(active)setContactError(e.message)});
     return ()=>{active=false};
-  },[api,setData,source?.id,saved.id,contactRetry]);
+  },[api,source?.id,contactRetry]);
+  useEffect(()=>{
+    if(!compose||!sentMessage||saved.sent)return;
+    setData(prev=>{
+      const draft=prev.quotes.find(q=>q.id===saved.id&&!q.sent);
+      return draft?{...prev,quotes:prev.quotes.map(q=>q===draft?sentQuotation(q,sentMessage):q)}:prev;
+    });
+  },[compose,sentMessage,saved.id,saved.sent,setData]);
   const draft=d.data.quoteReplies?.[saved.id];
   const company=d.workspace.supplierSender||"";
   const companyDelivery=!!(d.scenario?.live||company);
   const sender=companyDelivery?company:thread?.mailbox||"";
-  const sentMessage=quote.sent?thread?.messages.find(m=>m.snapshot?.id===saved.id):undefined;
   const sentAt=sentMessage?.stamp??quote.sentAt;
   const notice=quoteDeliveryNotice(t,sentMessage?.method??quote.sentMethod,sentMessage?.snapshot?.recipient??quote.recipient);
   const contact=replyContact(thread,company,sentMessage?.parent||draft?.parent);
-  const recipient=quote.recipient??sentMessage?.snapshot?.recipient??(contact?.to||draft?.to||"");
+  const recipient=quote.recipient??(!compose?draft?.to:undefined)??(contact?.to||draft?.to||"");
   const validRecipient=emailAddress.test(recipient.trim())&&![company,thread?.mailbox].some(v=>v&&v.toLowerCase()===recipient.trim().toLowerCase());
   const language=quote.sent ? sentMessage?.snapshot?.replyLanguage??quote.sentLanguage??draft?.language??source?.lang??"en" : draft?.language??"en";
-  const bodyFor=(value:DemoQuote)=>source?quoteReply(source,value,language,d.catalog,draft?.bodies?.[language]):"";
-  const body=quote.sent?quote.outgoing??sentMessage?.body??"":bodyFor(quote);
+  const savedBody=draft?.bodies?.[language];
+  const bodyFor=(value:DemoQuote)=>source?quoteReply(source,value,language,d.catalog,savedBody):"";
+  const body=quote.sent?quote.outgoing??"":(!compose?savedBody:undefined)??bodyFor(quote);
   function changeDraft(patch:Partial<QuoteReplyDraft>,text?:string|null){
-    if(saved.sent||sending.current)return;
+    if(!editable||sending.current)return;
     setData(prev=>{
       const last=prev.quoteReplies?.[saved.id];
       const next={...last,parent:contact?.parent??last?.parent,...patch};
@@ -109,8 +116,10 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
       return {...prev,quoteReplies:{...prev.quoteReplies,[saved.id]:next}};
     });
   }
-  const recheck=saved.needsCheck&&!saved.sent&&!empty?JSON.stringify(consolidate(saved.rows)):null;
-  const file=useQuotePdf(!empty&&!recheck?source?.id:undefined,quote.id,quote.sent?undefined:quote,{internalPreview:true});
+  const recheck=editable&&saved.needsCheck&&!empty?JSON.stringify(consolidate(saved.rows)):null;
+  // Historical drafts render from their saved quantities and prices, even when the verification job has expired.
+  const pdfDraft=quote.sent?undefined:compose?quote:{...quote,verification:undefined};
+  const file=useQuotePdf(!empty&&!recheck?source?.id:undefined,quote.id,pdfDraft,{internalPreview:true});
   const localPreview=useRef<HTMLDialogElement>(null);
   const missingPrice=t("A selling price is missing. Recheck before issuing this quotation.","有商品缺少售价，请重新核验后再出具报价。","有商品缺少售價，請重新核驗後再出具報價。","Falta un precio de venta. Verifica antes de emitir la cotización.");
 
@@ -132,7 +141,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
   },[api,setData,project,saved.id,saved.parent,recheck,retry,missingPrice]);
 
   async function send(){
-    if(!source||saved.sent||saved.needsCheck||empty||sending.current||!thread||!validRecipient||!body.trim()||(companyDelivery&&!sender))return;
+    if(!editable||!source||saved.needsCheck||empty||sending.current||!thread||!validRecipient||!body.trim()||(companyDelivery&&!sender))return;
     sending.current=true;setBusy(true);setError("");
     try{
       const next=await queryRows(api,project,saved.parent,quote.rows,true);
@@ -153,7 +162,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
   }
   const loadingPdf=!!file.request&&!file.ready&&!file.error;
   const previewLabel=<><Eye size={15} aria-hidden="true"/>{file.error?t("Retry preview","重试预览","重試預覽","Reintentar vista previa"):t("Preview","预览","預覽","Vista previa")}</>;
-  return <>{sales&&<OrderSteps step={4} inquiry={saved.parent}/>}<div className="lx-tool-page">
+  return <>{compose&&sales&&<OrderSteps step={4} inquiry={saved.parent}/>}<div className="lx-tool-page">
     <div className="lx-page-head"><div><StepBack className="lx-back lx-print-hide"/><h1>{quote.name}</h1><small>{quote.id} · {d.workspace.projects.find(p=>p.id===project)?.name}</small>
       {quote.revisedFrom&&<button type="button" className="lx-back lx-print-hide" onClick={()=>d.openQuote(quote.revisedFrom!)}>
         {t("Revised from","修订自","修訂自","Revisión de")} {quote.revisedFrom}<ArrowUpRight size={13}/></button>}</div>
@@ -165,35 +174,35 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
           ? <a href={file.ready.url} target="_blank" rel="noopener noreferrer" data-preview-pdf>{previewLabel}</a>
           : <button type="button" className="lx-dark" disabled={empty||!!recheck||loadingPdf} aria-busy={loadingPdf||!!recheck}
               onClick={source?file.retry:()=>localPreview.current?.showModal()}>{previewLabel}</button>}
-        <button type="button" disabled={empty} onClick={()=>d.addRows(quote.rows,quote.name,project,quote.discount).catch(e=>d.announce(e.message))}>
-          <Copy size={14}/>{t("Reorder","复购","再次訂購","Repetir pedido")}</button>
-        {source && (source.floorPlan
+        {compose&&<button type="button" disabled={empty} onClick={()=>d.addRows(quote.rows,quote.name,project,quote.discount).catch(e=>d.announce(e.message))}>
+          <Copy size={14}/>{t("Reorder","复购","再次訂購","Repetir pedido")}</button>}
+        {compose&&source && (source.floorPlan
           ? <button type="button" onClick={()=>d.openRoom("layout",project,source.id)}><FileText size={14}/>{t("View original layout","查看原布局","查看原配置","Ver plano original")}</button>
           : <button type="button" onClick={()=>d.go("order",source.id)}><FileText size={14}/>{t("View original","查看原文","查看原文","Ver original")}</button>)}
       </div>
-      {empty&&<p>{t("Choose products in Order entry to prepare the quotation.","请先在订单录入页选择商品，再生成报价单。","請先在訂單輸入頁選擇商品，再產生報價單。","Elige productos en el pedido para preparar la cotización.")}</p>}
+      {empty&&<p>{t("This quotation has no items.","这份报价没有商品明细。","這份報價沒有商品明細。","Esta cotización no contiene productos.")}</p>}
       {source&&!empty&&<section className="lx-reply"><div className="lx-section-head"><h2>{quote.sent?t("Sent reply","已发给客户的回复","已寄給客戶的回覆","Respuesta enviada"):t("Reply draft","回复草稿","回覆草稿","Borrador")}</h2>
         </div>
         <div className="lx-quote-envelope">
           <label>{t("From","发件人","寄件人","De")}<span data-quote-from><SenderAddress address={(quote.sent&&sentMessage?.sender)||sender||(companyDelivery?undefined:"—")}/></span></label>
-          <label>{t("To","收件人","收件人","Para")}{quote.sent?<span data-quote-to>{recipient||"—"}</span>
+          <label>{t("To","收件人","收件人","Para")}{!editable?<span data-quote-to>{recipient||"—"}</span>
             :<input data-quote-to type="email" required maxLength={254} value={recipient} readOnly={!!contact?.to} disabled={busy||!thread}
               placeholder={t("Customer email address","填写客户邮箱","填寫客戶信箱","Correo del cliente")} onChange={e=>changeDraft({to:e.target.value})}/>}</label>
-          {!quote.sent&&<label>{t("Reply language","回复语言","回覆語言","Idioma de respuesta")}<select data-reply-language disabled={busy} value={language}
+          {editable&&<label>{t("Reply language","回复语言","回覆語言","Idioma de respuesta")}<select data-reply-language disabled={busy} value={language}
             onChange={e=>changeDraft({language:e.target.value as SourceLang})}>{locales.map(lang=><option key={lang} value={lang}>{langNames[lang]}</option>)}</select></label>}
         </div>
         {contactError&&<p role="alert">{contactError} <button onClick={()=>setContactRetry(n=>n+1)}>{t("Retry","重试","重試","Reintentar")}</button></p>}
-        {quote.sent?<pre>{body}</pre>:<label className="lx-quote-body">{t("Message","邮件正文","郵件內文","Mensaje")}
+        {!editable?<pre lang={language}>{body}</pre>:<label className="lx-quote-body">{t("Message","邮件正文","郵件內文","Mensaje")}
           <textarea data-quote-body rows={16} maxLength={60000} lang={language} disabled={busy||!thread} value={body} onChange={e=>changeDraft({},e.target.value)}/></label>}
-        {!quote.sent&&draft?.bodies?.[language]!==undefined&&<button type="button" className="lx-back" disabled={busy||!thread} onClick={()=>changeDraft({},null)}>
+        {editable&&savedBody!==undefined&&<button type="button" className="lx-back" disabled={busy||!thread} onClick={()=>changeDraft({},null)}>
           {t("Restore quotation draft","恢复报价草稿","還原報價草稿","Restaurar borrador de cotización")}</button>}
-        {!recheck?<QuoteAttachment inquiry={source.id} id={quote.id} draft={quote.sent?undefined:quote} replyLanguage={language}/>
+        {!recheck?<QuoteAttachment inquiry={source.id} id={quote.id} draft={pdfDraft} replyLanguage={language}/>
           :!error&&<LoadingState>{t("Checking updated quantities…","正在按新数量核验售价与库存…","正在按新數量核驗售價與庫存…","Verificando las nuevas cantidades…")}</LoadingState>}
         {pending&&<div className="lx-conflict"><b>{t("Review refreshed values","请确认最新值","請確認最新值","Revisar valores actualizados")}</b>
           {pending.rows.map(r=><p key={r.product}>{r.product} · {usd(saved.rows.find(x=>x.product===r.product)?.unit??0)} → {usd(r.unit??0)} · {saved.verification?.rows.find(x=>x.product===r.product)?.onHand??"—"} → {r.onHand??"—"}</p>)}</div>}
         {quote.sent?<p className="lx-quote-sent" data-quote-sent><CheckCircle2 size={18} aria-hidden="true"/><span><strong>{notice}</strong>
           {sentAt!=null&&<time dateTime={new Date(sentAt).toISOString()}>{new Date(sentAt).toLocaleString(d.locale,{dateStyle:"medium",timeStyle:"short"})}</time>}</span></p>
-          :<><CustomerDeliveryStatus inquiry={saved.parent} id={quote.id}/>
+          :editable&&<><CustomerDeliveryStatus inquiry={saved.parent} id={quote.id}/>
             <button className="lx-dark" data-send-quote aria-busy={busy} disabled={busy||!!recheck||!thread||!validRecipient||!body.trim()||(companyDelivery&&!sender)} onClick={()=>void send()}><Send size={14}/>
               {busy?(companyDelivery?t("Verifying and sending…","正在核验并发送…","正在核驗並寄送…","Verificando y enviando…"):t("Simulating email…","正在模拟发送…","正在模擬寄送…","Simulando el envío…"))
                 :companyDelivery?t("Verify and send email","校验并发送邮件","校驗並寄送郵件","Verificar y enviar correo"):t("Verify and simulate email","校验并发送邮件（模拟）","校驗並寄送郵件（模擬）","Verificar y simular envío")}</button></>}
@@ -206,9 +215,9 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
       <p>{quote.id}</p><Invoice quote={quote}/></div></dialog>}</>;
 }
 
-export function QuotesPage({projectFilter}:{projectFilter:string}){
+export function QuotesPage({projectFilter,compose}:{projectFilter:string;compose:boolean}){
   const d=useDesk(),t=useText(),saved=d.data.quotes.find(q=>q.id===d.activeQuote);
-  if(saved)return <QuoteDetail key={saved.id} saved={saved}/>;
+  if(saved)return <QuoteDetail key={saved.id+(compose?"-compose":"-record")} saved={saved} compose={compose}/>;
   const quotes=d.data.quotes.filter(q=>!projectFilter||quoteProjectId(q,d.workspace.assignments)===projectFilter);
   return <div className="lx-tool-page"><div className="lx-page-head"><div>
     <StepBack className="lx-back"/>

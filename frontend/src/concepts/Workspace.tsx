@@ -31,8 +31,9 @@ const start:Route={variant:"queue",screen:"home",locale:"en",id:"I-2401",quote:"
 function routeFromUrl():Route{
   const p=new URLSearchParams(location.search),v=p.get("view") as Variant,s=p.get("screen") as Screen,l=p.get("lang") as Locale;
   const screen=s==="options"&&location.hash==="#supplier-inquiries"?"verification":s==="review"?"project":s&&Object.hasOwn(labels,s)?s:start.screen;
-  const step=p.get("step");
-  return {variant:variants.includes(v)?v:p.get("compare")==="1"?null:start.variant,screen,locale:locales.includes(l)?l:start.locale,id:(s==="tasks"?p.get("status"):p.get("id"))||"",pid:p.get("project")||"",quote:p.get("quote")||"",roomStep:step==="layout"||step==="setup"?step:"project",
+  const step=p.get("step"),quote=p.get("quote")||"";
+  return {variant:variants.includes(v)?v:p.get("compare")==="1"?null:start.variant,screen,locale:locales.includes(l)?l:start.locale,id:(s==="tasks"?p.get("status"):p.get("id"))||"",pid:p.get("project")||"",quote,roomStep:step==="layout"||step==="setup"?step:"project",
+    compose:screen==="quotes"&&!!quote&&history.state?.lxGeneratedQuote===quote,
     mail:screen==="tasks"||screen==="order"?p.get("mail")||undefined:undefined,entry:orderEntry(p.get("entry"))};
 }
 export default function Workspace(){
@@ -56,12 +57,16 @@ export default function Workspace(){
     const from=activeRoute.current;
     // A request may finish after the user has already gone back to another step.
     if(!sameStep(r,from))return;
-    const next={...from,...values},search=routeSearch(next),same=sameStep(from,next);
-    if(location.search!==search||location.hash){
+    const next={...from,...values};
+    next.compose=next.screen==="quotes"&&!!next.quote&&(values.compose??(from.quote===next.quote&&!!from.compose));
+    const search=routeSearch(next),same=sameStep(from,next);
+    if(location.search!==search||location.hash||!!from.compose!==next.compose){
       const url=location.pathname+search;
+      // First-send access belongs to the generated step in this tab, never to a shared quotation URL.
+      const lxGeneratedQuote=next.compose?next.quote:undefined;
       if(same)history.replaceState(history.state,"",url);
-      else if(replace)history.replaceState({...history.state,lxDeskFields:undefined,lxDeskFocus:undefined},"",url);
-      else history.pushState({lxDeskDepth:stepDepth()+1},"",url);
+      else if(replace)history.replaceState({...history.state,lxDeskFields:undefined,lxDeskFocus:undefined,lxGeneratedQuote},"",url);
+      else history.pushState({lxDeskDepth:stepDepth()+1,lxGeneratedQuote},"",url);
     }
     selectedLocale.current=next.locale;activeRoute.current=next;setR(next);
     if(!same)window.scrollTo(0,0);
@@ -173,7 +178,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
   function openQuote(quote:string){
     const saved=data.quotes.find(q=>q.id===quote);
     const pid=(saved&&quoteProjectId(saved,work.assignments))||project.id;
-    nav({screen:"quotes",quote,pid,id:saved?.parent||r.id});
+    nav({screen:"quotes",quote,pid,id:"",compose:false});
   }
   function go(screen:Screen,id?:string,source?:SourceFocus){const q=list.find(q=>q.id===id);
     if(screen==="home"&&r.screen==="home")return;
@@ -220,7 +225,9 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
       revisedFrom:active?.revisedFrom??(previous?.sent?previous.id:undefined)};
     const logKey=parent.startsWith("room-")?parent.slice(5):parent;
     setData(prev=>({...prev,orders:linked?{...prev.orders,[parent]:linked}:prev.orders,quotes:[q,...prev.quotes.filter(v=>v.id!==id)],
-      history:{...prev.history,[logKey]:[...(prev.history[logKey]||[]),{when:now,actor:"Alex Morgan",action:"draft",before:parent,after:q.id+" · "+lines.map(l=>l.product+" × "+l.qty).join(", ")}]}}));return q;
+      history:{...prev.history,[logKey]:[...(prev.history[logKey]||[]),{when:now,actor:"Alex Morgan",action:"draft",before:parent,after:q.id+" · "+lines.map(l=>l.product+" × "+l.qty).join(", ")}]}}));
+    nav({screen:"quotes",quote:id,pid:project.id,id:parent,compose:true});
+    return q;
   }
   const selectedProject=work.projects.find(p=>p.id===r.pid&&p.name.trim());
   const inSelectedProject=linked?.projectId===project.id&&(!r.pid||selectedProject);
@@ -275,7 +282,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
         :<ProjectGate key={"room"+r.pid} entry="room" suggested={selectedProject?.id} onContinue={id=>openRoom("setup",id)}/>)
       :r.screen==="suppliers"?<SupplierSummaryPage example={!scenario?.live&&(r.id==="example"||r.id==="matching")} matching={r.id==="matching"} message={r.id}/>
       :r.screen==="catalog"?<CatalogPage initialProduct={r.id}/>
-      :r.screen==="logs"?<ActivityLog/>:<QuotesPage key={r.quote} projectFilter={r.pid}/>}
+      :r.screen==="logs"?<ActivityLog/>:<QuotesPage projectFilter={r.pid} compose={!!r.compose}/>}
     {filingMail&&<AssignMailDialog key={"assign-"+filingMail.id} mail={filingMail} onClose={closeFiling} onAssigned={pid=>{
       nav({screen:"options",id:filingMail.id,pid,quote:"",entry:"tasks"},true);
     }}/>}

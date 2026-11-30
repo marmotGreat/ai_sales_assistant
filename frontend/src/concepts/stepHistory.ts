@@ -5,7 +5,7 @@ export function orderEntry(value: string | null | undefined) {
   if(value==="tasks" || value==="needs" || value==="room" || value==="suppliers") return value;
 }
 export type OrderEntry = NonNullable<ReturnType<typeof orderEntry>>;
-export type Route = { variant: Variant | null; screen: Screen; locale: Locale; id: string; quote: string; pid: string; roomStep: RoomStep; entry?:OrderEntry; mail?:string };
+export type Route = { variant: Variant | null; screen: Screen; locale: Locale; id: string; quote: string; pid: string; roomStep: RoomStep; entry?:OrderEntry; mail?:string; compose?:boolean };
 
 export function isModuleHome(route: Route) {
   switch (route.screen) {
@@ -20,7 +20,7 @@ export function isModuleHome(route: Route) {
 }
 
 export function isOrderStep(route: Route) {
-  return route.screen==="order" || route.screen==="options" || route.screen==="verification" || (route.screen==="quotes" && !!route.quote);
+  return route.screen==="order" || route.screen==="options" || route.screen==="verification" || (route.screen==="quotes" && !!route.quote && !!route.compose);
 }
 
 export function routeSearch(route: Route) {
@@ -47,7 +47,10 @@ export function stepDepth(): number {
 export function sameStep(a: Route, b: Route) {
   if (a.variant !== b.variant || a.screen !== b.screen) return false;
   if (a.screen === "tasks") return a.pid === b.pid && a.mail === b.mail;
-  if (a.screen === "quotes" && !a.quote && !b.quote) return true;
+  if (a.screen === "quotes") {
+    if (!a.quote && !b.quote) return true;
+    if (!!a.compose !== !!b.compose) return false;
+  }
   if (a.screen === "shortages") return true;
   return routeSearch({ ...a, locale: b.locale }) === routeSearch(b);
 }
@@ -62,7 +65,7 @@ export function previousStep(r: Route, hasFloorPlan: boolean): Partial<Route> {
   }
   if (r.screen === "options") return hasFloorPlan ? { screen: "room", roomStep: "layout" } : { screen: "order" };
   if (r.screen === "verification") return { screen: "options" };
-  if (r.screen === "quotes" && r.quote) return r.id ? { screen: "verification", quote: "" } : { quote: "", id: "" };
+  if (r.screen === "quotes" && r.quote) return r.compose ? { screen: "verification", quote: "" } : { quote: "", id: "" };
   if (r.screen === "order") return r.entry==="needs" ? {screen:"needs", id:""} : { screen: "tasks", id: "pending" };
   if ((r.screen === "tasks" || r.screen === "needs") && r.pid) return { pid: "" };
   if ((r.screen === "room" || r.screen === "quotes") && r.pid) return { screen: "project", id: "", quote: "" };
