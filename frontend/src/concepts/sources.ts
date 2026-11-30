@@ -1,4 +1,5 @@
 import type { Catalog } from "../lib/model";
+import { currentCatalogFamilies } from "../lib/currentCatalogFamily";
 import { createCatalogMatcher } from "../lib/catalogMatch";
 import examples from "../../../shared/inquiry-emails.json";
 import { documentEvidence, textEvidence } from "../../../shared/mail-evidence.mjs";
@@ -53,6 +54,7 @@ export function demands(docs:DocumentSource[],edits:Record<string,unknown>,catal
     return [...captured,...bySource.values()];
   });
   const grouped=new Map<string,Evidence[]>();
+  const currentFamily=currentCatalogFamilies(catalog,fields.map(e=>e.label));
   fields.forEach(e=>{
     let key=e.key.trim().toUpperCase();
     if (catalog[key]?.sku===key && catalog[key+"#2"] && e.description) {
@@ -67,7 +69,7 @@ export function demands(docs:DocumentSource[],edits:Record<string,unknown>,catal
     const hints=[...new Set(evidence.flatMap(e=>[e.description===label?undefined:e.description,e.specs]).filter(Boolean))].join(" ");
     const direct=match(label,hints);
     const explicit=!!catalog[label.trim().toUpperCase()];
-    const family=evidence.find(e=>e.recommendedFamily!==undefined)?.recommendedFamily;
+    const family=currentFamily(label,evidence.find(e=>e.recommendedFamily!==undefined)?.recommendedFamily);
     const choices=explicit||family===undefined ? direct : family
       ? match(label,hints+" "+family).filter(id=>catalog[id].name===family) : [];
     const selected=edits["sku:"+key];

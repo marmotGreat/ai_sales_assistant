@@ -148,3 +148,23 @@ test("opening saved merged or partial results recovers every item once and retai
   }
   assert.deepEqual(values(readSaved(2,text(compound).flatMap(r=>r.evidence))),[...requested,["Blue Finch",5]]);
 });
+
+test("saved inquiries use newly available dining and refrigerated catalog families",()=>{
+  const template=catalog["MET-WT-3048"];
+  const added=[
+    ["AT&S-77C-YL","Chair, Side, Indoor","Seating"],
+    ["XA-FARM-1-WH-GG","Table Set, Bench","Dining Table Sets"],
+    ["GRPZ-2D","Refrigerated Counter, Pizza Prep Table","Refrigerated Prep Tables"],
+  ].map(([id,name,category])=>({...template,id,sku:id,name,category,detail:name}));
+  const current={...catalog,...Object.fromEntries(added.map(p=>[p.id,p]))};
+  const facts=text(compound).flatMap(r=>r.evidence);
+  for(const families of [[null,null,null],[undefined,undefined,undefined],[added[0].name,null,added[2].name]]){
+    const extracted=facts.map((row,i)=>({...row,recommendedFamily:families[i]}));
+    const doc={kind:"text",lang:"en",text:compound,extracted,extractionVersion:2};
+    const rows=demands([doc],{},current);
+    assert.deepEqual(rows.map(r=>r.product),added.map(p=>p.id));
+    assert.deepEqual(rows.map(r=>r.qty),[20,5,2]);
+    assert.ok(rows.every(row=>!row.exactProduct));
+    assert.equal(demands([doc],{"sku:TABLES":"MET-WT-3048"},current)[1].product,"MET-WT-3048");
+  }
+});
