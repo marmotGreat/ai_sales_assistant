@@ -205,6 +205,27 @@ class DashboardAndReplyTest(unittest.TestCase):
         self.assertEqual(40200,data["stock"]["MET-WT-2430"]["unit"])
         self.assertEqual(4,sum(e["action"]=="confirm" for e in data["history"][inquiry]))
 
+    def test_model_switch_replaces_catalog_fields_across_languages(self):
+        inquiry = store.import_inquiry(self.scope, dict(project="P-2401", text="2 Liquor Displays", files=[]))
+        item = "LIQUOR DISPLAYS"
+        request = dict(inquiry=inquiry, item=item, tab=0, language="zh-CN")
+        old = {"description:es": "Descripción anterior", "category": "Underbar Equipment", "qty": 2}
+        for prefix, value in old.items():
+            store.evidence_edit(self.scope, dict(inquiry=inquiry, key=f"{prefix}:{item}", value=value))
+        update = dict(request, expectedModel=None, changes={
+            "model": {"value": "MET-WTH-2430", "expected": None},
+            "description": {"value": "重型工作台", "expected": None}})
+        store.correct_result(self.scope, update)
+        store.correct_result(self.scope, update)
+        edits = store.workspace(self.scope)["edits"][inquiry]
+        self.assertEqual((edits["sku:"+item], edits["description:zh-CN:"+item], edits["qty:"+item]),
+                         ("MET-WTH-2430", "重型工作台", 2))
+        self.assertNotIn("description:es:"+item, edits)
+        self.assertNotIn("category:"+item, edits)
+        with self.assertRaises(Conflict):
+            store.correct_result(self.scope, dict(request, expectedModel=None,
+                changes={"description": {"value": "Stale model text", "expected": "重型工作台"}}))
+
     def test_supplier_import_decodes_thread_headers_without_creating_customer_mail(self):
         message = EmailMessage()
         message["From"] = "Factory <stock@example.test>"

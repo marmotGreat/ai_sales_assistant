@@ -5,7 +5,7 @@ import { useDesk } from "./context";
 import { disposition, langNames, useText, type CheckBatch, type Inquiry, type SourceFocus } from "./model";
 import { Buyers, Cart, OrderFooter, OrderSteps } from "./OrderParts";
 import { ProjectLink } from "./ProjectGate";
-import { productName } from "../lib/productText";
+import { catalogDescription, productName } from "../lib/productText";
 import { consolidate, materialChoices, materialDescription, mergeRecognized, orderFromLayout, rateFor, recordReview, useOrder } from "./ordering";
 import { ColumnMapping, Original, QuantityComparison } from "./Review";
 import { sourceMap, sources, type Demand } from "./sources";
@@ -37,9 +37,8 @@ export function SalesOrder({q}:{q:Inquiry}){
   const [drafts,setDrafts]=useState<Record<string,EditSession>>({}), [saving,setSaving]=useState("");
   const [excluded,setExcluded]=useState<Set<string>>(()=>new Set());
   const pending=Object.values(drafts);
-  const modelsId=useId(),products=useMemo(()=>Object.values(d.catalog),[d.catalog]);
+  const products=useMemo(()=>Object.values(d.catalog),[d.catalog]);
   const categories=useMemo(()=>Array.from(new Set(products.map(p=>p.category))),[products]);
-  const modelOptions=useMemo(()=>products.map(p=><option key={p.id} value={p.id}>{p.name}</option>),[products]);
   const lock=useRef(false);
   const [sourceWidth,setSourceWidth]=useState(defaultSourceWidth);
   const compactSource=sourceWidth===compactSourceWidth;
@@ -115,7 +114,8 @@ export function SalesOrder({q}:{q:Inquiry}){
         const key=draftKey(session);
         if(Object.keys(changes).length){
           setSaving(key);
-          await d.api("correct-result",{inquiry:q.id,item:session.item,tab:session.tab,language:session.language,changes});
+          await d.api("correct-result",{inquiry:q.id,item:session.item,tab:session.tab,language:session.language,
+            expectedModel:session.previous.model??null,changes});
           applied=true;
           syncCart(session.item,typeof changes.model?.value==="string"?changes.model.value:undefined,
             typeof changes.qty?.value==="number"?changes.qty.value:undefined);
@@ -171,7 +171,6 @@ export function SalesOrder({q}:{q:Inquiry}){
     </div>
     {error&&<p className="lx-form-error so-result-error" role="alert">{error}</p>}
     {pending.some(s=>s.tab!==tab||s.sheet!==sheetNo)&&<div className="so-edit-return">{pending.filter(s=>s.tab!==tab||s.sheet!==sheetNo).slice(0,1).map(s=><button key={draftKey(s)} onClick={()=>d.setFocus({tab:s.tab,sheet:s.sheet,anchor:""})}>{t("Unsaved changes","有修改待保存","有修改待儲存","Cambios sin guardar")} · {tag(s.tab)}</button>)}</div>}
-    <datalist id={modelsId}>{modelOptions}</datalist>
     {processing||(loading&&!items.length)?<LoadingState className="so-pane-loading">{processing?t("Recognizing this inquiry…","正在识别这份询价…","正在辨識此詢價…","Procesando esta consulta…"):t("Loading recognition results…","正在加载识别结果…","正在載入辨識結果…","Cargando los resultados…")}</LoadingState>:
     recognition.failed?<div className="so-rec-error"><p role="alert">{t("Couldn’t load the results.","识别结果加载失败。","辨識結果載入失敗。","No se pudieron cargar los resultados.")}</p><button onClick={recognition.retry}>{t("Retry","重新加载","重新載入","Reintentar")}</button></div>:<>
     {sheet&&mapping&&<ColumnMapping key={tab+"-"+sheetNo} sheet={sheet} mapping={mapping} onChange={m=>void edit("map:"+tab+":"+sheetNo,m,JSON.stringify(mapping))}/>}
@@ -194,9 +193,9 @@ export function SalesOrder({q}:{q:Inquiry}){
       const keys=correctionKeys(item.key,tab,doc.lang);
       const override=(key:string)=>typeof edits?.[key]==="string"?String(edits[key]):"";
       const descriptionSource=ev.description?ev:item.evidence.find(e=>e.description&&docs[e.at.tab].lang===doc.lang)??ev;
-      const descr=override(keys.description)||descriptionSource.description||p?.name||ev.quote;
-      const english=override(keys.english)||p?.name||"";
-      const typeOverride=override(keys.category);
+      const descr=override(keys.description)||(p?catalogDescription(p,doc.lang):descriptionSource.description||ev.quote);
+      const english=override(keys.english)||(p?catalogDescription(p,"en"):"");
+      const typeOverride=override(keys.category)||p?.category||"";
       const amount=edits?.[keys.amount],reference=typeof amount==="number"?amount:null;
       const initial={model:item.product,qty:item.qty?.toString()??"",category:typeOverride,description:descr,english,amount:reference===null?"":(reference/100).toFixed(2)};
       const key=draftKey({tab,sheet:sheetNo,item:item.key});
@@ -207,7 +206,7 @@ export function SalesOrder({q}:{q:Inquiry}){
       const conflict=new Set(item.options.map(o=>o.qty)).size>1;
       return <RecognitionEditor key={key} formId={formId} tableId={resultId} columnCount={columns.length} session={session}
         changed={!!drafts[key]} busy={working} saving={saving===key}
-        models={modelsId} categories={categories} sourceModel={ev.label} sourceQty={ev.qty}
+        candidates={item.choices} categories={categories} sourceModel={ev.label} sourceQty={ev.qty}
         onLocate={field=>{
           const target=anchors[field];
           const otherSource=target.tab!==tab||(target.sheet??0)!==sheetNo;

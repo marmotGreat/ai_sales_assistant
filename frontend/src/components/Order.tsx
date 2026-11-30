@@ -16,19 +16,46 @@ import {
 import { ChoiceGroup, StockBadge } from "./Fields";
 import inquiryExamples from "../../../shared/inquiry-emails.json";
 import RecognitionTable from "./RecognitionTable";
+import CatalogModelSelect from "./CatalogModelSelect";
+import { catalogDescription, categoryName } from "../lib/productText";
+import { demands } from "../concepts/sources";
 
 const previewColumns = [
-  { key: "model", label: "型号" }, { key: "description", label: "商品名称" },
+  { key: "model", label: "型号" }, { key: "category", label: "类型" }, { key: "description", label: "商品描述" },
   { key: "qty", label: "数量" }, { key: "stock", label: "库存" },
   { key: "total", label: "目录价小计", note: "USD" },
 ];
 
-type Preview = {
+type ParsedRequest = {
   lines: (CartRow & { sure: boolean; excluded?: boolean })[];
   choices: { text: string; qty: number; candidates: string[] }[];
   missed: string[];
   facts: Partial<Draft>;
 };
+type PreviewRow = {text:string; product:string; candidates:string[]; qty:number; sure:boolean; excluded?:boolean};
+type Preview = {rows:PreviewRow[]; missed:string[]; facts:Partial<Draft>};
+
+function orderPreview(source:string,catalog:Catalog,parsed:ParsedRequest):Preview {
+  const items=demands([{kind:"text",name:"",lang:"zh-CN",text:source}],{},catalog);
+  const rows:PreviewRow[]=[], coveredIds=new Set<string>(), coveredSources=new Set<string>(), missed=new Set(parsed.missed);
+  for (const item of items) {
+    coveredIds.add(item.key);
+    for (const id of item.choices) coveredIds.add(id);
+    for (const e of item.evidence) coveredSources.add(e.quote.trim());
+    // Retain the account workflow's quantity limit and its rejected malformed input.
+    if ((item.qty??1)>9999 || item.evidence.some(e=>missed.has(e.quote.trim()) &&
+      (catalog[item.key] || /(?:^|[\s,x:=])(?:-\d|0(?=\s*(?:台|件|个|pcs|$)))|\d+\.\d+\s*(?:台|件|pcs|$)/i.test(e.quote)))) continue;
+    if (!item.product) { for (const e of item.evidence) missed.add(e.quote.trim()); }
+    else for (const e of item.evidence) missed.delete(e.quote.trim());
+    const previous=parsed.lines.find(r=>r.product===item.product);
+    rows.push({text:item.label,product:item.product,candidates:item.choices,qty:item.qty??previous?.qty??1,sure:item.qty!==null||!!previous?.sure});
+  }
+  for (const line of parsed.lines) if (!coveredIds.has(line.product))
+    rows.push({...line,text:line.product,candidates:[line.product]});
+  for (const line of parsed.choices) if (!coveredSources.has(line.text.trim()) && !line.candidates.some(id=>coveredIds.has(id)))
+    rows.push({...line,product:line.candidates[0]??"",sure:true});
+  return {rows,missed:[...missed],facts:parsed.facts};
+}
 const modes = [
   ["email", "粘贴询价邮件"],
   ["say", "描述需求"],
@@ -111,7 +138,6 @@ export default function Order({
   const [last, lastSet] = useState<SavedQuote | null>(null);
   const [busy, setBusy] = useState(false);
   const requestId = useRef(0);
-  const [chosen, setChosen] = useState<Record<string, string>>({});
   const products = Object.values(c);
   const found = search.trim() ? findProducts(products, search) : [];
   useEffect(() => {
@@ -132,28 +158,26 @@ export default function Order({
     modeSet(key);
     previewSet(null);
     setBusy(false);
-    setChosen({});
   }
   async function read(source: string, key: "email" | "say" | "list") {
     const id = ++requestId.current;
     setBusy(true);
-    setChosen({});
     try {
-      const v = await api<Preview>("parse", "POST", {
+      const v = await api<ParsedRequest>("parse", "POST", {
         mode: key,
         text: source,
       });
-      if (id === requestId.current) previewSet(v);
+      if (id === requestId.current) previewSet(orderPreview(source,c,v));
     } catch (e) {
       if (id === requestId.current) notify((e as Error).message);
     } finally {
       if (id === requestId.current) setBusy(false);
     }
   }
-  const selectedRows = preview ? [
-    ...preview.lines.filter(row => !row.excluded).map(({product, qty}) => ({product, qty})),
-    ...preview.choices.flatMap((row, i) => chosen[i] ? [{product: chosen[i], qty: row.qty}] : []),
-  ] : [];
+  const selectedRows = preview?.rows.filter(row=>row.product&&!row.excluded).map(({product,qty})=>({product,qty}))??[];
+  function editRow(index:number,change:Partial<PreviewRow>){
+    previewSet(prev=>prev&&({...prev,rows:prev.rows.map((row,i)=>i===index?{...row,...change}:row)}));
+  }
   function commit() {
     if (!preview || !selectedRows.length) return;
     const v = { ...d, cart: mergeRows(d.cart, selectedRows) };
@@ -339,27 +363,17 @@ export default function Order({
               )}
               <button type="button" className="primary" disabled={!selectedRows.length} onClick={commit}>加入购物车 ({selectedRows.length})</button>
               <RecognitionTable label="识别结果" columns={previewColumns}
-                empty={!preview.lines.length && !preview.choices.length ? "没有匹配记录，可以输入附件里的完整型号。" : undefined}>
-                {preview.lines.map((r, i) => {
-                  const product = c[r.product];
-                  return <tr className="rec-product-row" key={r.product}>
-                    <td className="mono"><label className="preview-model-choice"><input type="checkbox" aria-label={"选择商品 "+product.sku}
-                      checked={!r.excluded} onChange={e=>{const excluded=!e.target.checked;
-                        previewSet({...preview,lines:preview.lines.map((line,idx)=>idx===i?{...line,excluded}:line)})}}/>{product.sku}</label></td><td>{product.name}</td>
-                    <td>{r.qty}{!r.sure && <small className="review-tag">核对数量</small>}</td>
-                    <td><StockBadge stock={stocks[r.product]} qty={r.qty}/></td>
-                    <td>{usd(product.priceCents * r.qty)}</td>
-                  </tr>;
-                })}
-                {preview.choices.map((r, i) => {
-                  const product = c[chosen[i]];
-                  return <tr className="rec-product-row" key={"choice-" + i}>
-                    <td><select aria-label={r.text + " 匹配多个型号，请选择"} value={chosen[i] || ""}
-                      onChange={e => setChosen({ ...chosen, [i]: e.target.value })}>
-                      <option value="">待选择</option>
-                      {r.candidates.map(k => <option key={k} value={k}>{k} · {c[k].name} · {c[k].detail} · {usd(c[k].priceCents)}</option>)}
-                    </select></td>
-                    <td>{product?.name || r.text}</td><td>{r.qty}</td>
+                empty={!preview.rows.length ? "没有匹配记录，可以输入附件里的完整型号。" : undefined}>
+                {preview.rows.map((r, i) => {
+                  const product=c[r.product];
+                  return <tr className="rec-product-row" key={i}>
+                    <td><div className="preview-model-choice"><input type="checkbox" aria-label={"选择商品 "+r.text}
+                      disabled={!product} checked={!!product&&!r.excluded} onChange={e=>editRow(i,{excluded:!e.target.checked})}/>
+                      <CatalogModelSelect aria-label={r.text+" 目录型号"} value={r.product} catalog={c} candidates={r.candidates}
+                        locale="zh-CN" onSelectModel={id=>editRow(i,{product:id})}/></div></td>
+                    <td>{product?categoryName(product.category,"zh-CN"):"—"}</td>
+                    <td>{product?catalogDescription(product,"zh-CN"):r.text}</td>
+                    <td>{r.qty}{!r.sure&&<small className="review-tag">核对数量</small>}</td>
                     <td>{product ? <StockBadge stock={stocks[product.id]} qty={r.qty}/> : "—"}</td>
                     <td>{product ? usd(product.priceCents * r.qty) : "—"}</td>
                   </tr>;

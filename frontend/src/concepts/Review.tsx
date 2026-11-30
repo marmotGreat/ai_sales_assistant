@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import CatalogModelSelect from "../components/CatalogModelSelect";
+import { catalogDescription } from "../lib/productText";
 import { ArrowRight, Check, ChevronRight, CircleDashed, Crosshair, FileSpreadsheet, FileText, Link2, Mail, ScanLine, SlidersHorizontal } from "lucide-react";
 import { usd } from "../lib/model";
 import { useDesk } from "./context";
@@ -135,17 +137,22 @@ export function Review({q}:{q:Inquiry}){
       {docLines.map(item => {
         const local = item.evidence.filter(e => e.at.tab === tab && (doc.kind === "text" || e.at.sheet === sheetNo));
         const rowKey = JSON.stringify([tab, sheetNo, item.key]);
-        const needsChoice = !item.product || item.choices.length > 1;
+        const product = d.catalog[item.product];
         const hasOptions = item.options.length > 0 && (item.qty === null || new Set(item.options.map(o => o.qty)).size > 1);
         return <Fragment key={rowKey}>
           <tr className="rec-product-row" data-rec-row={item.key}>
-            <td>{needsChoice ? <select aria-label={"SKU " + item.key} value={item.product}
-              onChange={e => void edit("sku:" + item.key, e.target.value, item.label)}>
-              <option value="">{t("Choose a product","待匹配商品","待比對商品","Elegir producto")}</option>
-              {(item.choices.length ? item.choices : Object.keys(d.catalog)).map(id => <option key={id} value={id}>{id} · {d.catalog[id].name}</option>)}
-            </select> : <b>{item.product}</b>}</td>
+            <td><CatalogModelSelect aria-label={"SKU " + item.key} catalog={d.catalog} locale={d.locale} value={item.product}
+              candidates={item.choices} disabled={busy} onSelectModel={async id=>{
+                setBusy(true);setErr("");
+                const expected=edits["sku:"+item.key]??null;
+                try {
+                  await d.api("correct-result",{inquiry:q.id,item:item.key,tab,language:doc.lang,expectedModel:expected,
+                    changes:{model:{value:id,before:item.product,expected}}});
+                  await d.refresh();setBatch(null);setChanged(null);
+                } catch(e){setErr((e as Error).message)} finally{setBusy(false)}
+              }}/></td>
             <td><button type="button" className="rec-source-ref" onClick={()=>accept({...local[0].descriptionAt})}>
-              {d.catalog[item.product]?.name || local[0].description || item.label}<Crosshair size={12}/></button></td>
+              {product ? catalogDescription(product,doc.lang) : local[0].description || item.label}<Crosshair size={12}/></button></td>
             <td>{local.map((e, i) => <button className="rec-source-ref" key={i} title={e.at.anchor}
               onClick={() => accept(e.at)}>{e.label}<Crosshair size={12}/></button>)}</td>
             <td>{local.map((e, i) => <button className="rec-source-ref" key={i} title={e.qtyAt.anchor}

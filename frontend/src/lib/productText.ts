@@ -132,6 +132,12 @@ export function productUse(p: Product, locale: Locale) {
   const label = titles[p.name];
   return label ? uses[label[3]][index[locale]] : p.detail;
 }
+export function catalogDescription(p: Product, locale: Locale) {
+  return [productName(p, locale), p.detail].filter(Boolean).join(" · ");
+}
+export function modelOptionLabel(p: Product, locale: Locale) {
+  return [p.id, categoryName(p.category, locale), catalogDescription(p, locale)].join(" · ");
+}
 export function categoryName(key: string, locale: Locale) {
   return categoryText[key]?.[index[locale]] ?? (key || "—");
 }

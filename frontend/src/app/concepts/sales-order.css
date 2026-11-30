@@ -159,7 +159,7 @@
 .studio .recognition-table textarea { display: block; field-sizing: content; max-height: 88px; resize: none; }
 .studio .recognition-table textarea:focus { resize: vertical; }
 .rec-linked-value { display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; min-width: 0; }
-.studio .recognition-table input[data-correct-field=model] { font-size: 12px; font-weight: 600; }
+.studio .recognition-table select[data-correct-field=model] { width: 100%; min-width: 0; text-overflow: ellipsis; font-size: 12px; font-weight: 600; }
 .studio .rec-linked-value button {
   align-self: stretch; min-height: 0; width: 100%;
   padding: 0; border: 0; background: transparent; color: #676e63;

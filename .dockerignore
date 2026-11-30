@@ -7,6 +7,8 @@
 !backend/data/catalog.json
 !shared/
 !shared/*.json
+!shared/*.mjs
+!shared/*.d.mts
 !frontend/
 !frontend/package.json
 !frontend/package-lock.json

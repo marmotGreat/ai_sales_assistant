@@ -4,6 +4,8 @@ import { usd, type Catalog } from "../lib/model";
 import { useDesk } from "./context";
 import { useText, type SourceLang } from "./model";
 import { categoryName } from "./ordering";
+import CatalogModelSelect from "../components/CatalogModelSelect";
+import { catalogDescription } from "../lib/productText";
 
 type Values = {model:string;qty:string;category:string;description:string;english:string;amount:string};
 type Field = keyof Values;
@@ -48,9 +50,9 @@ export function correctionsFor({values,initial,language,previous}:EditSession,ca
   return changes;
 }
 
-export function RecognitionEditor({session,changed,busy,saving,models,categories,sourceModel,sourceQty,onChange,onLocate,
+export function RecognitionEditor({session,changed,busy,saving,candidates,categories,sourceModel,sourceQty,onChange,onLocate,
   formId,tableId,columnCount,selection,children}:{
-  session:EditSession;changed:boolean;busy:boolean;saving:boolean;models:string;categories:string[];
+  session:EditSession;changed:boolean;busy:boolean;saving:boolean;candidates:string[];categories:string[];
   sourceModel:string;sourceQty:number|null;onChange:(s:EditSession)=>void;onLocate:(field:"model"|"qty"|"description")=>void;
   formId:string; tableId:string; columnCount:number; selection:ReactNode; children?:ReactNode;
 }){
@@ -63,6 +65,13 @@ export function RecognitionEditor({session,changed,busy,saving,models,categories
   const locateQty=t("Locate original quantity","定位原文数量","定位原文數量","Ver cantidad original");
   const locateDescription = () => onLocate("description");
   const set=(field:Field,value:string)=>onChange({...session,values:{...values,[field]:value}});
+  function selectModel(id:string) {
+    const p=d.catalog[id];
+    if (!p || id===values.model) return;
+    const linked=id===session.initial.model ? session.initial :
+      {category:p.category,description:catalogDescription(p,language),english:catalogDescription(p,"en")};
+    onChange({...session,values:{...values,model:id,category:linked.category,description:linked.description,english:linked.english}});
+  }
   const fieldProps = (field: Field) => ({
     "data-correct-field": field, "aria-labelledby": tableId + "-" + field, form: formId, disabled: busy,
   });
@@ -71,8 +80,8 @@ export function RecognitionEditor({session,changed,busy,saving,models,categories
       data-unsaved={changed} aria-busy={saving}>
       <td>
         <div className="rec-model-choice">{selection}<div className="rec-linked-value">
-          <input {...fieldProps("model")} list={models} value={values.model} placeholder={sourceModel}
-            title={values.model || sourceModel} autoComplete="off" onFocus={() => onLocate("model")} onChange={e => set("model", e.target.value)}/>
+          <CatalogModelSelect {...fieldProps("model")} catalog={d.catalog} candidates={candidates} value={values.model}
+            locale={d.locale} onFocus={()=>onLocate("model")} onSelectModel={selectModel}/>
           <button type="button" title={locateModel + " · " + sourceModel} aria-label={locateModel}
             data-source-model={session.item} onClick={() => onLocate("model")}><Crosshair size={12}/></button>
         </div></div>
@@ -87,7 +96,7 @@ export function RecognitionEditor({session,changed,busy,saving,models,categories
       </div></td>
       <td><select {...fieldProps("category")} value={values.category} onChange={e => set("category", e.target.value)}
         title={category ? categoryName(category, d.locale) : undefined}>
-        <option value="">{selected ? categoryName(selected.category, d.locale) : t("Choose a category","选择类型","選擇類型","Elige una categoría")}</option>
+        <option value="">{t("Choose a category","选择类型","選擇類型","Elige una categoría")}</option>
         {categories.map(key => <option key={key} value={key}>{categoryName(key, d.locale)}</option>)}
       </select></td>
       <td><textarea {...fieldProps("description")} lang={language} rows={2} maxLength={500} value={values.description}

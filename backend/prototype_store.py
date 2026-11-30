@@ -351,6 +351,15 @@ def correct_result(scope, payload):
         con.execute("BEGIN IMMEDIATE")
         if not con.execute("SELECT 1 FROM assignments WHERE scope=? AND inquiry=?", (scope, inquiry)).fetchone():
             abort(404)
+        if "expectedModel" in payload:
+            row = con.execute("SELECT value FROM evidence_edits WHERE scope=? AND inquiry=? AND key=?",
+                              (scope, inquiry, "sku:" + item)).fetchone()
+            current = json.loads(row[0]) if row else None
+            model_change = changes.get("model")
+            retry = isinstance(model_change, dict) and model_change.get("value") == current
+            if current != payload["expectedModel"] and not retry:
+                abort(409, description="This line changed while you were editing.")
+        switched_model = False
         for field, change in changes.items():
             if not isinstance(change, dict) or "value" not in change:
                 raise Invalid("Invalid correction.")
@@ -374,6 +383,14 @@ def correct_result(scope, payload):
             if previous != change.get("expected"):
                 abort(409, description="This line changed while you were editing.")
             evidence_edit(scope, {"inquiry": inquiry, "key": key, "value": value, "before": change.get("before", "")}, connection=con)
+            if field == "model":
+                switched_model = True
+        if switched_model:
+            # Other source tabs must derive their text from the newly selected entry as well.
+            linked = {"category", "description:en", "description:es", "description:zh-CN", "description:zh-TW"}
+            for prefix in linked.difference(keys[field] for field in changes):
+                con.execute("DELETE FROM evidence_edits WHERE scope=? AND inquiry=? AND key=?",
+                            (scope, inquiry, f"{prefix}:{item}"))
 
 
 def edit_stock(scope,payload,actor="Alex Morgan"):

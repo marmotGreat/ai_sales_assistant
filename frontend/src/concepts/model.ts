@@ -55,7 +55,7 @@ export const statusText: Record<Status, Text> = {
 export type SourceLang = "es" | "en" | "zh-CN" | "zh-TW";
 export type Mapping={header:number;sku:number;qty:number;description:number};
 export type Sheet={name:string;rows:string[][];merges:string[];mapping:Mapping};
-export type DocumentSource={kind:"text"|"workbook";name:string;lang:SourceLang;text?:string;translation?:string;sheets?:Sheet[]};
+export type DocumentSource={kind:"text"|"workbook";name:string;lang:SourceLang;text?:string;translation?:string;sheets?:Sheet[];extractionVersion?:number;extracted?:import("./sources").Evidence[]};
 export type Inquiry = { id: string; project: string; projectId?:string; floorPlan?:FloorPlan; client?:string; docs?:DocumentSource[];created?:number;readStarted?:number; sender: string; initials: string; lang: SourceLang; subject: string; qty: number; attachments: number; time: string; owner: string; triage?:{kind:"inquiry"|"revision"|"review";evidence:string;engine:string};notice?:string };
 export type Project={id:string;name:string;created:number};
 export function hasIncomingSource(q: Inquiry) {
