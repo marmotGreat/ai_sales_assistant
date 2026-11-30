@@ -1,6 +1,7 @@
 .model {
   min-width: 0;
   max-width: 100%;
+  white-space: nowrap;
 }
 
 @supports (appearance: base-select) {
