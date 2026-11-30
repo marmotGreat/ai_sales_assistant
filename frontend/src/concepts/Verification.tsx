@@ -36,7 +36,6 @@ function StockItem({row}:{row:CheckRow}) {
   const product=d.catalog[row.product],pending=row.status==="pending";
   const supplier=d.workspace.manufacturers.find(m=>m.id===d.workspace.productManufacturers[row.product]);
   const unknown=pending?"…":t("Unknown","未知","未知","Desconocido");
-  const notRecorded=t("Not recorded","未登记","未登記","Sin registrar");
   const low=row.status==="short"||row.status==="out";
   const Icon=low?TriangleAlert:pending?CircleDashed:row.status==="available"?Check:CircleHelp;
   const fmt=(stamp:number)=>dateInShanghai(stamp,d.locale,{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
@@ -54,9 +53,10 @@ function StockItem({row}:{row:CheckRow}) {
     </dl>
     {supplier&&<div className="lx-stock-supplier"><span>{t("Supplier","供应商","供應商","Proveedor")}</span><b>{supplier.name}</b></div>}
     <dl className="lx-stock-dates">
-      <div><dt>{t("Stock updated","库存更新","庫存更新","Stock actualizado")}</dt><dd>{row.changed?fmt(row.changed):pending?"…":notRecorded}</dd></div>
+      <div><dt>{t("Stock updated","库存更新","庫存更新","Stock actualizado")}</dt><dd>{row.changed?fmt(row.changed):unknown}</dd></div>
       <div><dt>{t("Checked","核验时间","核驗時間","Verificado")}</dt><dd>{row.checked?fmt(row.checked):"…"}</dd></div>
-      <div><dt>{t("Expected arrival","预计到货","預計到貨","Llegada prevista")}</dt><dd data-stock-eta>{row.eta||(pending?"…":notRecorded)}</dd></div>
+      {(low||row.eta)&&<div><dt>{t("Expected arrival","预计到货","預計到貨","Llegada prevista")}</dt>
+        <dd data-stock-eta>{row.eta||t("Awaiting confirmation","待确认","待確認","Por confirmar")}</dd></div>}
     </dl>
   </article>;
 }

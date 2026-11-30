@@ -380,6 +380,7 @@ def calculate(draft, stocks):
                 "sku": p["sku"],
                 "name": p["name"],
                 "detail": p["detail"],
+                "category": p["category"],
                 "qty": qty,
                 "listCents": p["priceCents"],
                 "netUnitCents": each,

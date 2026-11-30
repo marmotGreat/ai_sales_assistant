@@ -1273,12 +1273,12 @@ td {
 .quote-lines td {
   border: 0;
 }
-.quote-lines tbody tr:first-child td {
+.quote-lines tbody:not(.quote-summary) tr td {
   border-top: 1px solid var(--ink);
   padding-top: 10px;
 }
-.quote-lines tbody td:nth-child(3) {
-  min-width: 200px;
+.quote-lines tbody:not(.quote-summary) td:nth-child(2) {
+  min-width: 120px;
 }
 .quote-lines td > strong,
 .quote-lines td > .mono {
@@ -1289,14 +1289,9 @@ td {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.item-total td {
-  padding: 2px 10px 10px;
-  font-weight: 700;
-  font-size: 13px;
-}
-.item-total td:last-child {
-  border-top: 1px solid var(--ink);
-  font-size: 14.5px;
+.quote-summary th {
+  text-align: left;
+  padding-top: 12px;
 }
 .quote-lines tfoot :is(th, td) {
   border-top: 2px solid var(--ink);
@@ -1633,7 +1628,7 @@ td {
   .tablewrap {
     overflow: visible;
   }
-  .quote-lines tbody,
+  .quote-lines .quote-summary,
   .totals,
   tr {
     break-inside: avoid;

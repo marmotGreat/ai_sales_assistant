@@ -91,8 +91,8 @@ export const inquiries: Inquiry[] = seeds.map(([project,sender,initials,lang,sub
   ({ id: "I-"+(2401+i), project,sender,initials,lang,subject,qty,attachments,time,owner: i===12 ? "Lena Park" : "Alex Morgan" }));
 export const tableSku = "MET-WTH-2430";
 export const sinkSku = "MET-UBS-118";
-export type QuoteLine = CartRow & {unit:number;name?:string;description?:string;modelId?:string};
-export type MailMessage={mid:string;inquiry:string|null;direction:"in"|"out";kind:"original"|"question"|"quote"|"reply";sender:string;subject:string;body:string;stamp:number;parent:string;method:string;docs:DocumentSource[];attachments?:{filename:string;contentType:string}[];snapshot:{id:string;version:number;total:number;recipient?:string;discount?:number;buyer?:Buyer|null;rows:QuoteLine[]}|null};
+export type QuoteLine = CartRow & {unit:number;name?:string;description?:string;modelId?:string;category?:string};
+export type MailMessage={mid:string;inquiry:string|null;direction:"in"|"out";kind:"original"|"question"|"quote"|"reply";sender:string;subject:string;body:string;stamp:number;parent:string;method:string;docs:DocumentSource[];attachments?:{filename:string;contentType:string}[];snapshot:{id:string;version:number;total:number;recipient?:string;replyLanguage?:SourceLang;discount?:number;buyer?:Buyer|null;rows:QuoteLine[]}|null};
 export type ThreadData={root:string;mailbox:string;messages:MailMessage[];answers:{mid:string;sku:string;qty:number;excerpt:string}[]};
 export type Scenario = {token:string;start:number;stages:Record<string,Stage>;events:Record<string,Partial<Record<Stage,number>>>;mail?:{unlinked:number;revision:number;byInquiry:Record<string,{count:number;stamp:number}>};
   live?:boolean;deepseek?:boolean;recordsVersion?:number;inbox?:{recognizedReplies?:number;address:string;intervalSeconds:number;busy:boolean;checked:number;error:string;total:number|null;unseen:number|null;counts:Record<string,number>}};

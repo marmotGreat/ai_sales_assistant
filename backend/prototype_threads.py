@@ -271,6 +271,9 @@ def quote_snapshot(con,scope,root,quote,job,*,draft=False):
         row.update(catalog_fields(row["product"]))
     meta=quote_context(con,scope,root)
     if isinstance(quote.get("title"),str) and quote["title"].strip():meta["title"]=quote["title"].strip()[:180]
+    if "replyLanguage" in quote:
+        if quote["replyLanguage"] not in ("en","zh-CN","zh-TW","es"):raise Invalid("Unknown reply language.")
+        meta["replyLanguage"]=quote["replyLanguage"]
     issued=integer(quote.get("created",created),"Quote timestamp",0,253402214400000)
     return {**meta,"id":quote["id"],"issued":issued,"rows":rows,"buyer":buyer,"discount":discount,
             "total":sum(line_amount(r,discount) for r in rows)}
@@ -323,11 +326,19 @@ def quote_mime(subject,body,parent,root,mid,refs,stamp,snapshot,pdf,*,draft=Fals
     return message.as_bytes()
 
 
+def sent_quote_snapshot(con,scope,root,row):
+    snapshot=json.loads(row["snapshot"])
+    if not all(key in snapshot for key in ("project","title","language")):
+        snapshot={**quote_context(con,scope,root),**snapshot}
+    snapshot.setdefault("issued",row["stamp"])
+    return snapshot
+
+
 def archived_mime(con,scope,root,row):
     stored=con.execute("SELECT mime FROM quote_mail_files WHERE scope=? AND mid=?",(scope,row["mid"])).fetchone()
     if stored:return stored["mime"]
     # Earlier demo messages saved a quote snapshot and body. Materialize their copy from those prices.
-    snapshot={**quote_context(con,scope,root),"issued":row["stamp"],**json.loads(row["snapshot"])}
+    snapshot=sent_quote_snapshot(con,scope,root,row)
     parent=con.execute("SELECT * FROM mail_items WHERE scope=? AND mid=?",(scope,row["parent"])).fetchone()
     raw=quote_mime(row["subject"],row["body"],parent,root,row["mid"],json.loads(row["refs"]),row["stamp"],
                    snapshot,render_quote(snapshot))
@@ -339,21 +350,26 @@ def quote_file(scope,p):
     quote=quote_details(p)
     fmt=p.get("format","pdf")
     if fmt not in ("pdf","eml"):raise Invalid("Choose PDF or EML.")
+    to_render=None
     with store.db() as con:
         con.execute("BEGIN IMMEDIATE")
         root=ensure_root(con,scope,p.get("inquiry"))
         old=con.execute("SELECT * FROM mail_items WHERE scope=? AND quote_id=?",(scope,quote["id"])).fetchone()
         if old:
             if old["inquiry"]!=root["inquiry"]:abort(409)
-            raw=archived_mime(con,scope,root,old)
-            if fmt=="pdf":
-                msg=BytesParser(policy=policy.default).parsebytes(raw)
-                raw=next(msg.iter_attachments()).get_payload(decode=True)
+            if fmt=="pdf" and p.get("preview") is True:
+                to_render=sent_quote_snapshot(con,scope,root,old)
+            else:
+                raw=archived_mime(con,scope,root,old)
+                if fmt=="pdf":
+                    msg=BytesParser(policy=policy.default).parsebytes(raw)
+                    raw=next(msg.iter_attachments()).get_payload(decode=True)
         else:
             if p.get("sent"):abort(404,description="The sent quotation was not found.")
             snapshot=quote_snapshot(con,scope,root,quote,p.get("job"),draft=True)
-            raw=render_quote(snapshot)
-            if fmt=="eml":
+            if fmt=="pdf":
+                to_render=snapshot
+            else:
                 box=supplier_delivery.account(scope)
                 sender=box.address if box else workspace_mailbox()
                 parent,to=quotation_target(con,scope,root,p,sender)
@@ -361,7 +377,9 @@ def quote_file(scope,p):
                 if not isinstance(body,str) or not body.strip() or len(body)>60000:raise Invalid("A reply body is required.")
                 refs=[*json.loads(parent["refs"]),parent["mid"]]
                 raw=quote_mime("Re: "+root["subject"],body,parent,root,"<draft-"+quote["id"]+"@lx-prototype.local>",
-                               refs,snapshot["issued"],snapshot,raw,draft=True,sender=sender,recipient=to)
+                               refs,snapshot["issued"],snapshot,render_quote(snapshot),draft=True,sender=sender,recipient=to)
+    if to_render is not None:
+        raw=render_quote(to_render)
     return raw,quote["id"]+"."+fmt,"application/pdf" if fmt=="pdf" else "message/rfc822"
 
 

@@ -267,18 +267,22 @@
 .lx-invoice-lines th{color:var(--muted);font-weight:600}
 .lx-invoice-lines :is(th,td):nth-child(n+4){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lx-invoice-lines td:last-child{font-weight:650}
+.lx-invoice-lines td:last-child small{display:block;margin-top:3px;color:var(--muted);font-weight:400}
+.lx-invoice-categories{margin:18px 0 12px}.lx-invoice-categories h3{margin:0 0 4px;font-size:14px}
+.lx-invoice :is(.lx-invoice-categories dl,.lx-invoice-pricing){margin:0;font-size:13px}
+.lx-invoice dd{margin:0;font-variant-numeric:tabular-nums}
 .lx-mail-row .lx-status{flex-shrink:0}
 .lx-mail-row .status-processed>i{background:#459267;border-color:#459267}
 .lx-invoice-total{border-top:1px solid #333;padding:13px 0}.lx-invoice-total strong{font-size:27px;letter-spacing:-.045em}
 .lx-quote-attachment{margin:16px 0;color:var(--ink);min-width:0}
 .lx-quote-attachment h3{display:flex;align-items:center;gap:6px;margin:0 0 7px;font-size:14px}
-.lx-file-card,.lx-file-actions,.lx-file-actions a{display:flex;align-items:center;gap:8px}
+.lx-file-card,.lx-file-actions,.lx-file-actions :is(a,button){display:flex;align-items:center;gap:8px}
 .lx-file-card{flex-wrap:wrap;border:1px solid var(--line);background:#fafbf9;border-radius:6px;padding:9px 12px}
 .lx-file-name{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
 .lx-file-name b{font-size:13px}.lx-file-name small{color:var(--muted);font-size:11px}
 .lx-file-actions{margin-left:auto;flex-wrap:wrap}
-.studio .lx-file-actions a{border:1px solid var(--line);border-radius:4px;background:white;padding:5px 7px;text-decoration:none;font-size:12px}
-.studio .lx-file-actions a:hover{text-decoration:underline}
+.studio .lx-file-actions :is(a,button){border:1px solid var(--line);border-radius:4px;background:white;padding:5px 7px;text-decoration:none;font-size:12px}
+.studio .lx-file-actions :is(a,button):hover{text-decoration:underline}
 .lx-invoice>p,.lx-reply>div{margin:12px 0}.lx-reply pre,.lx-audit-pair pre{margin-top:5px;font-size:13px}.lx-reply>div> b{font-size:12px;color:#666}
 .lx-log-picker{max-width:500px;margin-bottom:16px}.lx-log-grid{grid-template-columns:minmax(175px,26%) minmax(0,1fr)}
 .lx-timeline>button{width:100%;justify-content:start;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:10px 6px}

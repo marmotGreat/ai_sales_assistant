@@ -302,12 +302,13 @@ class DashboardAndReplyTest(unittest.TestCase):
                 mail.put(con,self.scope,"<"+str(stamp)+"@example.test>",inquiry,"in","reply",sender,"Re: tables","Please reply.",stamp=stamp)
         job=store.begin_check(self.scope,dict(inquiry=inquiry,project="P-2402",rows=[{"product":"MET-WTH-2430","qty":2}]))["id"]
         store.advance_checks()
-        payload=dict(inquiry=inquiry,job=job,body="Hello buyer,\n\nHere is the revised offer.\n",quote={"id":"Q-EDITED","discount":0})
+        payload=dict(inquiry=inquiry,job=job,body="Dear Customer,\n\n請查收報價單。\n",quote={"id":"Q-EDITED","discount":0,"replyLanguage":"zh-TW"})
         with self.assertRaises(Conflict):mail.outgoing(self.scope,dict(payload,to=mail.MAILBOX),"quote")
         for sent in (False,True):
             if sent:
                 result=mail.outgoing(self.scope,payload,"quote")
                 self.assertEqual(result["snapshot"]["recipient"],"buyer@example.test")
+                self.assertEqual(result["snapshot"]["replyLanguage"],"zh-TW")
                 self.assertEqual(result["body"],payload["body"])
             raw=mail.quote_file(self.scope,dict(payload,format="eml",sent=sent))[0]
             msg=BytesParser(policy=policy.default).parsebytes(raw)
@@ -323,6 +324,7 @@ class DashboardAndReplyTest(unittest.TestCase):
         rows=snapshot["rows"]
         self.assertEqual([store.BY_ID[key]["name"] for key in models],[r["name"] for r in rows])
         self.assertEqual([store.BY_ID[key]["detail"] for key in models],[r["description"] for r in rows])
+        self.assertEqual([store.BY_ID[key]["category"] for key in models],[r["category"] for r in rows])
         self.assertNotEqual(rows[0]["description"],rows[1]["description"])
         self.assertEqual([models[0],models[0]],[r["modelId"] for r in rows])
         self.assertEqual(360,snapshot["total"])
@@ -357,6 +359,10 @@ class DashboardAndReplyTest(unittest.TestCase):
         self.assertIsNone(message["X-Unsent"])
         self.assertEqual(sent["mid"],message["Message-ID"])
         store.edit_stock(self.scope,dict(product="MET-WTH-2430",qty=1,unit=99900))
+        with patch("prototype_threads.render_quote",return_value=b"updated template") as render:
+            args_preview=dict(args,sent=True,preview=True,quote={"id":"Q-PDF-001","discount":0})
+            self.assertEqual(b"updated template",mail.quote_file(self.scope,args_preview)[0])
+            render.assert_called_once_with(sent["snapshot"])
         with patch("prototype_threads.render_quote",side_effect=AssertionError("A sent file must be immutable")):
             self.assertEqual(pdf,mail.quote_file(self.scope,dict(args,sent=True))[0])
             self.assertEqual(wire,read_eml(True)[1])
@@ -364,5 +370,12 @@ class DashboardAndReplyTest(unittest.TestCase):
         store.start_space(other)
         with self.assertRaises(NotFound):
             mail.quote_file(other,dict(args,sent=True))
-        with self.assertRaises(Conflict):
-            mail.quote_file(self.scope,dict(args,inquiry="I-2402",sent=True))
+        for preview in (False,True):
+            with self.assertRaises(Conflict):
+                mail.quote_file(self.scope,dict(args,inquiry="I-2402",sent=True,preview=preview))
+
+    def test_preview_supports_older_sent_rows_without_catalog_fields_or_header(self):
+        request={"inquiry":"I-2411","quote":{"id":"Q-1011"},"sent":True,"preview":True}
+        self.assertTrue(mail.quote_file(self.scope,request)[0].startswith(b"%PDF-"))
+        with store.db() as con:
+            self.assertIsNone(con.execute("SELECT 1 FROM quote_mail_files WHERE scope=?",(self.scope,)).fetchone())

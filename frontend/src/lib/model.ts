@@ -78,6 +78,7 @@ export type QuoteLine = CartRow & {
   sku: string;
   name: string;
   detail: string;
+  category?: string;
   listCents: number;
   netUnitCents: number;
   lineCents: number;

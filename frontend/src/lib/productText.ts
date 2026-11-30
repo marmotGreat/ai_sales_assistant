@@ -1,19 +1,10 @@
 import type { Product } from "./model";
 import type { Locale } from "../concepts/model";
+import categories from "../../../shared/product-categories.json" with { type: "json" };
 
 type Copy = [string, string, string, string];
 const index: Record<Locale, number> = { en: 0, "zh-CN": 1, "zh-TW": 2, es: 3 };
-export const categoryText: Record<string, Copy> = {
-  "Underbar Equipment": ["Bar equipment", "吧台设备", "吧檯設備", "Equipos de bar"],
-  "Work Tables & Stands": ["Work tables & stands","工作台与支架","工作檯與支架","Mesas y soportes de trabajo"],
-  "Dish & Beverage Cabinets": ["Dish & beverage cabinets","餐具与饮料柜","餐具與飲料櫃","Armarios para vajilla y bebidas"],
-  "Sinks & Dish Tables": ["Sinks & dish tables","水槽与洗碗台","水槽與洗碗檯","Fregaderos y mesas de lavado"],
-  "Wall Shelves & Pot Racks": ["Wall shelves & pot racks","壁架与锅架","壁架與鍋架","Estantes y soportes para ollas"],
-  "Commercial Kitchen Faucets": ["Commercial kitchen faucets","商用水龙头","商用水龍頭","Grifos de cocina industrial"],
-  "Commercial Warmers & Proofers": ["Warmers & proofers","保温与醒发设备","保溫與醒發設備","Equipos de calor y fermentación"],
-  "Supplies & Miscellaneous": ["Supplies & utility equipment","置物与辅助设备","置物與輔助設備","Suministros y equipos auxiliares"],
-  "Parts & Accessories": ["Parts & accessories","零件与配件","零件與配件","Piezas y accesorios"],
-};
+export const categoryText: Record<string, string[]> = categories;
 const uses = {
   bottles: ["Displays bottles for bar service.", "陈列酒瓶，方便吧台取用。", "陳列酒瓶，方便吧檯取用。", "Expone botellas para el servicio de bar."],
   glasses: ["Holds racks of glasses at the bar.", "放置杯筐，收纳玻璃杯。", "放置杯筐，收納玻璃杯。", "Aloja cestas de vasos en la barra."],

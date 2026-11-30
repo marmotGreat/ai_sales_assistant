@@ -14,6 +14,7 @@ import { Board } from "./Planner";
 import { getRoomTemplate } from "../lib/readyMadeRooms";
 import { Discount, Totals } from "./Order";
 import { StockBadge } from "./Fields";
+import { categoryName } from "../lib/productText";
 
 export function Options({
   d,
@@ -204,6 +205,11 @@ export function QuoteDoc({
   const inStock = q.lines.filter((line) => line.stockStatus === "in").length;
   const short = q.lines.filter((line) => line.stockStatus === "short").length;
   const unknown = q.lines.length - inStock - short;
+  const categories = new Map<string, number>();
+  for (const line of q.lines) {
+    const key = line.category ?? c[line.product]?.category ?? "";
+    categories.set(key, (categories.get(key) ?? 0) + line.lineCents);
+  }
   const preset = getRoomTemplate(d.room);
   const stockCounts = [
     inStock > 0 && inStock + " 项可供货",
@@ -266,43 +272,41 @@ export function QuoteDoc({
         <table className="quote-lines">
           <thead>
             <tr>
-              <th>项</th>
+              <th>商品名</th>
+              <th>描述</th>
+              <th>Model ID</th>
               <th className="num">数量</th>
-              <th>设备说明</th>
-              <th className="num">折后单价</th>
-              <th className="num">行金额</th>
+              <th className="num">单价</th>
+              <th className="num">折后金额</th>
             </tr>
           </thead>
-          {q.lines.map((line, index) => (
-            <tbody key={line.product}>
-              <tr>
-                <td>{index + 1}</td>
-                <td className="num">{line.qty}</td>
+          <tbody>{q.lines.map((line) => (
+              <tr key={line.product}>
                 <td>
                   <strong>{line.name}</strong>
-                  <span className="mono">型号 {line.sku}</span>
-                  <small>
-                    目录单价 {usd(line.listCents)}
-                  </small>
                   <StockBadge
                     stock={{ onHand: line.onHand, eta: line.eta, version: 0 }}
                     qty={line.qty}
                   />
                 </td>
-                <td className="num">{usd(line.netUnitCents)}</td>
-                <td className="num">{usd(line.lineCents)}</td>
+                <td>{line.detail || "—"}</td>
+                <td>{line.sku}</td>
+                <td className="num">{line.qty}</td>
+                <td className="num">{usd(line.listCents)}</td>
+                <td className="num"><strong>{usd(line.lineCents)}</strong><small>折前 {usd(line.listCents * line.qty)}</small></td>
               </tr>
-              <tr className="item-total">
-                <td colSpan={4} className="num">
-                  本项小计
-                </td>
-                <td className="num">{usd(line.lineCents)}</td>
-              </tr>
-            </tbody>
-          ))}
+          ))}</tbody>
+          <tbody className="quote-summary">
+            {categories.size>0&&<tr><th colSpan={6}>各品类折后合计</th></tr>}
+            {Array.from(categories, ([key, amount]) => <tr key={key}>
+              <td colSpan={5}>{key ? categoryName(key, "zh-CN") : "其他商品"}</td><td className="num">{usd(amount)}</td>
+            </tr>)}
+            <tr><td colSpan={5}>折前商品合计</td><td className="num">{usd(q.subtotalCents)}</td></tr>
+            <tr><td colSpan={5}>折扣 {q.discountPct}%</td><td className="num">{usd(-q.discountCents || 0)}</td></tr>
+          </tbody>
           <tfoot>
             <tr>
-              <th colSpan={4} className="num">
+              <th colSpan={5} className="num">
                 报价合计 · USD
               </th>
               <td className="num">{usd(q.totalCents)}</td>
@@ -312,10 +316,6 @@ export function QuoteDoc({
       </div>
       <div className="quote-notes">
         <strong>价格与交付</strong>
-        <p>
-          商品原价 {usd(q.subtotalCents)}，模拟折扣 {q.discountPct}%（减{" "}
-          {usd(q.discountCents)}）。
-        </p>
         <p>运费另计。模拟参考运费 {usd(q.mockFreightCents)}。</p>
       </div>
       {(d.liftgate || d.limited) && (

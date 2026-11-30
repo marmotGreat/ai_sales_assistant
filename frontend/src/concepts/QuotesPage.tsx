@@ -3,9 +3,9 @@ import { ArrowUpRight, ChevronRight, Copy, Eye, FileText, Send, X } from "lucide
 import { StepBack } from "./StepBack";
 import { uid, usd, type CartRow } from "../lib/model";
 import { useDesk } from "./context";
-import { labels, langNames, quoteProjectId, useText, type CheckBatch, type DemoQuote, type MailMessage, type QuoteReplyDraft, type SourceLang, type ThreadData } from "./model";
-import { quoteReply } from "./quoteReply";
-import { buyerTypes, consolidate, lineNet, orderFromQuote, priceDraft, quoteTotal, withQuantity } from "./ordering";
+import { labels, langNames, locales, quoteProjectId, useText, type CheckBatch, type DemoQuote, type MailMessage, type QuoteReplyDraft, type SourceLang, type ThreadData } from "./model";
+import { quoteBreakdown, quoteReply } from "./quoteReply";
+import { buyerTypes, consolidate, orderFromQuote, priceDraft, quoteTotal, withQuantity } from "./ordering";
 import { Cart, OrderSteps } from "./OrderParts";
 import { LoadingState } from "./LoadingState";
 import { QuoteAttachmentCard, quoteFields, useQuotePdf } from "./QuoteAttachment";
@@ -17,22 +17,28 @@ function checkedQuote(quote:DemoQuote,check:CheckBatch):DemoQuote{
   return {...quote,rows,verification:check,needsCheck:false,total:quoteTotal(rows,quote.discount)};
 }
 function Invoice({quote}:{quote:DemoQuote}){
-  const t=useText(),{catalog}=useDesk();
+  const t=useText(),{catalog,locale}=useDesk();
+  const {lines,categories,subtotal}=quoteBreakdown(quote,locale,catalog);
   return <article className="lx-invoice"><div className="lx-section-head">
     <h2>{t("Quotation","商品报价单","商品報價單","Cotización")}</h2><b>AI Sales Agent</b></div>
     <div className="lx-invoice-scroll"><table className="lx-invoice-lines"><thead><tr>
       <th>{t("Product Name","商品名","商品名","Producto")}</th><th>{t("Description","描述","描述","Descripción")}</th>
       <th>{t("Model ID","Model ID","Model ID","ID de modelo")}</th><th>{t("Qty","数量","數量","Cant.")}</th>
       <th>{t("Unit Price","单价","單價","Precio unitario")}</th><th>{t("Net Amount","折后金额","折後金額","Importe neto")}</th>
-    </tr></thead><tbody>{quote.rows.map(row=>{
+    </tr></thead><tbody>{lines.map(row=>{
       const product=catalog[row.product];
       return <tr data-invoice-product={row.product} key={row.product}>
         <td>{row.name||product?.name||"—"}</td><td>{(row.description??product?.detail)||"—"}</td>
-        <td>{row.modelId||product?.sku||row.product}</td><td>{row.qty}</td>
-        <td>{usd(row.unit)}</td><td>{usd(lineNet(row.unit,row.qty,quote.discount))}</td></tr>;
+        <td>{row.modelId}</td><td>{row.qty}</td>
+        <td>{usd(row.unit)}</td><td>{usd(row.net)}<small>{t("Before discount","折前","折前","Antes del descuento")} {usd(row.gross)}</small></td></tr>;
     })}</tbody></table></div>
-    <p>{quote.buyer&&t(...buyerTypes[quote.buyer].label)+" · "}{t("Discount","折扣","折扣","Descuento")} {quote.discount}%</p>
-    <div className="lx-invoice-total"><span>{t("Merchandise total","商品合计","商品合計","Total de productos")}</span><strong>{usd(quote.total)}</strong></div>
+    {!!categories.length&&<section className="lx-invoice-categories"><h3>{t("Category totals after discount","各品类折后合计","各品類折後合計","Totales por categoría con descuento")}</h3>
+      <dl>{categories.map(({key,label,amount})=><div key={key}><dt>{label}</dt><dd>{usd(amount)}</dd></div>)}</dl></section>}
+    <dl className="lx-invoice-pricing">
+      <div><dt>{t("Subtotal before discount","折前商品合计","折前商品合計","Subtotal antes del descuento")}</dt><dd>{usd(subtotal)}</dd></div>
+      <div><dt>{quote.buyer&&t(...buyerTypes[quote.buyer].label)+" · "}{t("Discount","折扣","折扣","Descuento")} {quote.discount}%</dt><dd>{usd(quote.total-subtotal)}</dd></div>
+    </dl>
+    <div className="lx-invoice-total"><span>{t("Merchandise total","商品合计","商品合計","Total de productos")} (USD)</span><strong>{usd(quote.total)}</strong></div>
     <small>{t("Freight quoted separately.","运费另计。","運費另計。","El flete se cotiza por separado.")}</small></article>;
 }
 
@@ -76,7 +82,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
   const contact=replyContact(thread,company,sentMessage?.parent||draft?.parent);
   const recipient=quote.recipient??sentMessage?.snapshot?.recipient??(contact?.to||draft?.to||"");
   const validRecipient=emailAddress.test(recipient.trim())&&![company,thread?.mailbox].some(v=>v&&v.toLowerCase()===recipient.trim().toLowerCase());
-  const language=quote.sentLanguage??draft?.language??source?.lang??"en";
+  const language=quote.sent ? sentMessage?.snapshot?.replyLanguage??quote.sentLanguage??draft?.language??source?.lang??"en" : draft?.language??"en";
   const companyDelivery=!!(d.scenario?.live||company);
   const bodyFor=(value:DemoQuote)=>draft?.bodies?.[language]??(source?quoteReply(source,value,language,d.catalog):"");
   const body=quote.sent?quote.outgoing??sentMessage?.body??"":bodyFor(quote);
@@ -84,7 +90,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
     if(saved.sent||sending.current)return;
     setData(prev=>{
       const last=prev.quoteReplies?.[saved.id];
-      const next={...last,parent:contact?.parent,...patch};
+      const next={...last,parent:contact?.parent??last?.parent,...patch};
       if(text!==undefined){
         next.bodies={...last?.bodies};
         if(text===null)delete next.bodies[language];
@@ -147,13 +153,13 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
       const changed=baseline?differences(baseline,next).length:next.rows.some(r=>saved.rows.find(x=>x.product===r.product)?.unit!==r.unit);
       if(changed){setReview({revision,check:next});return}
       const verified=checkedQuote(quote,next);
-      const out=await api<MailMessage>("record-outgoing",{inquiry:saved.parent,quote:quoteFields(verified),body:bodyFor(verified),job:next.id,
+      const out=await api<MailMessage>("record-outgoing",{inquiry:saved.parent,quote:{...quoteFields(verified),replyLanguage:language},body:bodyFor(verified),job:next.id,
         parent:contact?.parent,to:recipient.trim(),from:companyDelivery?sender:undefined,delivery:companyDelivery?"smtp":"simulated"});
       const snap=out.snapshot;
       // A retry can return the snapshot already sent from another tab.
       const matches=!snap||(snap.discount===verified.discount&&snap.rows.length===verified.rows.length&&
         snap.rows.every(row=>verified.rows.some(v=>v.product===row.product&&v.qty===row.qty&&v.unit===row.unit)));
-      const sent:DemoQuote={...verified,sent:true,outgoing:out.body,recipient:snap?.recipient??recipient.trim(),sentLanguage:language,sentAt:out.stamp,version:snap?.version,
+      const sent:DemoQuote={...verified,sent:true,outgoing:out.body,recipient:snap?.recipient??recipient.trim(),sentLanguage:snap?.replyLanguage??language,sentAt:out.stamp,version:snap?.version,
         order:matches?verified.order:undefined,verification:matches?next:undefined,buyer:snap&&"buyer" in snap?snap.buyer??undefined:verified.buyer,
         rows:snap?.rows??verified.rows,total:snap?.total??verified.total,discount:snap?.discount??verified.discount};
       setData(prev=>({...prev,quotes:prev.quotes.map(q=>q.id===saved.id?sent:q),history:{...prev.history,[saved.parent]:[...(prev.history[saved.parent]||[]),
@@ -185,8 +191,8 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
           <label>{t("To","收件人","收件人","Para")}{quote.sent?<span data-quote-to>{recipient||"—"}</span>
             :<input data-quote-to type="email" required maxLength={254} value={recipient} readOnly={!!contact?.to} disabled={busy||!thread}
               placeholder={t("Customer email address","填写客户邮箱","填寫客戶信箱","Correo del cliente")} onChange={e=>changeDraft({to:e.target.value})}/>}</label>
-          {!quote.sent&&source.lang!=="en"&&<label>{t("Email language","邮件语言","郵件語言","Idioma del correo")}<select data-reply-language disabled={busy||!thread} value={language}
-            onChange={e=>changeDraft({language:e.target.value as SourceLang})}>{[source.lang,"en" as const].map(lang=><option key={lang} value={lang}>{langNames[lang]}</option>)}</select></label>}
+          {!quote.sent&&<label>{t("Reply language","回复语言","回覆語言","Idioma de respuesta")}<select data-reply-language disabled={busy} value={language}
+            onChange={e=>changeDraft({language:e.target.value as SourceLang})}>{locales.map(lang=><option key={lang} value={lang}>{langNames[lang]}</option>)}</select></label>}
         </div>
         {contactError&&<p role="alert">{contactError} <button onClick={()=>setContactRetry(n=>n+1)}>{t("Retry","重试","重試","Reintentar")}</button></p>}
         {quote.sent?<pre>{body}</pre>:<label className="lx-quote-body">{t("Message","邮件正文","郵件內文","Mensaje")}
