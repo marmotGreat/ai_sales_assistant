@@ -74,7 +74,7 @@ export function demands(docs:DocumentSource[],edits:Record<string,unknown>,catal
     const first=catalog[choices[0]];
     const sameFamily=first&&choices.every(id=>catalog[id].category===first.category&&catalog[id].name===first.name);
     const product=typeof selected==="string"&&catalog[selected]?selected:
-      first&&(explicit||sameFamily&&(choices.length===1||family===undefined))?first.id:"";
+      first&&(explicit||sameFamily)?first.id:"";
     const exactProduct=explicit&&choices.length===1?choices[0]:"";
     const sums=new Map<number,number|null>();
     evidence.forEach(e=>{const existing=sums.get(e.at.tab);sums.set(e.at.tab,existing===null||e.qty===null?null:(existing||0)+e.qty);});

@@ -86,13 +86,17 @@ test("recommendations keep source evidence and are distinct from catalog model m
   assert.deepEqual(chair.choices,[]);
   assert.equal(chair.product,"");
   assert.equal(text("2 MET-UBGR-242")[0].exactProduct,"MET-UBGR-242");
-  const modeled=(label,family)=>{
+  const modeled=(label,family,edits={})=>{
     const e={...row.evidence[0],key:label.toUpperCase(),label,description:label,recommendedFamily:family};
-    return demands([{kind:"text",extractionVersion:2,extracted:[e]}],{},catalog)[0];
+    return demands([{kind:"text",extractionVersion:2,extracted:[e]}],edits,catalog)[0];
   };
   const recommended=modeled("support for clean glassware","Glass Rack Station");
   assert.deepEqual(recommended.choices,row.choices);
-  assert.equal(recommended.product,"");
+  assert.equal(recommended.product,"MET-UBGR-242");
+  assert.equal(recommended.exactProduct,"");
+  const switched=modeled(recommended.label,"Glass Rack Station",{["sku:"+recommended.key]:"MET-UBGR-243"});
+  assert.equal(switched.product,"MET-UBGR-243");
+  assert.equal(switched.exactProduct,"");
   assert.deepEqual(modeled("refrigerated equipment","Glass Rack Station").choices,[]);
   assert.deepEqual(modeled("cup support","invented family").choices,[]);
   assert.deepEqual(modeled("cup support",null).choices,[]);

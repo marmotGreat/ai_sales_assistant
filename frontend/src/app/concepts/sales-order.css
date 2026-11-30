@@ -140,8 +140,7 @@
 .so-recognition .rec-col-model { width: 165px; }
 .so-recognition .rec-col-qty { width: 62px; }
 .so-recognition .rec-col-category { width: 98px; }
-.so-recognition .rec-col-recognitionType { width: 155px; }
-.rec-recognition-type small { display: block; margin-top: 4px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+.so-recognition .rec-col-recognitionType { width: 124px; }
 .so-recognition .rec-col-total { width: 84px; }
 .studio .recognition-table th, .studio .recognition-table th small { font-family: var(--sans); }
 .studio .recognition-table td { border-inline-end: 1px solid #eef0eb; }

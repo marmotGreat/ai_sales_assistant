@@ -5,7 +5,7 @@ import { useDesk } from "./context";
 import { useText, type SourceLang } from "./model";
 import { categoryName } from "./ordering";
 import CatalogModelSelect from "../components/CatalogModelSelect";
-import { catalogDescription, productName } from "../lib/productText";
+import { catalogDescription } from "../lib/productText";
 
 type Values = {model:string;qty:string;category:string;description:string;english:string};
 type Field = keyof Values;
@@ -56,18 +56,6 @@ export function RecognitionEditor({session,changed,busy,saving,candidates,exactP
   const {values,language}=session;
   const selected=d.catalog[values.model.trim().toUpperCase()];
   const exact=!!selected && selected.id===exactProduct;
-  const first=d.catalog[candidates[0]];
-  const sameFamily=first && candidates.every(id=>d.catalog[id]?.name===first.name);
-  const compareWidths=sameFamily && candidates.length===2 &&
-    candidates.every(id=>d.catalog[id].widthIn!=null) && first.widthIn!==d.catalog[candidates[1]].widthIn;
-  const options=candidates.slice(0,2).map(id=>compareWidths ? id+" ("+d.catalog[id].widthIn+"″)" : id).join(" / ");
-  const suggestion=!first
-    ? t("No catalog candidate. Ask for the manufacturer's model or spec sheet.","目录中暂无合适型号，建议向客户索取厂家型号或规格表。","目錄中暫無合適型號，建議向客戶索取廠家型號或規格表。","Sin candidato. Solicita el modelo del fabricante o la ficha técnica.")
-    : sameFamily
-      ? productName(first,d.locale)+" · "+options+(candidates.length>2?" …":"")+" · "+
-        (compareWidths?t("Which width fits?","请确认需要哪种宽度。","請確認需要哪種寬度。","¿Qué ancho necesitas?")
-          :t("Confirm size and configuration.","请确认尺寸和配置。","請確認尺寸和配置。","Confirma medidas y configuración."))
-      : t("Several product families fit. Confirm use and dimensions before selecting a model.","有多个可能的品类，建议先确认用途和尺寸再选型。","有多個可能的品類，建議先確認用途和尺寸再選型。","Hay varias familias posibles. Confirma el uso y las medidas.");
   const category = values.category || selected?.category;
   const count=Number(values.qty),total=selected&&Number.isSafeInteger(count)&&count>0?selected.priceCents*count:null;
   const locateModel=t("Locate original model","定位原文型号","定位原文型號","Ver modelo original");
@@ -114,9 +102,7 @@ export function RecognitionEditor({session,changed,busy,saving,candidates,exactP
         value={values.english} onFocus={locateDescription} onClick={locateDescription} onChange={e => set("english", e.target.value)}/></td>}
       <td className="rec-recognition-type"><strong>{exact
         ? t("Exact match","精准匹配","精準匹配","Coincidencia exacta")
-        : t("AI recommendation","AI推荐","AI推薦","Sugerencia de IA")}</strong>
-        {!exact && <small>{suggestion}</small>}
-      </td>
+        : t("AI recommendation","AI推荐","AI推薦","Sugerencia de IA")}</strong></td>
       <td className="rec-amount"><b className="so-line-total">{total === null ? "—" : usd(total)}</b>
         {total !== null && selected && <small>{count} × {usd(selected.priceCents)}</small>}
       </td>
