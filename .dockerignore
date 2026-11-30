@@ -2,6 +2,7 @@
 !Dockerfile
 !backend/
 !backend/*.py
+!backend/*.mjs
 !backend/requirements.txt
 !backend/data/
 !backend/data/catalog.json

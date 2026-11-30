@@ -69,17 +69,17 @@ class Workbench(unittest.TestCase):
                       "X-Prototype-Token":self.scope}
         self.client=app.test_client()
 
-    def classify(self):
+    def extract(self):
         with store.db() as con:
             rows=con.execute("SELECT content FROM imap_mail WHERE scope=? AND state='queued'",(self.scope,)).fetchall()
         for row in rows:
-            live_mail.classify_one(self.scope,ADDRESS,row)
+            live_mail.extract_one(self.scope,ADDRESS,row)
 
     def original_order(self):
         box=Inbox({10:message("<buyer@example.test>")})
         live_mail.collect(self.scope,box)
-        result={"kind":"inquiry","why":"ask","source":"body","evidence":SAMPLE,"english":SAMPLE,"engine":"deepseek"}
-        with patch("mail_intent.classify_deepseek",return_value=result):self.classify()
+        with patch("mail_intent.classify_deepseek",side_effect=AssertionError("No intent gate")):
+            self.extract()
         data=store.workspace(self.scope)
         ident=data["imported"][0]["id"]
         project=store.create_project(self.scope,"Test kitchen")
@@ -106,12 +106,12 @@ class Workbench(unittest.TestCase):
         box=Inbox({10:message("<buyer@example.test>"),11:message("<reply@example.test>","Thanks",parent="<buyer@example.test>")})
         live_mail.collect(self.scope,box)
         self.assertEqual(("UID","11:*"),box.search[-1][1:])
-        with patch("mail_intent.classify_deepseek",side_effect=AssertionError("Known thread should be linked")):self.classify()
+        with patch("mail_intent.classify_deepseek",side_effect=AssertionError("No intent gate")):self.extract()
         self.assertEqual(2,len(threads.conversation(self.scope,ident)["messages"]))
         box.epoch=b"101"
         live_mail.collect(self.scope,box)
-        self.classify()
-        self.assertEqual({"reply":1,"inquiry":1},live_mail.status(self.scope)["counts"])
+        self.extract()
+        self.assertEqual({"reply":1,"extracted":1},live_mail.status(self.scope)["counts"])
         self.assertEqual(2,live_mail.status(self.scope)["total"])
         self.assertEqual(2,len(live_mail.messages(self.scope,None)["messages"]))
         self.assertEqual(project,store.workspace(self.scope)["assignments"][ident])
@@ -136,6 +136,54 @@ class Workbench(unittest.TestCase):
         live_mail.collect(self.scope, box)
         self.assertEqual(("UID","101:*"), box.search[-1][1:])
         self.assertEqual(1,len(live_mail.messages(self.scope, None)["messages"]))
+
+    def test_every_new_email_is_extracted_before_opening_even_with_no_products(self):
+        attachment = EmailMessage()
+        attachment["From"],attachment["To"],attachment["Message-ID"] = "buyer@example.test",ADDRESS,"<list@example.test>"
+        attachment["Subject"] = "FYI"
+        attachment.set_content("Please see attached.")
+        attachment.add_attachment("数量,型号,描述\n7,FLO-305PT,设备\n".encode(),maintype="text",subtype="csv",filename="items.csv")
+        box=Inbox({10:attachment.as_bytes(policy=policy.SMTP),11:message("<hello@example.test>","Thanks!","buyer@example.test",subject="Hello")})
+        arrivals=[]
+        with patch.object(mail_intent,"classify_deepseek",side_effect=AssertionError("Intent must be skipped")), \
+             patch.object(deepseek_client,"json_chat",side_effect=AssertionError("Structured rows need no cloud call")):
+            live_mail.collect(self.scope,box,lambda:arrivals.append(1))
+            live_mail.extract_pending(self.scope)
+            live_mail.extract_pending(self.scope)
+        self.assertEqual(len(arrivals),2)
+        workspace=store.workspace(self.scope)
+        self.assertFalse(workspace["projects"])
+        by_subject={item["subject"]:item for item in workspace["imported"]}
+        item=by_subject["FYI"]
+        field,=item["docs"][1]["extracted"]
+        self.assertEqual((field["key"],field["qty"],field["at"]["anchor"],field["qtyAt"]["anchor"]),("FLO-305PT",7,"B2","A2"))
+        self.assertEqual((by_subject["Hello"]["recognition"]["count"],item["recognition"]["count"]),(0,1))
+        self.assertEqual([e["action"] for e in workspace["history"][item["id"]]],["receive","aiExtract"])
+        stats=self.client.get("/api/ui-demo?action=metrics",headers=self.headers).get_json()["inbound"]
+        self.assertEqual(len(stats),2)
+        for row in stats:
+            self.assertEqual((row["state"],row["modelMs"]),("extracted",0))
+            self.assertGreaterEqual(row["durationMs"],0)
+            self.assertLessEqual(row["queuedAt"],row["started"])
+            self.assertLessEqual(row["started"],row["processed"])
+
+    def test_prose_goes_directly_to_extraction_and_failed_mail_does_not_block_following_mail(self):
+        prose="Send five Blue Finch units when convenient."
+        box=Inbox({10:message("<prose@example.test>",prose),11:message("<known@example.test>")})
+        live_mail.collect(self.scope,box)
+        with patch.object(deepseek_client,"json_chat",side_effect=deepseek_client.ModelError("temporary")):
+            live_mail.extract_pending(self.scope)
+        self.assertEqual(live_mail.status(self.scope)["counts"],{"queued":1,"extracted":1})
+        with store.db() as con:
+            con.execute("UPDATE imap_mail SET decision=json_set(decision,'$.retryAfter',0) WHERE scope=? AND state='queued'",(self.scope,))
+        response={"items":[{"line":0,"label":"Blue Finch","quantity":5,"quantityText":"five"},
+                           {"line":0,"label":"Unknown invented model","quantity":10}]}
+        with patch.object(deepseek_client,"json_chat",return_value=response) as rpc:
+            live_mail.extract_pending(self.scope)
+        self.assertEqual(rpc.call_count,1)
+        item=next(q for q in store.workspace(self.scope)["imported"] if q["docs"][0]["text"].strip()==prose)
+        row,=item["docs"][0]["extracted"]
+        self.assertEqual((row["label"],row["qty"],row["at"]["anchor"]),("Blue Finch",5,"p0"))
 
     def test_deepseek_uses_release_alias_and_requires_original_evidence(self):
         fake={"kind":"inquiry","why":"ask","source":"body","evidence":"old request","english":"Old request"}
@@ -206,7 +254,7 @@ class Workbench(unittest.TestCase):
             con.execute("INSERT INTO supplier_deliveries VALUES(?,?,?,?,?,?,?,?,?)",
                         (self.scope,mid,1,manufacturer,project,ident,store.timestamp(),"sent",store.dump(mail)))
         live_mail.collect(self.scope,Inbox({12:message("<supplier-reply@example.test>",sku1+" available 3","factory@example.test",mid)}))
-        with patch("mail_intent.classify_deepseek",side_effect=AssertionError):self.classify()
+        with patch("mail_intent.classify_deepseek",side_effect=AssertionError):self.extract()
         delivery=store.workspace(self.scope)["supplierDeliveries"][mid]
         self.assertEqual(1,len(delivery["replies"]))
         self.assertEqual("factory@example.test",delivery["replies"][0]["sender"])

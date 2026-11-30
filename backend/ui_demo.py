@@ -24,20 +24,18 @@ _lock = threading.Condition()
 _sessions = {}
 _worker = None
 
-# Arrival, classification, extraction and product matching use identical timings in all three designs.
-JOBS = {"I-2407": (-8, 18), "I-2408": (-5, 43), "I-2409": (-2, 72), "I-2412": (300, 324)}
+# The sample results are prebuilt. Publish them as soon as each sample arrives.
+ARRIVALS = {"I-2407": -8, "I-2408": -5, "I-2409": -2, "I-2412": 300}
 
 
 def advance(session, now):
     if live_config.private_mode():return
     elapsed = now - session["startMono"]
-    for key, (arrival, finish) in JOBS.items():
-        duration = finish - arrival
-        edges = (arrival, arrival + duration * .28, arrival + duration * .76, finish)
-        for moment, stage in zip(edges, ("received", "classified", "parsed", "ready")):
-            if moment <= elapsed:
-                session["stages"][key] = stage
-                session["events"].setdefault(key, {})[stage] = round(session["startWall"] + moment * 1000)
+    for key, arrival in ARRIVALS.items():
+        if arrival <= elapsed and key not in session["stages"]:
+            stamp = round(session["startWall"] + arrival * 1000)
+            session["stages"][key] = "ready"
+            session["events"][key] = {"received":stamp,"ready":stamp}
 
 
 def run_jobs():
@@ -97,7 +95,10 @@ def design_scenario():
                 address=live_mail.account()
                 with store.db() as con:
                     result["inbound"]=[live_mail.mailbox_entry(r,address) for r in con.execute("""SELECT rowid AS id,mid,state,received,inquiry,
-                        json_extract(content,'$.subject') AS subject,json_extract(decision,'$.processed') AS processed
+                        json_extract(content,'$.subject') AS subject,json_extract(decision,'$.processed') AS processed,
+                        json_extract(decision,'$.queuedAt') AS queuedAt,json_extract(decision,'$.started') AS started,
+                        json_extract(decision,'$.durationMs') AS durationMs,json_extract(decision,'$.modelMs') AS modelMs,
+                        json_extract(decision,'$.count') AS itemCount
                         FROM imap_mail WHERE scope=? AND account=? AND received>=? ORDER BY received DESC""",
                         (scope,address,store.timestamp()-32*86_400_000))]
             return jsonify(result)

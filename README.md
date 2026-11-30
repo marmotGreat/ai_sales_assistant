@@ -17,13 +17,13 @@ sudo docker compose ps
 
 首次启动会为指定公网 IP 签发自签名证书。可从已核验身份的服务器用 `docker compose cp sales:/var/lib/quotations/tls.crt ./workspace.crt` 导出公钥证书，供客户端校验。数据库与证书保存在 `lx-quotation_records` 数据卷中，更新镜像及重启会沿用现有数据。状态接口为 `/healthz`，页面、收件内容和业务接口均需登录。
 
-销售工作台首次连接会只读同步最近 7 天最多 20 封邮件，之后每 2 分钟按 IMAP UID 获取新来信。AI 分类在独立线程中处理，收件和分类分别重试。首次同步之前在收件箱显示“—”。“收件箱总数”和“未读”来自网易，“已同步来信”显示已收取的邮件及分类。点击主题可以查看原文和识别依据。工作台只把询价、修改和需要人工核对的来信纳入业务流程。DeepSeek 使用官方接口名 `deepseek-flash` 对应本次指定的版本。 [DeepSeek 模型文档](https://api-docs.deepseek.com/quick_start/pricing/)
+销售工作台首次连接时同步最近 7 天内最多 20 封邮件，之后每 2 分钟增量收件。每封新来信入队后，后台直接提取正文和 Excel 中的商品、型号与数量，保存对应原句或单元格。明确的型号与表格行直接匹配商品库，需要理解的商品描述交给已配置的 DeepSeek。工作台可查看每封邮件的提取用时和模型调用用时，回复按原邮件链归档。
 
 订单依次进入选配材质和折扣、库存核验、报价单。商品档案可登记厂家编号，同一厂家缺货的型号合并拟成一封邮件。销售手填厂家收件地址，在“公司发件邮箱”启用 163 发件并确认发送后才会投递。厂家回信按邮件链和发件人归入原询货。缺货汇总按北京时间在次日零点关闭，历史回复可继续查看。初始库存包括 `FLO-305PT` 5 件和 `MET-WT-2430` 20 件。
 
 ## 在 Windows 用代码查收真实邮箱
 
-在已安装 Python、项目依赖和 pywin32 的本机运行 `python deploy/windows_mailbox.py` 可执行一次实际收件，命令只输出数量与分类。加上 `--serve` 可在 `127.0.0.1:8136` 持续收件并查看工作台。登录资料位于当前用户专属的 `.private/inbox/local-login.txt`。邮箱及模型凭据使用 Windows DPAPI 保存。
+在已安装 Python、Node.js 22.18 或更高版本、项目依赖和 pywin32 的本机运行 `python deploy/windows_mailbox.py` 可执行一次实际收件，命令输出同步和处理数量。加上 `--serve` 可在 `127.0.0.1:8136` 持续收件并查看工作台。登录资料位于当前用户专属的 `.private/inbox/local-login.txt`。邮箱及模型凭据使用 Windows DPAPI 保存。
 
 ## 启动 Windows 本地演示版
 

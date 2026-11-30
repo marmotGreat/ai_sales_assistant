@@ -12,7 +12,7 @@ import time
 from business import Invalid
 from deepseek_client import ModelError
 from live_config import secret
-import mail_intent
+import mail_extraction
 import incoming_mail
 import prototype_store as store
 import prototype_threads as threads
@@ -38,7 +38,9 @@ def status(scope):
         row = con.execute("SELECT last_checked,error,messages,unseen,classification_error FROM imap_state WHERE scope=? AND account=?", (scope,address)).fetchone()
         counts = dict(con.execute("SELECT state,count(*) FROM imap_mail WHERE scope=? AND account=? GROUP BY state",
                                   (scope,address)).fetchall())
-    return {"address":address, "busy":_busy.is_set(), "checked":row[0] if row else 0,"intervalSeconds":POLL_SECONDS,
+        recognized_replies = con.execute("""SELECT count(*) FROM imap_mail WHERE scope=? AND account=?
+            AND state IN ('reply','supplier') AND json_type(decision,'$.durationMs')='integer'""",(scope,address)).fetchone()[0]
+    return {"recognizedReplies":recognized_replies,"address":address, "busy":_busy.is_set(), "checked":row[0] if row else 0,"intervalSeconds":POLL_SECONDS,
             "error":" ".join(filter(None,(row[1],row[4]))) if row else "",
             "total":row[2] if row else None,"unseen":row[3] if row else None,"counts":counts}
 
@@ -56,7 +58,8 @@ def messages(scope,before):
     address = account()
     with store.db() as con:
         rows=con.execute("""SELECT rowid AS id,mid,received,state,inquiry,json_extract(content,'$.sender') AS sender,
-            json_extract(content,'$.subject') AS subject FROM imap_mail WHERE scope=? AND account=? AND rowid<?
+            json_extract(content,'$.subject') AS subject, json_extract(decision,'$.durationMs') AS durationMs,
+            json_extract(decision,'$.count') AS itemCount FROM imap_mail WHERE scope=? AND account=? AND rowid<?
             ORDER BY rowid DESC LIMIT 31""",(scope,address,int(before) if before else 2**63-1)).fetchall()
     return {"messages":[mailbox_entry(r,address) for r in rows[:30]],"more":len(rows)>30}
 
@@ -66,7 +69,9 @@ def original(scope,ident):
     with store.db() as con:
         row=con.execute("SELECT content,decision FROM imap_mail WHERE scope=? AND account=? AND rowid=?",(scope,account(),int(ident))).fetchone()
     if not row:raise Invalid("邮件不存在。")
-    return {"body":json.loads(row[0]).get("body",""),"evidence":json.loads(row[1]).get("evidence","")}
+    content = json.loads(row[0])
+    return {"body":content.get("body",""),"evidence":json.loads(row[1]).get("evidence",""),
+            "extracted":content.get("extracted",[])}
 
 
 def check_login(box, password):
@@ -112,7 +117,7 @@ def fetch_message(box, uid):
     return message
 
 
-def collect(scope, box):
+def collect(scope, box, on_arrival=None):
     address = account()
     validity = box.response("UIDVALIDITY")[1]
     if not validity or not validity[0] or not validity[0].isdigit():
@@ -147,14 +152,12 @@ def collect(scope, box):
         message = fetch_message(box, uid)
         with store.db() as con:
             if message:
-                inserted = con.execute("INSERT OR IGNORE INTO imap_mail(scope,account,mid,received,content) VALUES(?,?,?,?,?)",
-                                       (scope,address,message["mid"],message["received"],store.dump(message)))
-                if inserted.rowcount:
-                    linked = link_existing(con,scope,message)
-                    if linked:
-                        con.execute("UPDATE imap_mail SET state=?,inquiry=?,content=? WHERE scope=? AND account=? AND mid=?",
-                                    (*linked,incoming_mail.message_summary(message),scope,address,message["mid"]))
+                inserted = con.execute("""INSERT OR IGNORE INTO imap_mail(scope,account,mid,received,content,decision)
+                    VALUES(?,?,?,?,?,?)""", (scope,address,message["mid"],message["received"],store.dump(message),
+                                             store.dump({"queuedAt":store.timestamp()}))).rowcount
             con.execute("UPDATE imap_state SET cursor=? WHERE scope=? AND account=? AND epoch=?",(uid,scope,address,epoch))
+        if message and inserted and on_arrival:
+            on_arrival()
     ok,data=box.status("INBOX","(MESSAGES UNSEEN)")
     if ok=="OK" and data and isinstance(data[0],bytes):
         counts=dict((k,int(v)) for k,v in re.findall(rb"(MESSAGES|UNSEEN) (\d+)",data[0]))
@@ -190,37 +193,48 @@ def link_existing(con, scope, message):
     return None
 
 
-def classify_one(scope, address, row):
-    m = json.loads(row["content"])
-    key = (scope,address,m["mid"])
+def extract_one(scope, address, row):
+    message = json.loads(row["content"])
+    key = (scope,address,message["mid"])
+    now = store.timestamp()
+    lease = now+120000
+    with store.db() as con:
+        claimed = con.execute("""UPDATE imap_mail SET decision=json_set(decision,'$.leaseUntil',?)
+            WHERE scope=? AND account=? AND mid=? AND state='queued' AND coalesce(json_extract(decision,'$.leaseUntil'),0)<=?
+            AND coalesce(json_extract(decision,'$.retryAfter'),0)<=?""", (lease,*key,now,now))
+        if not claimed.rowcount:
+            return
+    try:
+        item = mail_extraction.extract(address, message)
+    except ModelError as exc:
+        with store.db() as con:
+            con.execute("""UPDATE imap_mail SET decision=json_set(decision,'$.leaseUntil',0,'$.retryAfter',?,'$.error',?)
+                WHERE scope=? AND account=? AND mid=? AND state='queued' AND json_extract(decision,'$.leaseUntil')=?""",
+                (store.timestamp()+30000,str(exc),*key,lease))
+        return
+    recognition = item["recognition"]
     with store.db() as con:
         con.execute("BEGIN IMMEDIATE")
-        if not con.execute("SELECT 1 FROM imap_mail WHERE scope=? AND account=? AND mid=? AND state='queued'", key).fetchone():
+        pending = con.execute("""SELECT inquiry,json_extract(decision,'$.queuedAt') AS queued FROM imap_mail
+            WHERE scope=? AND account=? AND mid=? AND state='queued' AND json_extract(decision,'$.leaseUntil')=?""", (*key,lease)).fetchone()
+        if not pending:
             return
-        linked = link_existing(con,scope,m)
+        message["docs"] = item["docs"][1:]
+        linked = None if pending["inquiry"] else link_existing(con,scope,message)
+        state, ident = linked or ("extracted",item["id"])
+        if not linked:
+            if pending["inquiry"]:
+                con.execute("UPDATE intakes SET payload=? WHERE scope=? AND id=?", (store.dump(item),scope,ident))
+                con.execute("UPDATE mail_items SET docs=? WHERE scope=? AND mid=?", (store.dump(message["docs"]),scope,message["mid"]))
+            else:
+                incoming_mail.store_imap_inquiry(con,scope,message,item)
+        decision = dict(recognition, mode="direct", queuedAt=pending["queued"])
+        summary = {field:message[field] for field in ("sender","subject","body")}
         if linked:
-            con.execute("UPDATE imap_mail SET state=?,inquiry=?,content=? WHERE scope=? AND account=? AND mid=?",
-                        (*linked,incoming_mail.message_summary(m),*key))
-            return
-    result = (mail_intent.decision("review","attachment",engine="manual") if m.get("notice")
-              else mail_intent.classify_deepseek(m["subject"],m["body"]))
-    state = result["kind"]
-    result["processed"]=store.timestamp()
-    ident = ""
-    with store.db() as con:
-        con.execute("BEGIN IMMEDIATE")
-        # The operator can file a queued email while the classifier is running.
-        if not con.execute("SELECT 1 FROM imap_mail WHERE scope=? AND account=? AND mid=? AND state='queued'", key).fetchone():
-            return
-        if result.get("engine") == "deepseek":
-            store.event(con,scope,incoming_mail.mail_id(address,m["mid"]),"aiClassify",m["subject"],state,"DeepSeek")
-        if state != "other":
-            item = incoming_mail.inquiry(address, m)
-            ident = item["id"]
-            item.update(readStarted=store.timestamp(), triage=result)
-            incoming_mail.store_imap_inquiry(con, scope, m, item)
+            summary["extracted"] = [e for doc in item["docs"] for e in doc["extracted"]]
         con.execute("UPDATE imap_mail SET state=?,inquiry=?,decision=?,content=? WHERE scope=? AND account=? AND mid=?",
-                    (state,ident,store.dump(result),incoming_mail.message_summary(m),*key))
+                    (state,ident,store.dump(decision),store.dump(summary),*key))
+        store.event(con,scope,item["id"],"aiExtract","",str(recognition["count"]),recognition["engine"])
 
 
 def record_poll(scope, failure):
@@ -230,66 +244,64 @@ def record_poll(scope, failure):
                     (scope,account(),store.timestamp(),failure))
 
 
-def receive(scope):
+def receive(scope, on_arrival=None):
     failure = ""
     more = False
     try:
         with imaplib.IMAP4_SSL("imap.163.com", 993, ssl_context=ssl.create_default_context(), timeout=18) as box:
             check_login(box,secret("QUOTE_IMAP_PASSWORD"))
-            more = collect(scope,box)
+            more = collect(scope,box,on_arrival)
     except (OSError, imaplib.IMAP4.error, ValueError):
         failure = "163 收件失败，请检查 IMAP 授权、服务器网络及 993 端口。"
     record_poll(scope, failure)
     return more
 
 
-def classification_error(scope, failure):
-    with store.db() as con:
-        con.execute("UPDATE imap_state SET classification_error=? WHERE scope=? AND account=?", (failure, scope, account()))
-
-
-def classify_pending(scope):
+def extract_pending(scope):
     address = account()
-    failure = ""
+    now = store.timestamp()
     with store.db() as con:
-        pending = con.execute("SELECT content FROM imap_mail WHERE scope=? AND account=? AND state='queued' ORDER BY received,mid LIMIT ?",
-                              (scope,address,BATCH+1)).fetchall()
+        pending = con.execute("""SELECT content FROM imap_mail WHERE scope=? AND account=? AND state='queued'
+            AND coalesce(json_extract(decision,'$.leaseUntil'),0)<=? AND coalesce(json_extract(decision,'$.retryAfter'),0)<=?
+            ORDER BY received,rowid LIMIT ?""",(scope,address,now,now,BATCH+1)).fetchall()
     for row in pending[:BATCH]:
-        try:
-            classify_one(scope,address,row)
-        except ModelError as exc:
-            failure = str(exc)
-            break
-    classification_error(scope, failure)
-    return len(pending)>BATCH and not failure
+        extract_one(scope,address,row)
+    with store.db() as con:
+        con.execute("""UPDATE imap_state SET classification_error=coalesce((SELECT json_extract(decision,'$.error')
+            FROM imap_mail WHERE scope=? AND account=? AND state='queued' AND json_extract(decision,'$.error') IS NOT NULL
+            LIMIT 1),'') WHERE scope=? AND account=?""", (scope,address,scope,address))
+    return len(pending)>BATCH
 
 
 def sync(scope):
     more_mail = receive(scope)
-    more_pending = classify_pending(scope)
+    more_pending = extract_pending(scope)
     return more_mail or more_pending
 
 
-def classification_loop(scope, ready):
+def extraction_loop(scope, ready):
     while True:
         ready.wait()
         ready.clear()
         try:
-            while classify_pending(scope):
+            while extract_pending(scope):
                 pass
         except Exception:
-            classification_error(scope, "邮件识别暂未完成，将在下次收件后重试。")
+            with store.db() as con:
+                con.execute("UPDATE imap_state SET classification_error=? WHERE scope=? AND account=?",
+                            ("邮件提取暂未完成，将在下次收件后重试。",scope,account()))
 
 
 def worker_loop(scope):
     ready = threading.Event()
-    threading.Thread(target=classification_loop,args=(scope,ready),name="inbox-classification",daemon=True).start()
+    ready.set()
+    threading.Thread(target=extraction_loop,args=(scope,ready),name="inbox-extraction",daemon=True).start()
     while True:
         _wake.clear()
         _busy.set()
         started = time.monotonic()
         try:
-            more = receive(scope)
+            more = receive(scope,ready.set)
         except Exception:
             more = False
             record_poll(scope,"收件未完成，将在下次检查时重试。")

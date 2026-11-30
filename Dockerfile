@@ -17,6 +17,9 @@ RUN pip install --disable-pip-version-check --no-cache-dir --index-url "$PYTHON_
 COPY backend/ /app/backend/
 COPY shared/ /app/shared/
 COPY --from=frontend /app/frontend/out/ /app/frontend/out/
+COPY --from=frontend /usr/local/bin/node /usr/local/bin/node
+COPY --from=frontend /app/frontend/src/lib/catalogMatch.ts /app/frontend/src/lib/productText.ts /app/frontend/src/lib/
+RUN node --version
 RUN groupadd -g 10001 sales && useradd -u 10001 -g sales -M sales && install -d -m 0700 -o sales -g sales /var/lib/quotations
 ARG SOURCE_REVISION=unknown
 LABEL org.opencontainers.image.revision=$SOURCE_REVISION

@@ -54,7 +54,7 @@ class DashboardAndReplyTest(unittest.TestCase):
         self.assertEqual(mail.conversation(self.scope,item["id"])["root"], msg["Message-ID"])
         self.assertEqual([e["action"] for e in after["history"][item["id"]]], ["assign"])
 
-    def test_filing_a_queued_email_during_ai_classification_keeps_manual_assignment(self):
+    def test_filing_a_queued_email_during_extraction_keeps_manual_assignment(self):
         address = "sales@example.test"
         msg = dict(mid="<arrived@example.test>", sender="buyer@example.test", subject="New branch", body="Quote 4 tables",
                    docs=[], reply_to="", refs=[], received=store.timestamp())
@@ -66,11 +66,12 @@ class DashboardAndReplyTest(unittest.TestCase):
         with patch.object(live_mail, "account", return_value=address):
             message, = live_mail.messages(self.scope,None)["messages"]
         self.assertEqual((message["state"],message["inquiry"]), ("queued",item["id"]))
-        def classify(*_):
+        extract = live_mail.mail_extraction.extract
+        def file_during_extraction(account, message):
             store.assign(self.scope, {"inquiry":item["id"], "project":"P-2401"})
-            return {"kind":"other","engine":"deepseek"}
-        with patch.object(live_mail.mail_intent, "classify_deepseek", side_effect=classify):
-            live_mail.classify_one(self.scope,address,{"content":payload})
+            return extract(account, message)
+        with patch.object(live_mail.mail_extraction, "extract", side_effect=file_during_extraction):
+            live_mail.extract_one(self.scope,address,{"content":payload})
         for _ in range(2):
             store.record_extraction(self.scope, {"inquiry":item["id"],"count":1})
         after = store.workspace(self.scope)

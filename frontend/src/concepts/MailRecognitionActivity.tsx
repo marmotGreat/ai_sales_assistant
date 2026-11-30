@@ -5,8 +5,8 @@ import { stageText, useText, type Inquiry, type Scenario, type WorkspaceData } f
 import type { InboxMessage, InboxPage } from "./LiveInbox";
 
 export function groupRecognition(list: Inquiry[], scenario: Scenario | null, history: WorkspaceData["history"]) {
-  const processing: Inquiry[] = [], classified: Inquiry[] = [], complete: Inquiry[] = [];
-  if (!scenario) return {processing, classified, complete};
+  const processing: Inquiry[] = [], complete: Inquiry[] = [];
+  if (!scenario) return {processing, complete};
   for (const q of list) {
     if (q.floorPlan) continue;
     const stage = scenario.stages[q.id];
@@ -14,15 +14,14 @@ export function groupRecognition(list: Inquiry[], scenario: Scenario | null, his
     const fromMailbox = q.id.startsWith("U-M") || q.id.startsWith("U-E");
     if (!seeded && !fromMailbox && !q.docs?.some(doc => doc.kind === "text" && !doc.name)) continue;
     const extracted = history[q.id]?.some(event => event.action === "aiExtract");
-    if (stage === "ready" || extracted || (seeded && !stage)) complete.push(q);
-    else if (scenario.live && q.triage) classified.push(q);
-    else if (stage || q.readStarted || q.id.startsWith("U-M")) processing.push(q);
+    if (q.recognition || stage === "ready" || extracted || (seeded && !stage)) complete.push(q);
+    else if (q.awaitingExtraction || stage || (!q.triage && q.readStarted)) processing.push(q);
   }
-  return {processing, classified, complete};
+  return {processing, complete};
 }
 
-// Closed non-inquiries have no project record. Read their mailbox metadata on demand.
-function ClassifiedMail({total}:{total:number}) {
+// Linked replies share a project record but have their own extraction.
+function RecognizedReplies({total}:{total:number}) {
   const {api} = useDesk(), t = useText();
   const [mails, setMails] = useState<InboxMessage[]>([]);
   const [before, setBefore] = useState(0), [next, setNext] = useState(0);
@@ -34,7 +33,7 @@ function ClassifiedMail({total}:{total:number}) {
     setLoading(true); setError(false);
     api<InboxPage>("mailbox-messages", undefined, before ? "&before=" + before : "").then(page => {
       if (!active) return;
-      const matches = page.messages.filter(mail => mail.state === "other");
+      const matches = page.messages.filter(mail => mail.durationMs != null && ["reply","supplier"].includes(mail.state));
       setMails(previous => [...previous, ...matches.filter(mail => !previous.some(previousMail => previousMail.id === mail.id))]);
       setNext(page.more ? page.messages.at(-1)?.id || 0 : 0);
     }).catch(() => { if (active) setError(true); }).finally(() => { if (active) setLoading(false); });
@@ -65,15 +64,13 @@ function ClassifiedMail({total}:{total:number}) {
 export function MailRecognitionActivity({groups, processingRef}:{groups: ReturnType<typeof groupRecognition>; processingRef: RefObject<HTMLDetailsElement>}) {
   const {scenario, go} = useDesk(), t = useText();
   const [showComplete, setShowComplete] = useState(false);
-  const other = scenario?.inbox?.counts.other || 0;
-  const finished = groups.complete.length + other;
+  const linkedReplies = scenario?.inbox?.recognizedReplies || 0;
+  const finished = groups.complete.length + linkedReplies;
   return <aside className="lx-home-aside lx-recognition" aria-labelledby="background-activity">
     <div className="lx-section-head"><h2 id="background-activity">{t("Background activity","后台动态","背景動態","Actividad en segundo plano")}</h2><Activity size={17}/></div>
-    {(["processing","classified","complete"] as const).map(group => {
+    {(["processing","complete"] as const).map(group => {
       const running = group === "processing", complete = group === "complete", rows = groups[group], count = complete ? finished : rows.length;
-      if (group === "classified" && !count) return null;
-      const title = running ? t("AI recognition in progress","正在 AI 识别","正在 AI 辨識","IA en curso") : complete ? t("Recognition complete","已完成全部识别","已完成全部辨識","Identificación completa")
-        : t("Classified · awaiting item review","已分类 · 待核对商品","已分類 · 待核對商品","Clasificados · pendientes de revisión");
+      const title = running ? t("AI recognition in progress","正在 AI 识别","正在 AI 辨識","IA en curso") : t("Recognition complete","已完成全部识别","已完成全部辨識","Identificación completa");
       const unit = t(count === 1 ? "email" : "emails","封","封",count === 1 ? "correo" : "correos");
       return <details key={group} className="lx-recognition-group" data-ai-group={group} ref={running ? processingRef : undefined}
         open={!complete || showComplete} onToggle={!complete ? undefined : event => setShowComplete(event.currentTarget.open)}>
@@ -82,13 +79,13 @@ export function MailRecognitionActivity({groups, processingRef}:{groups: ReturnT
         <div className="lx-recognition-list">
           {rows.map(q => {
             const stage = scenario?.stages[q.id];
-            const detail = running ? stage ? t(...stageText[stage]) : q.triage ? t("Awaiting item extraction","等待提取商品明细","等待擷取商品明細","Extracción pendiente") : t("Awaiting recognition","等待识别","等待辨識","En espera") : "";
+            const detail = running ? stage ? t(...stageText[stage]) : q.triage ? t("Awaiting item extraction","等待提取商品明细","等待擷取商品明細","Extracción pendiente") : t("Awaiting recognition","等待识别","等待辨識","En espera") : q.recognition ? new Intl.NumberFormat(undefined).format(q.recognition.durationMs)+" ms" : "";
             return <button key={q.id} type="button" className="lx-recognition-mail" data-mail-id={q.id} onClick={() => go("review",q.id)}>
               <Mail size={14}/><span><b>{q.subject}</b><small>{q.sender}{detail && " · " + detail}</small></span>
             </button>;
           })}
-          {complete && showComplete && other > 0 && <ClassifiedMail key={other} total={other}/>}
-          {!count && <p>{running ? t("No emails are being classified.","当前没有待分类邮件。","目前沒有待分類郵件。","No hay correos en clasificación.") :
+          {complete && showComplete && linkedReplies > 0 && <RecognizedReplies key={linkedReplies} total={linkedReplies}/>}
+          {!count && <p>{running ? t("No emails awaiting extraction.","当前没有待提取的邮件。","目前沒有待擷取的郵件。","No hay correos pendientes de extracción.") :
             t("No completed emails yet.","暂无已完成识别的邮件。","暫無已完成辨識的郵件。","Aún no hay correos procesados.")}</p>}
         </div>
       </details>;

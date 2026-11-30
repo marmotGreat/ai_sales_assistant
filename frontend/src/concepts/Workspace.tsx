@@ -100,7 +100,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
   const quoteFile=useCallback(async(payload:Record<string,unknown>)=>(await request("quote-file",payload)).blob(),[request]);
   const {boot:loadRecords,...records}=useServerRecords(data,setData,api,scenario?.recordsVersion);
   const mailboxRevision=useRef<string>();
-  const mailVersion=(s:Scenario)=>[s.mail?.revision,s.inbox?.counts.queued||0].join("/");
+  const mailVersion=(s:Scenario)=>[s.mail?.revision,JSON.stringify(s.inbox?.counts||{})].join("/");
   const refresh=useCallback(async()=>{
     const next=await api<WorkspaceData>("workspace");
     setWork(next);setData(prev=>restoreSupplierDeliveries(prev,next.supplierDeliveries));

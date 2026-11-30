@@ -39,10 +39,10 @@ def pending(con, scope, ident=None):
                 message = {**dict(row), "docs": json.loads(row["docs"]), "received": row["stamp"]}
                 yield "", message, inquiry("", message)
     if ident is None or ident.startswith("U-M"):
-        for row in con.execute("SELECT account,mid,content FROM imap_mail WHERE scope=? AND state='queued'", (scope,)):
+        for row in con.execute("SELECT account,mid,content FROM imap_mail WHERE scope=? AND state='queued' AND inquiry=''", (scope,)):
             if ident is None or mail_id(row["account"], row["mid"]) == ident:
                 message = json.loads(row["content"])
-                yield row["account"], message, inquiry(row["account"], message)
+                yield row["account"], message, dict(inquiry(row["account"], message),awaitingExtraction=True)
 
 
 def store_imap_inquiry(con, scope, message, item):
@@ -60,8 +60,8 @@ def file_pending(con, scope, ident):
     account, message, item = selected
     if account:
         store_imap_inquiry(con, scope, message, item)
-        con.execute("UPDATE imap_mail SET state='inquiry',inquiry=?,content=? WHERE scope=? AND account=? AND mid=?",
-                    (ident, message_summary(message), scope, account, message["mid"]))
+        con.execute("UPDATE imap_mail SET inquiry=? WHERE scope=? AND account=? AND mid=?",
+                    (ident, scope, account, message["mid"]))
     else:
         con.execute("INSERT INTO intakes VALUES(?,?,?)", (scope, ident, store.dump(item)))
         con.execute("UPDATE mail_items SET inquiry=?,kind='original',method='manual' WHERE scope=? AND mid=?",

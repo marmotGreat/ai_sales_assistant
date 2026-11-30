@@ -283,7 +283,7 @@ def assign(scope,payload):
             if old[0] == project or (isinstance(new_name, str) and existing_project(con,scope,old[0]) == new_name.strip()):
                 return old[0]
             abort(409,description="这封邮件已归入其他项目，请查看最新归属。")
-        incoming=con.execute("SELECT 1 FROM imap_mail WHERE scope=? AND inquiry=? AND state IN ('inquiry','revision','review')",(scope,ident)).fetchone()
+        incoming=con.execute("SELECT 1 FROM imap_mail WHERE scope=? AND inquiry=? AND state IN ('extracted','inquiry','revision','review')",(scope,ident)).fetchone()
         if (private_mode() or ident not in UNASSIGNED) and not incoming and not file_pending(con,scope,ident):
             abort(409,description="这封邮件的状态已更新，请返回列表查看。")
         if new_name:

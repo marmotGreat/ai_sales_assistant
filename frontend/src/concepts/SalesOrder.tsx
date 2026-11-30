@@ -52,7 +52,7 @@ export function SalesOrder({q}:{q:Inquiry}){
   const recognition=useOrderRecognition(docs,edits,d.catalog,processing), items=recognition.items;
   const extractionLogged=useRef(false);
   useEffect(()=>{
-    if (extractionLogged.current || recognition.loading || recognition.failed || q.floorPlan ||
+    if (extractionLogged.current || recognition.loading || recognition.failed || q.floorPlan || q.recognition ||
         d.scenario?.events[q.id]?.ready || d.workspace.history[q.id]?.some(e=>e.action==="aiExtract")) return;
     extractionLogged.current=true;
     void d.api("recognized",{inquiry:q.id,count:items.length}).then(d.refresh).catch(()=>{extractionLogged.current=false});

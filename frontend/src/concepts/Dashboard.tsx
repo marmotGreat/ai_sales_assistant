@@ -7,7 +7,8 @@ import { DashboardShortages } from "./ShortagesPage";
 
 type FieldReview={inquiry:string;item:string;field:"sku"|"qty";proposed:string|number|null;confirmed:string|number;stamp:number;anchor:SourceFocus};
 type Lookup={id:string;project:string;inquiry:string;created:number;total:number;done:number;finish:number|null;exceptions:number};
-type Metrics={reviews:FieldReview[];checks:Lookup[];inbound?:{id:number;inquiry:string;subject:string;state:string;received:number;processed:number|null}[]};
+type MailTiming={id:number;inquiry:string;subject:string;state:string;received:number;processed:number|null;queuedAt?:number|null;started?:number|null;durationMs?:number|null;modelMs?:number|null};
+type Metrics={reviews:FieldReview[];checks:Lookup[];inbound?:MailTiming[]};
 type Entry={id:string;title:string;detail:string;inquiry?:string;project?:string;quote?:string;anchor?:SourceFocus;inbox?:boolean};
 type Drill={title:string;entries:Entry[]};
 type Timing={entry:Entry;ms:number};
@@ -38,17 +39,16 @@ export function Dashboard(){
   const reviewedIds=new Set(records.reviews.map(r=>r.inquiry));
   const covered=reviewable.filter(id=>reviewedIds.has(id)),unreviewed=reviewable.filter(id=>!reviewedIds.has(id));
   const newly=d.workspace.projects.filter(p=>!/^P-24\d\d$/.test(p.id)&&inWindow(p.created)).length;
-  const liveStages:Record<string,Partial<Record<Stage,number>>>={};
-  for(const m of records.inbound??[]){
-    if(m.processed&&m.inquiry&&inquiryMap.has(m.inquiry))liveStages[m.inquiry]={received:m.received,ready:m.processed,
-      classified:m.state==="inquiry"||m.state==="revision"?m.processed:undefined};
-  }
-  const stageRows=Object.entries(d.scenario?.live?liveStages:d.scenario?.events||{}).filter(([id])=>inquiryMap.has(id));
+  const stageRows=Object.entries(d.scenario?.events||{}).filter(([id])=>inquiryMap.has(id));
   const stage=(s:Stage)=>stageRows.filter(([,e])=>inWindow(e[s])).map(([id,e])=>inquiryEntry(id,date(e[s]!)));
-  const ready=stage("ready"),classified=stage("classified");
-  const received=records.inbound?records.inbound.filter(m=>inWindow(m.received)).map(m=>({id:String(m.id),title:m.subject||"—",detail:date(m.received),
-    inquiry:inquiryMap.has(m.inquiry)||["queued","inquiry","revision","review"].includes(m.state)?m.inquiry:undefined,inbox:true})):stage("received");
-  const parsed=d.workspace.imported.filter(q=>!q.floorPlan&&!q.triage&&inWindow(q.created));
+  function mailEntry(m:MailTiming):Entry {
+    return {id:String(m.id),title:m.subject||"—",detail:date(m.processed??m.received),
+      inquiry:inquiryMap.has(m.inquiry)||["queued","extracted","inquiry","revision","review"].includes(m.state)?m.inquiry:undefined,inbox:true};
+  }
+  const recentMail=(records.inbound??[]).filter(m=>inWindow(m.processed)&&m.durationMs!=null);
+  const ready=records.inbound?recentMail.map(mailEntry):stage("ready");
+  const received=records.inbound?records.inbound.filter(m=>inWindow(m.received)).map(mailEntry):stage("received");
+  const parsed=d.workspace.imported.filter(q=>!q.floorPlan&&!q.triage&&!q.id.startsWith("U-M")&&inWindow(q.created));
   const reviews=records.reviews.filter(r=>inWindow(r.stamp)),scored=reviews.filter(r=>r.proposed!==null),correct=scored.filter(r=>r.proposed===r.confirmed);
   const unchanged=t("Accepted as extracted","原值正确","原值正確","Aceptado sin cambios"),corrected=t("Corrected","已纠正","已更正","Corregido"),supplied=t("Entered by operator","人工补全","人工補全","Completado manualmente");
   function reviewEntry(r:FieldReview):Entry {
@@ -63,7 +63,9 @@ export function Dashboard(){
   const quoteEntries=(qs:typeof quotes)=>qs.map(q=>({id:q.id,title:q.name,detail:q.id+" · "+date(q.created),quote:q.id}));
   const pending=d.list.filter(q=>disposition(q,d.scenario,d.data)==="pending"),processing=d.list.filter(q=>disposition(q,d.scenario,d.data)==="processing"),unassigned=d.list.filter(q=>disposition(q,d.scenario,d.data)==="unassigned");
   const mailTitle=t("Email extractions complete","邮件识别完成","郵件辨識完成","Correos procesados"),accuracyTitle=t("Field accuracy","字段首次准确率","欄位首次準確率","Precisión inicial de campos");
-  const aiTimes:Timing[]=stageRows.flatMap(([id,v])=>inWindow(v.ready)&&v.received!=null&&v.ready!=null?[{entry:inquiryEntry(id),ms:v.ready-v.received}]:[]);
+  const aiTimes:Timing[]=recentMail.map(m=>({entry:mailEntry(m),ms:m.durationMs!}));
+  const waitTimes:Timing[]=recentMail.flatMap(m=>m.started!=null&&m.started>=m.received?[{entry:mailEntry(m),ms:m.started-m.received}]:[]);
+  const modelTimes:Timing[]=recentMail.flatMap(m=>m.modelMs!=null&&m.modelMs>0?[{entry:mailEntry(m),ms:m.modelMs}]:[]);
   const lookupTimes:Timing[]=complete.map(c=>({entry:checkEntry(c),ms:c.finish!-c.created}));
   const importTimes:Timing[]=parsed.flatMap(q=>q.created!=null&&q.readStarted!=null?[{entry:inquiryEntry(q.id),ms:q.created-q.readStarted}]:[]);
   const turnaround:Timing[]=[];
@@ -79,8 +81,7 @@ export function Dashboard(){
   const samples=t("samples","个样本","個樣本","muestras"),local=t("Local","本地","本機","Local"),demo=t("Demo","演示","示範","Demo"),batch=t("Inventory checks completed","已完成库存核验","已完成庫存核驗","Consultas de stock terminadas");
   const operations=[
     {title:t("Emails received","已收邮件","已收郵件","Correos recibidos"),type:d.scenario?.live?"163 IMAP":demo,rows:received},
-    {title:t("Inquiries identified","已判定为询价","已判定為詢價","Consultas identificadas"),type:d.scenario?.live?"DeepSeek":demo,rows:classified},
-    {title:mailTitle,type:d.scenario?.live?"DeepSeek":demo,rows:ready},
+    {title:mailTitle,type:d.scenario?.live?t("Background","后台","背景","En segundo plano"):demo,rows:ready},
     {title:t("Manual imports parsed","粘贴与文件导入已解析","貼上與檔案匯入已解析","Importaciones procesadas"),type:local,rows:parsed.map(q=>inquiryEntry(q.id,date(q.created!)))},
     {title:batch,type:local,rows:complete.map(checkEntry)},
     {title:t("Quotes prepared","已生成报价","已產生報價","Cotizaciones preparadas"),type:t("Drafts","草稿","草稿","Borradores"),rows:quoteEntries(quotes)},
@@ -128,7 +129,7 @@ export function Dashboard(){
     <div className="lx-coverage"><span>{t("Inquiries reviewed · current","已人工核对的询价 · 当前","已人工覆核的詢價 · 目前","Consultas revisadas · actual")}</span><button title={t("Open reviewed inquiries","查看已核对询价","查看已覆核詢價","Ver consultas revisadas")} onClick={()=>section(t("Reviewed inquiries","已核对询价","已覆核詢價","Consultas revisadas"),covered.map(id=>inquiryEntry(id)))}>{covered.length} / {reviewable.length}</button>{Boolean(unreviewed.length)&&<button onClick={()=>section(t("Awaiting first review","待首次人工核对","待首次人工覆核","Pendientes de primera revisión"),unreviewed.map(id=>inquiryEntry(id)))}>{t("Review queue","待核对","待覆核","Por revisar")}<ArrowUpRight size={12}/></button>}</div><div className="lx-db-actions">{qualityGroups.map(({name,rows})=><button key={name} onClick={()=>section(name,rows.map(reviewEntry))}><span>{name}</span><b>{rows.length}</b><ArrowRight size={14}/></button>)}</div><p>{t("Compared with your first explicit review. A missing prediction is counted separately. No reviewed predictions yet shows —.","首次预测与人工首次核对值一致，计为正确。缺失预测单列人工补全；没有已核对预测时显示 —。","首次預測與人工首次覆核值一致，計為正確。缺漏另計人工補全，尚無已覆核預測時顯示 —。","Se compara con la primera revisión humana. Las predicciones ausentes se cuentan aparte. Sin predicciones revisadas se muestra —.")}</p>{!scored.length&&pending[0]&&<button className="lx-check-example" onClick={()=>d.go("review",pending[0].id)}>{t("Review the first inquiry","去核对第一份询价","前往覆核第一份詢價","Revisar la primera consulta")}<ArrowRight size={13}/></button>}</section></div>
   <div className="lx-db-grid"><section className="lx-db-panel"><div className="lx-db-title"><h2>{t("Execution time","执行效率","執行效率","Tiempos de ejecución")}</h2></div>
     <div className="lx-timing-table"><div><span>{t("Step","环节","環節","Etapa")}</span><span>{t("Median","中位数","中位數","Mediana")}</span><span>P90</span><span>{t("Samples","样本","樣本","Muestras")}</span></div>
-    {([{title:t("Email received → ready (demo)","收件 → 识别完成（演示）","收件 → 辨識完成（示範）","Correo → extracción (demo)"),rows:aiTimes},{title:t("Local document import","本地文件解析","本機檔案解析","Importación local"),rows:importTimes},{title:t("Local stock lookup","本地库存核验","本機庫存核驗","Consulta de stock local"),rows:lookupTimes},{title:speedTitle,rows:turnaround}]).map(s=><button key={s.title} onClick={()=>section(s.title,timingEntries(s.rows))}><span>{s.title}</span><b>{duration(quantile(s.rows.map(r=>r.ms),.5))}</b><b>{duration(quantile(s.rows.map(r=>r.ms),.9))}</b><span>{s.rows.length}</span></button>)}</div></section>
+    {([{title:t("Receipt to extraction start","收件至开始提取","收件至開始擷取","Recepción hasta el inicio"),rows:waitTimes},{title:t("Item extraction","商品明细提取","商品明細擷取","Extracción de artículos"),rows:aiTimes},{title:t("Model call","模型调用","模型呼叫","Llamada al modelo"),rows:modelTimes},{title:t("Local document import","本地文件解析","本機檔案解析","Importación local"),rows:importTimes},{title:t("Local stock lookup","本地库存核验","本機庫存核驗","Consulta de stock local"),rows:lookupTimes},{title:speedTitle,rows:turnaround}]).map(s=><button key={s.title} onClick={()=>section(s.title,timingEntries(s.rows))}><span>{s.title}</span><b>{duration(quantile(s.rows.map(r=>r.ms),.5))}</b><b>{duration(quantile(s.rows.map(r=>r.ms),.9))}</b><span>{s.rows.length}</span></button>)}</div></section>
     <section className="lx-db-panel"><div className="lx-db-title"><h2>{t("Project status","项目进展","專案進展","Estado de proyectos")}</h2><small>{t("Current","当前","目前","Actual")}</small></div><div className="lx-db-actions">{phases.map((name,i)=><button key={name} onClick={()=>section(name,projectGroups[i])}><span>{name}</span><b>{projectGroups[i].length}</b><ArrowRight size={14}/></button>)}</div></section></div>
   <dialog ref={dialog} className="lx-drill-dialog" onCancel={()=>show(null)} onClick={e=>{if(e.target===e.currentTarget)show(null)}}><div><header><h2>{detail?.title}</h2><button aria-label={t("Close","关闭","關閉","Cerrar")} onClick={()=>show(null)}><X size={16}/></button></header>
     {detail?.entries.length?<div className="lx-drill-list">{detail.entries.map((e,i)=><button key={e.id+i} onClick={()=>open(e)}><span><b>{e.title}</b><small>{e.detail}</small></span><ArrowUpRight size={15}/></button>)}</div>:<p>{t("No matching records.","暂无符合条件的记录。","暫無符合條件的紀錄。","No hay registros para este indicador.")}</p>}</div></dialog>

@@ -56,7 +56,7 @@ export type SourceLang = "es" | "en" | "zh-CN" | "zh-TW";
 export type Mapping={header:number;sku:number;qty:number;description:number};
 export type Sheet={name:string;rows:string[][];merges:string[];mapping:Mapping};
 export type DocumentSource={kind:"text"|"workbook";name:string;lang:SourceLang;text?:string;translation?:string;sheets?:Sheet[];extractionVersion?:number;extracted?:import("./sources").Evidence[]};
-export type Inquiry = { id: string; project: string; projectId?:string; floorPlan?:FloorPlan; client?:string; docs?:DocumentSource[];created?:number;readStarted?:number; sender: string; initials: string; lang: SourceLang; subject: string; qty: number; attachments: number; time: string; owner: string; triage?:{kind:"inquiry"|"revision"|"review";evidence:string;engine:string};notice?:string };
+export type Inquiry = { id: string; project: string; projectId?:string; floorPlan?:FloorPlan; client?:string; docs?:DocumentSource[];created?:number;readStarted?:number;awaitingExtraction?:boolean;recognition?:{started:number;processed:number;durationMs:number;count:number;engine:string}; sender: string; initials: string; lang: SourceLang; subject: string; qty: number; attachments: number; time: string; owner: string; triage?:{kind:"inquiry"|"revision"|"review";evidence:string;engine:string};notice?:string };
 export type Project={id:string;name:string;created:number};
 export function hasIncomingSource(q: Inquiry) {
   return !q.floorPlan && (!q.docs || q.docs.some(doc => doc.kind === "text" ? !doc.name : q.sender !== q.owner));
@@ -95,7 +95,7 @@ export type QuoteLine = CartRow & {unit:number;name?:string;description?:string;
 export type MailMessage={mid:string;inquiry:string|null;direction:"in"|"out";kind:"original"|"question"|"quote"|"reply";sender:string;subject:string;body:string;stamp:number;parent:string;method:string;docs:DocumentSource[];attachments?:{filename:string;contentType:string}[];snapshot:{id:string;version:number;total:number;recipient?:string;discount?:number;buyer?:Buyer|null;rows:QuoteLine[]}|null};
 export type ThreadData={root:string;mailbox:string;messages:MailMessage[];answers:{mid:string;sku:string;qty:number;excerpt:string}[]};
 export type Scenario = {token:string;start:number;stages:Record<string,Stage>;events:Record<string,Partial<Record<Stage,number>>>;mail?:{unlinked:number;revision:number;byInquiry:Record<string,{count:number;stamp:number}>};
-  live?:boolean;deepseek?:boolean;recordsVersion?:number;inbox?:{address:string;intervalSeconds:number;busy:boolean;checked:number;error:string;total:number|null;unseen:number|null;counts:Record<string,number>}};
+  live?:boolean;deepseek?:boolean;recordsVersion?:number;inbox?:{recognizedReplies?:number;address:string;intervalSeconds:number;busy:boolean;checked:number;error:string;total:number|null;unseen:number|null;counts:Record<string,number>}};
 export type EventEntry = {when:number; actor:string; action:"confirm"|"draft"|"send"|"layout"|"stock"|"assign"|"project"|"import"|"checkStart"|"checkRow"|"receive"|"link"|"message"|"answer"|"reviewFields"|"supplierInquiry"|"supplierSent"|"supplierReply"|"manufacturer"|"aiClassify"|"aiExtract"|"aiDraft"; before:string; after:string; source?:string};
 export type DemoQuote = { id:string; parent:string;projectId?:string;verification?:CheckBatch;buyer?:Buyer;order?:OrderDraft;needsCheck?:boolean;revisedFrom?:string; name:string; rows:QuoteLine[]; discount:number; total:number; created:number;generatedAt?:number; sent?:boolean;sentAt?:number;version?:number;outgoing?:string;recipient?:string;sentLanguage?:SourceLang };
 export function quoteProjectId(quote: DemoQuote, assignments: WorkspaceData["assignments"]) {
@@ -115,6 +115,7 @@ export type QuoteReplyDraft={parent?:string;to?:string;language?:SourceLang;bodi
 export type UserData = {confirmed:Record<string,number>;quotes:DemoQuote[];quoteReplies?:Record<string,QuoteReplyDraft>;history:Record<string,EventEntry[]>;stock:Record<string,{qty:number|null;eta:string}>;layouts:SavedRoom[];orders?:Record<string,OrderDraft>;supplierMail?:Record<string,SupplierMail>;supplierRecipients?:Record<string,string>;supplierThreads?:Record<string,SupplierThread>;supplierSelections?:Record<string,string[]>;supplierExclusions?:Record<string,string[]>};
 export const seedUser = (): UserData => ({confirmed:{},quotes:[],history:{},stock:{[tableSku]:{qty:18,eta:""},[sinkSku]:{qty:4,eta:""}},layouts:[]});
 export function disposition(q:Inquiry, scenario:Scenario|null, data:UserData):Status {
+  if(q.awaitingExtraction)return "processing";
   const lastReply=scenario?.mail?.byInquiry[q.id]?.stamp || 0;
   const quote=data.quotes.find(item=>{
     if(item.parent!==q.id)return false;
