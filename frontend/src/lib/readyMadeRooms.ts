@@ -40,9 +40,24 @@ export function templateItems(preset: ReadyMadeRoom): Piece[] {
   return preset.items.map((item, i) => ({ ...item, key: "preset-" + preset.id + "-" + (i + 1), rotation: 0 }));
 }
 
+// The previous release cached the starter equipment on selection. Only upgrade an exact, unsaved starter.
+const formerEquipment: Record<RoomTemplate,string> = {
+  cafe: "MET-BEV-3036@12,12 MET-UBIB-1824@96,12 MET-UBS-118@168,12 MET-WTH-2430@48,132 MET-WTH-2430@144,132 MET-GS1836-4@12,252",
+  diner: "MET-SE-18183N@12,12 MET-SDT-30L@120,12 MET-CDT-24L@204,12 MET-CTD-3036@288,12 MET-WTH-2430@60,150 MET-WTH-2430@156,150 MET-WTPS-3048L@252,150 MET-GS1836-4@12,312 MET-GS1836-4@120,312 LIT-AEDW-1@276,312",
+  grill: "MET-LQD-12@12,12 MET-UBIB-247-CP@96,12 MET-UBBS-1824@186,12 MET-UBS-227@276,12 MET-BEV-3036@378,12 MET-WTHB-3024@36,168 MET-WTH-2430@144,168 MET-WTH-2430@252,168 LIT-AEDW-1@366,168 MET-SE-18183N@12,324 MET-SDT-30L@144,324 MET-CTD-3036@258,324 MET-KRA42@12,474 MET-GS1836-4@126,474 MET-GS1836-4@360,474",
+};
+export function upgradeStarter(plan: FloorPlan): FloorPlan {
+  const preset=getRoomTemplate(plan.room);
+  if(!preset || plan.room.furniture || plan.room.door!=="bottom" || plan.room.position!==.5) return plan;
+  const original=plan.items.every((p,i)=>p.key==="preset-"+preset.id+"-"+(i+1) && p.rotation===0) &&
+    plan.items.map(p=>p.product+"@"+p.x+","+p.y).join(" ")===formerEquipment[preset.id];
+  return original ? {room:templateRoom(preset),items:templateItems(preset)} : plan;
+}
+
 // Older editable templates only stored a background drawing. Keep any equipment the user placed.
 export function editablePlan<T extends FloorPlan>(plan: T): T {
   const preset = getRoomTemplate(plan.room);
   if (!preset || plan.room.priceSource === "pdf") return plan;
-  return { ...plan, room: { ...plan.room, priceSource: "pdf" } };
+  return { ...plan, room: { ...plan.room, priceSource: "pdf",
+    furniture: plan.room.furniture ?? (plan.items.length ? [] : templateFurniture(preset)) } };
 }

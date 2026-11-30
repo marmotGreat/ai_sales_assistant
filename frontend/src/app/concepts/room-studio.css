@@ -145,3 +145,61 @@
 .lx-equipment-empty { padding: 6px; color: var(--muted); }
 .studio .lx-artfoot [data-room-preview-total] { min-height: 28px; flex-wrap: wrap; font-size: 12px; }
 .lx-products button > b,.lx-products button > small { overflow-wrap: anywhere; }
+
+.studio .lx-plan-steps button[aria-current=step] { background: #314d3c; color: #fff; }
+.lx-plan-steps button[aria-current=step] span { background: #56715e; }
+.studio .lx-room .lx-editor-grid {
+  display: grid; grid-template-columns: minmax(190px, 19%) minmax(0, 1fr) minmax(205px, 21%);
+  grid-template-rows: auto; gap: clamp(10px, 1.3vw, 22px); height: auto; align-items: start;
+  border: 0; border-radius: 0; overflow: visible;
+}
+.studio .lx-room .lx-editor-grid > :is(.lx-palette,.lx-art-column,.lx-inspector) {
+  min-width: 0; grid-row: 1; border: 1px solid #d8ded7; border-radius: 10px; background: #fff;
+}
+.studio .lx-room .lx-editor-grid > .lx-palette { grid-column: 1; display: block; padding: 14px; }
+.studio .lx-room .lx-editor-grid > .lx-art-column { grid-column: 2; overflow: hidden; }
+.studio .lx-room .lx-editor-grid > .lx-inspector { grid-column: 3; padding: 16px; overflow: visible; }
+.studio .lx-editor-grid .lx-artboard { flex: none; min-height: 0; height: clamp(385px, calc(100dvh - 252px), 840px); background: #fff; }
+.lx-room .lx-artbar { padding: 7px 9px; gap: 6px; }
+.studio .lx-room .lx-artbar select { padding: 4px; max-width: 130px; min-height: 29px; font-size: 12px; }
+.lx-room .lx-palette .lx-segment { display: flex; flex-wrap: wrap; margin-block: 10px; }
+.studio .lx-room .lx-segment button { padding-inline: 7px; font-size: 12px; }
+.lx-furniture-library,.studio .lx-editor-grid .lx-palette-list { height: auto; max-height: clamp(325px, calc(100dvh - 340px), 740px); overflow: auto; scrollbar-width: thin; }
+.lx-furniture-library section + section { margin-top: 15px; }
+.lx-furniture-library h3 { margin: 0 0 7px; color: #4c5f51; font-size: 12px; }
+.studio .lx-furniture-library button {
+  width: 100%; display: grid; grid-template-columns: 31px minmax(0,1fr) 13px; align-items: center; gap: 9px;
+  padding: 8px; margin-bottom: 5px; text-align: start; border: 1px solid #dce1da; border-radius: 6px;
+}
+.studio .lx-furniture-library button:hover { border-color: #608368; background: #f3f6f0; }
+.lx-furniture-library button > svg:first-child { width: 30px; height: 34px; }
+.lx-furniture-library button > span { display: grid; gap: 2px; }
+.lx-furniture-library button b { font-size: 13px; }
+.lx-furniture-library button small,.lx-quote-hint { font-size: 11px; color: var(--muted); }
+.lx-seat-summary { display: grid; gap: 2px; padding-bottom: 15px; }
+.lx-seat-summary h2 { font: 500 14px var(--sans); color: #506056; margin: 0; }
+.lx-seat-summary strong { font: 650 clamp(34px,3vw,49px)/1.1 var(--sans); color: #233b2c; letter-spacing: -.05em; }
+.lx-seat-summary small { color: var(--muted); }
+.lx-room .lx-checks { max-height: 180px; overflow-y: auto; }
+.lx-room .lx-checks small { display: flex; gap: 6px; background: #edf3ed; color: #37533e; padding: 8px; border-radius: 5px; }
+.lx-room .lx-quote-hint { margin: 12px 0 0; }
+.studio .lx-room .lx-sheet .piece-number { fill: #18221b; stroke: #fffcf4; stroke-width: 2.3px; paint-order: stroke; stroke-linejoin: round; pointer-events: none; }
+.studio .lx-room .lx-sheet .selection-ring { stroke: #267b59; stroke-width: 2; }
+.studio .lx-room.canvas-focus .lx-editor-grid { grid-template-columns: minmax(0,1fr); }
+.studio .lx-room.canvas-focus .lx-editor-grid > .lx-art-column { grid-column: 1; }
+.studio .lx-room.canvas-focus .lx-editor-grid > :is(.lx-palette,.lx-inspector) { display: none; }
+.studio .lx-room.canvas-focus .lx-editor-grid .lx-artboard { height: 75dvh; }
+@media (max-width: 880px) {
+  .studio .lx-room .lx-editor-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .studio .lx-room .lx-editor-grid > .lx-art-column { grid-column: 1/-1; grid-row: 1; }
+  .studio .lx-room .lx-editor-grid > .lx-palette { grid-column: 1; grid-row: 2; }
+  .studio .lx-room .lx-editor-grid > .lx-inspector { grid-column: 2; grid-row: 2; }
+  .studio .lx-editor-grid .lx-artboard { height: clamp(330px, 54dvh, 585px); }
+}
+@media (max-width: 520px) {
+  .studio .lx-room .lx-editor-grid { grid-template-columns: minmax(0,1fr); }
+  .studio .lx-room .lx-editor-grid > .lx-inspector { grid-column: 1; grid-row: 2; }
+  .studio .lx-room .lx-editor-grid > .lx-palette { grid-column: 1; grid-row: 3; }
+  .lx-room .lx-drawing-title { display: none; }
+  .lx-furniture-library { max-height: 285px; }
+}

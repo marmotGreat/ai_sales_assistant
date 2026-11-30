@@ -4,7 +4,7 @@ import { Board } from "../components/Planner";
 import { FurnitureSymbol } from "../components/PlanSymbol";
 import { furnitureName, furnitureType, furnitureTypes, planPieces, seatsIn, withPlanPieces } from "../lib/diningFurniture";
 import { clampPiece, empty, fitEntrance, place, roomChecks, uid, usd, type Entrance, type FloorPlan, type Piece } from "../lib/model";
-import { editablePlan, getRoomTemplate, readyMadeRooms, templateRoom, templateItems, type ReadyMadeRoom } from "../lib/readyMadeRooms";
+import { editablePlan, getRoomTemplate, readyMadeRooms, templateRoom, templateItems, upgradeStarter, type ReadyMadeRoom } from "../lib/readyMadeRooms";
 import { useDesk } from "./context";
 import { LoadingState } from "./LoadingState";
 import RoomSettings from "./RoomSettings";
@@ -34,7 +34,7 @@ function readPlan(key: string): Plan | null {
 }
 function initialPlan(key: string, projectId: string, saved?: Plan, source?: Plan): Plan {
   const current = readPlan("lx-plan-v3-" + key);
-  if (current) return editablePlan(current);
+  if (current) return editablePlan(saved || source ? current : upgradeStarter(current));
   if (source) return source;
   const sample = readyMadeRooms[presetIndex(projectId)];
   const legacy = readPlan("lx-plan-v2-" + key);
@@ -180,6 +180,7 @@ export function RoomStudio({phase,source}:{phase:Phase;source?:Inquiry}){
       <div>
         {!setup && <select data-room-preset aria-label={t("Room preset","选择房型","選擇房型","Modelo de sala")} value={preset?.id??""} onChange={e=>applyMode(readyMadeRooms.find(p=>p.id===e.target.value))}>
           <option value="">{t("Custom room","自定义房间","自訂房間","Sala a medida")}</option>{readyMadeRooms.map((p,i)=><option value={p.id} key={p.id}>{names[i]}</option>)}</select>}
+        {!setup && preset && <button type="button" onClick={()=>applyMode(preset)}>{t("Restore preset","恢复预设","還原預設","Restaurar modelo")}</button>}
         <button type="button" data-room-undo disabled={!hist.past.length} onClick={undo}><Undo2 size={15}/>{t("Undo","撤销","復原","Deshacer")}</button>
         {button(t("Redo","重做","重做","Rehacer"), Redo2, redo, !hist.future.length)}
         {!setup && <button type="button" data-room-clear disabled={!hasLayout} onClick={clearCanvas}><Trash2 size={15}/>{t("Clear canvas","清空画布","清空畫布","Vaciar lienzo")}</button>}

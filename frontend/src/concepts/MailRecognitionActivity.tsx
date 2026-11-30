@@ -5,8 +5,8 @@ import { stageText, useText, type Inquiry, type Scenario, type WorkspaceData } f
 import type { InboxMessage, InboxPage } from "./LiveInbox";
 
 export function groupRecognition(list: Inquiry[], scenario: Scenario | null, history: WorkspaceData["history"]) {
-  const processing: Inquiry[] = [], complete: Inquiry[] = [];
-  if (!scenario) return {processing, complete};
+  const processing: Inquiry[] = [], classified: Inquiry[] = [], complete: Inquiry[] = [];
+  if (!scenario) return {processing, classified, complete};
   for (const q of list) {
     if (q.floorPlan) continue;
     const stage = scenario.stages[q.id];
@@ -15,9 +15,10 @@ export function groupRecognition(list: Inquiry[], scenario: Scenario | null, his
     if (!seeded && !fromMailbox && !q.docs?.some(doc => doc.kind === "text" && !doc.name)) continue;
     const extracted = history[q.id]?.some(event => event.action === "aiExtract");
     if (stage === "ready" || extracted || (seeded && !stage)) complete.push(q);
+    else if (scenario.live && q.triage) classified.push(q);
     else if (stage || q.readStarted || q.id.startsWith("U-M")) processing.push(q);
   }
-  return {processing, complete};
+  return {processing, classified, complete};
 }
 
 // Closed non-inquiries have no project record. Read their mailbox metadata on demand.
@@ -66,15 +67,16 @@ export function MailRecognitionActivity({groups, processingRef}:{groups: ReturnT
   const [showComplete, setShowComplete] = useState(false);
   const other = scenario?.inbox?.counts.other || 0;
   const finished = groups.complete.length + other;
-  const empty = !groups.processing.length && !finished;
   return <aside className="lx-home-aside lx-recognition" aria-labelledby="background-activity">
     <div className="lx-section-head"><h2 id="background-activity">{t("Background activity","后台动态","背景動態","Actividad en segundo plano")}</h2><Activity size={17}/></div>
-    {(["processing","complete"] as const).map(group => {
-      const running = group === "processing", rows = groups[group], count = running ? rows.length : finished;
-      const title = running ? t("AI recognition in progress","正在 AI 识别","正在 AI 辨識","IA en curso") : t("Recognition complete","已完成全部识别","已完成全部辨識","Identificación completa");
+    {(["processing","classified","complete"] as const).map(group => {
+      const running = group === "processing", complete = group === "complete", rows = groups[group], count = complete ? finished : rows.length;
+      if (group === "classified" && !count) return null;
+      const title = running ? t("AI recognition in progress","正在 AI 识别","正在 AI 辨識","IA en curso") : complete ? t("Recognition complete","已完成全部识别","已完成全部辨識","Identificación completa")
+        : t("Classified · awaiting item review","已分类 · 待核对商品","已分類 · 待核對商品","Clasificados · pendientes de revisión");
       const unit = t(count === 1 ? "email" : "emails","封","封",count === 1 ? "correo" : "correos");
       return <details key={group} className="lx-recognition-group" data-ai-group={group} ref={running ? processingRef : undefined}
-        open={running || showComplete} onToggle={running ? undefined : event => setShowComplete(event.currentTarget.open)}>
+        open={!complete || showComplete} onToggle={!complete ? undefined : event => setShowComplete(event.currentTarget.open)}>
         <summary><span className="lx-recognition-icon">{running ? <LoaderCircle size={17} className={count ? "is-running" : ""}/> : <CheckCheck size={18}/>}</span>
           <strong>{title}</strong><span className="lx-recognition-count" aria-live="polite" aria-atomic="true"><b data-ai-count>{count}</b> {unit}</span><ChevronDown size={14}/></summary>
         <div className="lx-recognition-list">
@@ -85,9 +87,8 @@ export function MailRecognitionActivity({groups, processingRef}:{groups: ReturnT
               <Mail size={14}/><span><b>{q.subject}</b><small>{q.sender}{detail && " · " + detail}</small></span>
             </button>;
           })}
-          {!running && showComplete && other > 0 && <ClassifiedMail key={other} total={other}/>}
-          {!count && <p>{running && finished ? t("All emails have finished recognition.","本批邮件已全部识别完成。","本批郵件已全部辨識完成。","Todos los correos se han procesado.") :
-            running && empty ? t("No emails to recognize yet.","暂无需要识别的邮件。","暫無需要辨識的郵件。","Aún no hay correos para procesar.") :
+          {complete && showComplete && other > 0 && <ClassifiedMail key={other} total={other}/>}
+          {!count && <p>{running ? t("No emails are being classified.","当前没有待分类邮件。","目前沒有待分類郵件。","No hay correos en clasificación.") :
             t("No completed emails yet.","暂无已完成识别的邮件。","暫無已完成辨識的郵件。","Aún no hay correos procesados.")}</p>}
         </div>
       </details>;

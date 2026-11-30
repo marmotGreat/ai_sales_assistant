@@ -1,7 +1,10 @@
 name: lx-quotation
 services:
   sales:
-    build: .
+    build:
+      context: .
+      args:
+        SOURCE_REVISION: ${QUOTE_GIT_REVISION:-unknown}
     image: lx-quotation:${QUOTE_RELEASE:-local}
     restart: unless-stopped
     init: true

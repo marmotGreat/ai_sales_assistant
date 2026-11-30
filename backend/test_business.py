@@ -77,6 +77,7 @@ class AccountBoundaryTest(unittest.TestCase):
         draft = empty_draft()
         draft["mode"] = "plan"
         draft["room"].update(template="cafe", width=240, depth=360)
+        draft["room"]["furniture"] = [{"key":"dining-1","product":"table-four","x":48,"y":96,"rotation":90}]
         self.assertEqual(self.a.put("/api/draft", json={"version": 0, "draft": draft}).status_code, 200)
         self.assertEqual(self.a.get("/api/draft").json["draft"]["room"], draft["room"])
         self.assertEqual(self.a.post("/api/layouts", json={"name": "Small cafe", "draft": draft}).status_code, 201)
@@ -89,6 +90,7 @@ class AccountBoundaryTest(unittest.TestCase):
         self.assertEqual(saved.status_code, 201)
         snapshot = self.a.get("/api/quotes/" + saved.json["id"]).json
         self.assertEqual(snapshot["draft"]["room"]["template"], "cafe")
+        self.assertEqual(snapshot["draft"]["room"]["furniture"], draft["room"]["furniture"])
         self.assertEqual(snapshot["quote"]["totalCents"], 54400)
         self.assertEqual([line["qty"] for line in snapshot["quote"]["lines"]], [1])
 

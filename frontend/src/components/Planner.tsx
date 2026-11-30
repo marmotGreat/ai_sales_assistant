@@ -32,7 +32,7 @@ import {
 } from "../lib/readyMadeRooms";
 import { productName, productUse, seatingLabel } from "../lib/productText";
 import RoomOutline from "./RoomOutline";
-import { furnitureName, furnitureType, planPieces, seatsIn, withPlanPieces } from "../lib/diningFurniture";
+import { furnitureName, furnitureType, furnitureTypes, planPieces, seatsIn, withPlanPieces } from "../lib/diningFurniture";
 import { FurnitureSymbol, EquipmentSymbol, equipmentKind } from "./PlanSymbol";
 import type { Locale } from "../concepts/model";
 
@@ -273,7 +273,7 @@ export function RoomSetup({
   function setRoom(r: Room) {
     const room = { ...r, ...fitEntrance(r, r.door, r.position) };
     if (!getRoomTemplate(room)) delete room.template;
-    change({ ...d, room, items: d.items.map((i) => clampPiece(i, room, c)) });
+    change({ ...d, ...withPlanPieces(room, planPieces(d).map(i => clampPiece(i, room, c))) });
   }
   return (
     <div className="room-grid">
@@ -399,7 +399,9 @@ export default function Planner({
     available.filter((p) => !cat || p.category === cat),
     query,
   );
-  const choice = d.items.find((i) => i.key === sel);
+  const pieces = planPieces(d);
+  const choice = pieces.find((i) => i.key === sel);
+  const nameOf = (id:string) => {const f=furnitureType(id);return f ? furnitureName(f,"zh-CN") : productName(c[id],"zh-CN")};
   const issues = roomChecks(d, c);
   const floorArea = (d.room.width * d.room.depth) / 144;
   const equipmentArea = d.items.reduce((sum, item) => {
@@ -415,15 +417,20 @@ export default function Planner({
     setRedo([]);
     change({ ...d, items, room });
   }
-  function add(p: Product) {
-    const next = place(p.id, d.items, d.room, c);
-    record([...d.items, next]);
+  function recordPieces(pieces:Piece[]) {
+    const plan=withPlanPieces(d.room,pieces);
+    record(plan.items,plan.room);
+  }
+  function add(id: string) {
+    const next = place(id, pieces, d.room, c);
+    recordPieces([...pieces, next]);
     setSel(next.key);
   }
   return (
     <div className="plan-grid">
       <aside className="panel palette">
         <h2>添加设备</h2>
+        <details><summary>桌椅与卡座</summary>{furnitureTypes.map(([id,f])=><button key={id} onClick={()=>add(id)}>{furnitureName(f,"zh-CN")} · {f.seats} 座</button>)}</details>
         <div className="palette-filter">
           <label className="field">
             型号或名称
@@ -475,7 +482,7 @@ export default function Planner({
                   {shown.map((p) => (
                     <button
                       key={p.id}
-                      onClick={() => add(p)}
+                      onClick={() => add(p.id)}
                       title={p.name + " · " + usd(p.priceCents)}
                     >
                       <span
@@ -542,10 +549,11 @@ export default function Planner({
             网格吸附 {snap ? "开" : "关"}
           </button>
           <button
-            disabled={!d.items.length && !preset}
+            disabled={!pieces.length && !preset}
             onClick={() => {
               const room = { ...d.room };
               delete room.template;
+              room.furniture = [];
               record([], room);
               setSel("");
             }}
@@ -566,7 +574,7 @@ export default function Planner({
             onSelect={setSel}
             onEntranceChange={next => record(d.items, { ...d.room, ...next })}
             onMove={(k, x, y) =>
-              record(d.items.map((i) => (i.key === k ? { ...i, x, y } : i)))
+              recordPieces(pieces.map((i) => (i.key === k ? { ...i, x, y } : i)))
             }
           />
         </div>
@@ -578,22 +586,23 @@ export default function Planner({
               onChange={(e) => setSel(e.target.value)}
             >
               <option value="">在图中或列表中选择</option>
-              {d.items.map((i, n) => (
+              {pieces.map((i, n) => (
                 <option value={i.key} key={i.key}>
-                  {n + 1}. {productName(c[i.product],"zh-CN")} · {c[i.product].sku}
+                  {n + 1}. {nameOf(i.product)} {c[i.product]?.sku}
                 </option>
               ))}
             </select>
           </label>
           {choice && (
             <div className="selection-actions">
-              <select aria-label="替换设备型号" value={choice.product} onChange={e=>record(d.items.map(p=>p===choice?clampPiece({...p,product:e.target.value},d.room,c):p))}>
-                {Object.values(c).filter(p=>p.placeable).map(p=><option key={p.id} value={p.id}>{productName(p,"zh-CN")} · {p.sku}</option>)}
+              <select aria-label="替换图中类型" value={choice.product} onChange={e=>recordPieces(pieces.map(p=>p===choice?clampPiece({...p,product:e.target.value},d.room,c):p))}>
+                {furnitureType(choice.product) ? furnitureTypes.map(([id,f])=><option key={id} value={id}>{furnitureName(f,"zh-CN")}</option>)
+                  : Object.values(c).filter(p=>p.placeable).map(p=><option key={p.id} value={p.id}>{productName(p,"zh-CN")} · {p.sku}</option>)}
               </select>
               <button
                 onClick={() =>
-                  record(
-                    d.items.map((i) =>
+                  recordPieces(
+                    pieces.map((i) =>
                       i === choice
                         ? clampPiece(
                             { ...i, rotation: (i.rotation + 90) % 360 },
@@ -607,10 +616,10 @@ export default function Planner({
               >
                 旋转 90°
               </button>
-              <button onClick={() => add(c[choice.product])}>复制</button>
+              <button onClick={() => add(choice.product)}>复制</button>
               <button
                 onClick={() => {
-                  record(d.items.filter((x) => x !== choice));
+                  recordPieces(pieces.filter((x) => x !== choice));
                   setSel("");
                 }}
               >
@@ -623,7 +632,7 @@ export default function Planner({
       <aside className="panel plan-side">
         <div className="stat">
           <span>已摆放设备</span><strong>{d.items.length}</strong>
-          <small>房间面积 {floorArea.toLocaleString()} 平方英尺</small>
+          <small>{seatsIn(d.room)} 个座位 · 房间面积 {floorArea.toLocaleString()} 平方英尺</small>
         </div>
         {combined({items:d.items,cart:[]}).map(row=><p key={row.product}>
           <button type="button" onClick={()=>setSel(d.items.find(item=>item.product===row.product)!.key)}>

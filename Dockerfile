@@ -18,6 +18,8 @@ COPY backend/ /app/backend/
 COPY shared/ /app/shared/
 COPY --from=frontend /app/frontend/out/ /app/frontend/out/
 RUN groupadd -g 10001 sales && useradd -u 10001 -g sales -M sales && install -d -m 0700 -o sales -g sales /var/lib/quotations
+ARG SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION
 USER 10001:10001
 EXPOSE 8443
 CMD ["python", "backend/container_entry.py"]

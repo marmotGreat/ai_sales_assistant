@@ -113,10 +113,13 @@ export function demands(docs:DocumentSource[],edits:Record<string,unknown>,catal
     });
   });
   const grouped=new Map<string,Evidence[]>();
-  fields.forEach(e=>{const k=e.key.trim().toUpperCase();grouped.set(k,[...(grouped.get(k)||[]),e]);});
+  fields.forEach(e=>{const k=e.key.trim().toUpperCase(),group=grouped.get(k);if(group)group.push(e);else grouped.set(k,[e]);});
+  const products=Object.values(catalog), exactMatches=new Map<string,string[]>();
+  for(const p of products)for(const key of new Set([p.sku.toUpperCase(),p.id.toUpperCase()])){
+    const matches=exactMatches.get(key);if(matches)matches.push(p.id);else exactMatches.set(key,[p.id]);
+  }
   return Array.from(grouped,([key,evidence])=>{
-    const exact=Object.values(catalog).filter(p=>p.sku.toUpperCase()===key||p.id.toUpperCase()===key).map(p=>p.id);
-    const choices=exact.length?exact:findProducts(Object.values(catalog),key).slice(0,12).map(p=>p.id);
+    const choices=exactMatches.get(key)??findProducts(products,key).slice(0,12).map(p=>p.id);
     const selected=edits["sku:"+key];
     const product=typeof selected==="string"&&catalog[selected]?selected:choices.length===1?choices[0]:"";
     const sums=new Map<number,number|null>();

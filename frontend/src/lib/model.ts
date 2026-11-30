@@ -326,82 +326,49 @@ export function roomChecks(d: Draft, c: Catalog) {
     }
   }
   if (!rects.length || rects.some((a) => hits(a, door))) return issues;
-  // A 12-inch grid traces a 36-inch-wide planning aisle from the selected entrance.
-  const step = 12,
-    clearance = 18,
-    cols = Math.ceil(r.width / step),
-    rows = Math.ceil(r.depth / step);
+  // Treat the aisle centre as a point 18 inches from walls and equipment.
+  // Sample actual obstacle edges so that a 36-inch gap is reachable at any grid offset.
+  const clearance = 18;
+  const entry = {x:horizontal ? loc : r.door === "left" ? clearance : r.width-clearance,
+    y:horizontal ? r.door === "top" ? clearance : r.depth-clearance : loc};
+  function axis(limit:number, entryCoord:number, bounds:number[][]) {
+    const coords = new Set([clearance, limit-clearance, entryCoord]);
+    for(const [start,end] of bounds) for(const value of [start-clearance,(start+end)/2,end+clearance]) {
+      if(value>=clearance && value<=limit-clearance) coords.add(value);
+    }
+    const sorted = Array.from(coords).sort((a,b)=>a-b);
+    return sorted.flatMap((v,i)=>i ? [(sorted[i-1]+v)/2,v] : [v]);
+  }
+  const xs = axis(r.width,entry.x,rects.map(a=>[a.x,a.x+a.w]));
+  const ys = axis(r.depth,entry.y,rects.map(a=>[a.y,a.y+a.h]));
+  const cols=xs.length, rows=ys.length;
   const grid = new Uint8Array(cols * rows);
   for (const a of rects) {
-    const left = Math.max(0, Math.ceil((a.x - clearance - step / 2) / step));
-    const top = Math.max(0, Math.ceil((a.y - clearance - step / 2) / step));
-    const right = Math.min(
-      cols - 1,
-      Math.floor((a.x + a.w + clearance - step / 2) / step),
-    );
-    const bottom = Math.min(
-      rows - 1,
-      Math.floor((a.y + a.h + clearance - step / 2) / step),
-    );
-    for (let y = top; y <= bottom; y++)
-      grid.fill(1, y * cols + left, y * cols + right + 1);
+    const left=xs.findIndex(x=>x>a.x-clearance), right=xs.findIndex(x=>x>=a.x+a.w+clearance);
+    if(left<0)continue;
+    for(let y=0;y<rows;y++)if(ys[y]>a.y-clearance && ys[y]<a.y+a.h+clearance)
+      grid.fill(1,y*cols+left,y*cols+(right<0?cols:right));
   }
-  const sx = horizontal
-    ? Math.min(cols - 1, Math.floor(loc / step))
-    : r.door === "left"
-      ? 0
-      : cols - 1;
-  const sy = horizontal
-    ? r.door === "top"
-      ? 0
-      : rows - 1
-    : Math.min(rows - 1, Math.floor(loc / step));
-  const start = sy * cols + sx,
-    queue: number[] = [];
-  if (!grid[start]) {
-    grid[start] = 2;
-    queue.push(start);
+  const queue = new Uint32Array(grid.length);
+  let tail=0;
+  function visit(index:number) {
+    if(grid[index]===0){grid[index]=2;queue[tail++]=index;}
   }
-  for (let i = 0; i < queue.length; i++) {
-    const key = queue[i],
-      x = key % cols,
-      y = Math.floor(key / cols);
-    for (const n of [
-      x > 0 ? key - 1 : -1,
-      x + 1 < cols ? key + 1 : -1,
-      y > 0 ? key - cols : -1,
-      y + 1 < rows ? key + cols : -1,
-    ]) {
-      if (n >= 0 && grid[n] === 0) {
-        grid[n] = 2;
-        queue.push(n);
-      }
-    }
+  visit(ys.indexOf(entry.y)*cols+xs.indexOf(entry.x));
+  for(let i=0;i<tail;i++){
+    const key=queue[i],column=key%cols;
+    if(column>0)visit(key-1);
+    if(column+1<cols)visit(key+1);
+    if(key>=cols)visit(key-cols);
+    if(key+cols<grid.length)visit(key+cols);
   }
   for (const a of rects) {
-    const left = Math.max(0, Math.floor((a.x - clearance - step) / step)),
-      top = Math.max(0, Math.floor((a.y - clearance - step) / step));
-    const right = Math.min(
-        cols - 1,
-        Math.ceil((a.x + a.w + clearance + step) / step),
-      ),
-      bottom = Math.min(
-        rows - 1,
-        Math.ceil((a.y + a.h + clearance + step) / step),
-      );
-    let reachable = false;
-    for (let y = top; y <= bottom && !reachable; y++)
-      for (let x = left; x <= right && !reachable; x++) {
-        const px = (x + 0.5) * step,
-          py = (y + 0.5) * step;
-        const gapX = Math.max(a.x - px, px - a.x - a.w, 0),
-          gapY = Math.max(a.y - py, py - a.y - a.h, 0);
-        if (
-          grid[y * cols + x] === 2 &&
-          Math.hypot(gapX, gapY) <= clearance + step
-        )
-          reachable = true;
-      }
+    const top=ys.indexOf(a.y-clearance), bottom=ys.indexOf(a.y+a.h+clearance);
+    const left=xs.indexOf(a.x-clearance), right=xs.indexOf(a.x+a.w+clearance);
+    const reachable=xs.some((x,i)=>x>=a.x && x<=a.x+a.w &&
+      ((top>=0 && grid[top*cols+i]===2) || (bottom>=0 && grid[bottom*cols+i]===2))) ||
+      ys.some((y,i)=>y>=a.y && y<=a.y+a.h &&
+      ((left>=0 && grid[i*cols+left]===2) || (right>=0 && grid[i*cols+right]===2)));
     if (!reachable) issues.push(a.label + " 从入口未找到 36 英寸通道");
   }
   return issues;

@@ -11,6 +11,7 @@ DATA = Path(__file__).resolve().parent / "data"
 PRODUCTS = json.loads((DATA / "catalog.json").read_text(encoding="utf-8"))
 BY_ID = {p["id"]: p for p in PRODUCTS}
 BY_SKU = defaultdict(list)
+FURNITURE = json.loads((DATA.parents[1] / "shared" / "dining-furniture.json").read_text(encoding="utf-8"))
 for product in PRODUCTS:
     BY_SKU[product["sku"]].append(product)
 
@@ -137,26 +138,29 @@ def validate_layout(room, items, *, room_limits=(120, 1440)):
             raise Invalid("所选房型与房间尺寸不一致。")
         dimensions["template"] = template
     keys = set()
-    pieces = []
-    for item in small_list(items, 400):
-        item = obj(item)
+
+    def placement(raw, furniture=False):
+        item = obj(raw)
         key = short(item.get("key"), 80)
-        pid = ident(item.get("product"))
-        if not key or key in keys or not BY_ID[pid]["placeable"]:
+        pid = short(item.get("product"), 80)
+        valid = pid in FURNITURE if furniture else pid in BY_ID and BY_ID[pid]["placeable"]
+        if not key or key in keys or not valid:
             raise Invalid("该摆件缺少独立标识或可核对的设备尺寸。")
         angle = item.get("rotation")
         if type(angle) is not int or angle not in (0, 90, 180, 270):
             raise Invalid("旋转角度无效。")
         keys.add(key)
-        pieces.append(
-            {
-                "key": key,
-                "product": pid,
-                "x": number(item.get("x"), "横坐标", 0, room_limits[1]),
-                "y": number(item.get("y"), "纵坐标", 0, room_limits[1]),
-                "rotation": angle,
-            }
-        )
+        return {
+            "key": key,
+            "product": pid,
+            "x": number(item.get("x"), "横坐标", 0, room_limits[1]),
+            "y": number(item.get("y"), "纵坐标", 0, room_limits[1]),
+            "rotation": angle,
+        }
+
+    pieces = [placement(item) for item in small_list(items, 400)]
+    if "furniture" in room:
+        dimensions["furniture"] = [placement(item, furniture=True) for item in small_list(room["furniture"], 400)]
     return {"room": dimensions, "items": pieces}
 
 

@@ -114,6 +114,12 @@ class DashboardAndReplyTest(unittest.TestCase):
                 room = dict(width=preset["widthFt"] * 12, depth=preset["depthFt"] * 12, door="bottom",
                             position=0.5, template=key, priceSource="pdf")
                 items = [dict(item, key=str(i), rotation=0) for i, item in enumerate(preset["items"])]
+                self.assertEqual(len(items), 2 if key == "grill" else 0)
+                room["furniture"] = [dict(product="table-four", key="dining", x=30, y=90, rotation=0)]
+                if not items:
+                    with self.assertRaises(store.Invalid):
+                        store.room_order(self.scope, dict(project=project, room=room, items=items))
+                items.extend(dict(product=sku, key="added-"+str(i), x=30+i*65, y=220, rotation=0) for i in range(2))
                 counts = Counter(item["product"] for item in items)
                 self.assertGreater(counts[sku], 1)
                 for item in items:
