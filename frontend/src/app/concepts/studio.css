@@ -315,6 +315,8 @@
 @media(max-width:420px){.lx-gallery-head h1{font-size:29px}.lx-mail-row{gap:7px!important}.lx-row-text small{font-size:11px}.lx-row-file{min-width:10px}.lx-mail-row>svg{display:none}.lx-home .lx-search{max-width:114px!important}.lx-project-grid{gap:8px}.lx-project-name h3{font-size:20px}.lx-proof-grid .lx-pane-head{padding:8px 11px}.lx-flow .lx-meter{gap:9px!important}.lx-meters .lx-meter-label svg{width:13px}}
 @media print{.studio :is(.lx-top,.lx-print-hide,.lx-page-head>button,.lx-reply,.lx-toast){display:none!important}.studio :is(.lx-tool-page,.lx-quote-detail){padding:0;max-width:100%}.studio .lx-invoice{border:0}.studio .lx-page-head{margin-bottom:12px}.studio .lx-shell{display:block}}
 .lx-three-meters{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:15px}
+.home-queue .lx-meters{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:760px){.home-queue .lx-meters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .lx-entry-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line);padding:5px 0 15px;margin-bottom:20px}
 .studio .lx-entry-bar button{min-height:36px;padding:7px 12px}.lx-entry-bar .lx-new-project{margin-left:auto}
 .lx-project-page{padding:28px clamp(18px,3vw,52px) 50px}
