@@ -276,7 +276,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
       :r.screen==="suppliers"?<SupplierSummaryPage example={!scenario?.live&&(r.id==="example"||r.id==="matching")} matching={r.id==="matching"} message={r.id}/>
       :r.screen==="catalog"?<CatalogPage initialProduct={r.id}/>
       :r.screen==="logs"?<ActivityLog/>:<QuotesPage key={r.quote} projectFilter={r.pid}/>}
-    {filingMail&&<AssignMailDialog key={filingMail.id} mail={filingMail} onClose={closeFiling} onAssigned={pid=>{
+    {filingMail&&<AssignMailDialog key={"assign-"+filingMail.id} mail={filingMail} onClose={closeFiling} onAssigned={pid=>{
       nav({screen:"options",id:filingMail.id,pid,quote:"",entry:"tasks"},true);
     }}/>}
     {dialog&&<IntakeDialog mode={dialog.mode} pid={dialog.pid} close={()=>setDialog(null)}/>}</Shell>{toast&&<div role="status" className="lx-toast">{toast}</div>}</DeskContext.Provider>
