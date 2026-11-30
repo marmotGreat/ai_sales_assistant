@@ -1,4 +1,4 @@
-import { Activity, CheckCheck, ChevronDown, LoaderCircle, Mail } from "lucide-react";
+import { Activity, ArrowUpRight, CheckCheck, ChevronDown, LoaderCircle, Mail } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 import { useDesk } from "./context";
 import { stageText, useText, type Inquiry, type Scenario, type WorkspaceData } from "./model";
@@ -63,7 +63,7 @@ function RecognizedReplies({total}:{total:number}) {
 
 export function MailRecognitionActivity({groups, processingRef}:{groups: ReturnType<typeof groupRecognition>; processingRef: RefObject<HTMLDetailsElement>}) {
   const {scenario, go} = useDesk(), t = useText();
-  const [showComplete, setShowComplete] = useState(false);
+  const [showComplete, setShowComplete] = useState(true);
   const linkedReplies = scenario?.inbox?.recognizedReplies || 0;
   const finished = groups.complete.length + linkedReplies;
   return <aside className="lx-home-aside lx-recognition" aria-labelledby="background-activity">
@@ -82,6 +82,7 @@ export function MailRecognitionActivity({groups, processingRef}:{groups: ReturnT
             const detail = running ? stage ? t(...stageText[stage]) : q.triage ? t("Awaiting item extraction","等待提取商品明细","等待擷取商品明細","Extracción pendiente") : t("Awaiting recognition","等待识别","等待辨識","En espera") : q.recognition ? new Intl.NumberFormat(undefined).format(q.recognition.durationMs)+" ms" : "";
             return <button key={q.id} type="button" className="lx-recognition-mail" data-mail-id={q.id} onClick={() => go("review",q.id)}>
               <Mail size={14}/><span><b>{q.subject}</b><small>{q.sender}{detail && " · " + detail}</small></span>
+              {complete && <ArrowUpRight size={14} aria-hidden="true" style={{marginInlineStart:"auto"}}/>}
             </button>;
           })}
           {complete && showComplete && linkedReplies > 0 && <RecognizedReplies key={linkedReplies} total={linkedReplies}/>}
