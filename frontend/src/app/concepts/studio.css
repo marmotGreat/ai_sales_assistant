@@ -78,6 +78,7 @@
   .studio .lx-workspace-nav .lx-nav-item { min-height: 37px; font-size: 13px; padding-inline: 8px; }
 }
 .lx-main{margin:0 auto;max-width:1820px}
+.lx-page-quotes .lx-main{max-width:none}
 .lx-workspace-back{margin:14px clamp(16px,3vw,48px) 0}
 .lx-home,.lx-tool-page,.lx-review,.lx-room{padding:35px clamp(22px,3.2vw,56px) 55px}
 .lx-folio :is(.lx-home,.lx-tool-page,.lx-review,.lx-room),.lx-flow :is(.lx-home,.lx-tool-page,.lx-review,.lx-room){padding-left:clamp(22px,5vw,84px);padding-right:clamp(22px,5vw,84px)}
@@ -260,7 +261,7 @@
 .lx-cart-row{display:flex;align-items:center;gap:5px;margin-top:5px}.lx-cart-row b{flex:1}.lx-cart-row input{width:55px!important}.lx-cart-row button{padding:4px;min-height:22px}
 .lx-import{display:grid;gap:12px;padding:18px 0}.lx-import textarea{min-width:0;resize:vertical}.lx-import>button{justify-self:start}
 .lx-pagination{justify-content:center;margin:10px 0;font:11px var(--mono)}.lx-pagination button{min-height:25px;padding:4px 9px}
-.lx-quote-list,.lx-quote-detail{max-width:880px}.lx-quote-list>button{padding:12px}.lx-quote-detail>.lx-hstack{margin:12px 0}
+.lx-quote-list>button{padding:12px}
 .lx-invoice-scroll{max-width:100%;overflow-x:auto}
 .lx-invoice-lines{width:100%;min-width:580px;border-collapse:collapse;font-size:12px}
 .lx-invoice-lines th,.lx-invoice-lines td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}

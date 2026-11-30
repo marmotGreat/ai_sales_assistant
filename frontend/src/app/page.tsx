@@ -23,7 +23,6 @@ import {
   SavedQuote,
   Stocks,
   uid,
-  usd,
 } from "../lib/model";
 
 type User = { id: number; name: string };
@@ -602,56 +601,23 @@ export default function Home() {
                 <Check d={d} c={c} stocks={stocks} busy={checking} />
               )}
               {page === "quote" && (
-                <div className="columns">
-                  <div>
-                    <article className="panel">
-                      {currentQuote ? (
-                        <QuoteDoc
-                          d={saved?.draft || d}
-                          c={c}
-                          q={currentQuote}
-                          id={saved?.id}
-                          created={saved?.created}
-                          issuedBy={user.name}
-                          recheck={saved ? undefined : () => navigate("check")}
-                        />
-                      ) : (
-                        <p>正在核算报价…</p>
-                      )}
-                    </article>
-                  </div>
-                  <aside className="quote-side no-print">
-                    {currentQuote && (
-                      <article className="panel">
-                        <h2>报价汇总</h2>
-                        <div className="totals">
-                          <div>
-                            <span>商品原价</span>
-                            <strong>{usd(currentQuote.subtotalCents)}</strong>
-                          </div>
-                          <div>
-                            <span>模拟折扣（{currentQuote.discountPct}%）</span>
-                            <span>− {usd(currentQuote.discountCents)}</span>
-                          </div>
-                          <div className="sum">
-                            <b>商品净额</b>
-                            <strong>{usd(currentQuote.totalCents)}</strong>
-                          </div>
-                          <small>
-                            模拟参考运费 {usd(currentQuote.mockFreightCents)} ·
-                            运费另计
-                          </small>
-                        </div>
-                        <div className="actions">
-                          <button
-                            className="ghost"
-                            onClick={() => window.print()}
-                          >
-                            打印 / PDF
-                          </button>
-                        </div>
-                      </article>
+                <>
+                  <article className="panel">
+                    {currentQuote ? (
+                      <QuoteDoc
+                        d={saved?.draft || d}
+                        c={c}
+                        q={currentQuote}
+                        id={saved?.id}
+                        created={saved?.created}
+                        issuedBy={user.name}
+                        recheck={saved ? undefined : () => navigate("check")}
+                      />
+                    ) : (
+                      <p>正在核算报价…</p>
                     )}
+                  </article>
+                  <div className="quote-settings no-print">
                     <article className="panel">
                       <h2>报价资料</h2>
                       {(
@@ -694,8 +660,8 @@ export default function Home() {
                         </label>
                       ))}
                     </article>
-                  </aside>
-                </div>
+                  </div>
+                </>
               )}
             </>
           )

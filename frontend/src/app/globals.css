@@ -565,6 +565,15 @@ summary:focus-visible,
 .room-grid > * {
   min-width: 0;
 }
+.container.page-quote {
+  max-width: none;
+}
+.quote-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
 .cart {
   position: sticky;
   top: 76px;

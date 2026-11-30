@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ChevronRight, Copy, Eye, FileText, Send, X } from "lucide-react";
 import { StepBack } from "./StepBack";
-import { uid, usd, type CartRow } from "../lib/model";
+import { usd, type CartRow } from "../lib/model";
 import { useDesk } from "./context";
 import { labels, langNames, locales, quoteProjectId, useText, type CheckBatch, type DemoQuote, type MailMessage, type QuoteReplyDraft, type SourceLang, type ThreadData } from "./model";
 import { quoteBreakdown, quoteReply } from "./quoteReply";
-import { buyerTypes, consolidate, orderFromQuote, priceDraft, quoteTotal, withQuantity } from "./ordering";
-import { Cart, OrderSteps } from "./OrderParts";
+import { buyerTypes, consolidate, quoteTotal } from "./ordering";
+import { OrderSteps } from "./OrderParts";
 import { LoadingState } from "./LoadingState";
 import { QuoteAttachmentCard, quoteFields, useQuotePdf } from "./QuoteAttachment";
 import { ProjectSelect } from "./Tools";
@@ -108,7 +108,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
     if(!recheck)return;
     let active=true;
     setError("");
-    // Several keystrokes in the same quantity field need only one ledger check.
+    // Coalesce updates arriving from the earlier order steps.
     const timer=window.setTimeout(async()=>{
       try{
         const check=await queryRows(api,project,saved.parent,JSON.parse(recheck) as CartRow[],true,undefined,()=>active);
@@ -120,27 +120,6 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
     },220);
     return ()=>{active=false;clearTimeout(timer)};
   },[api,setData,project,saved.id,saved.parent,recheck,retry,missingPrice]);
-
-  function editQuantity(key:string,qty:number){
-    if(sending.current)return;
-    const fork=!!saved.sent,id=fork?"Q-"+uid().slice(0,8).toUpperCase():saved.id,now=Date.now();
-    setReview(null);setError("");
-    setData(prev=>{
-      const original=prev.quotes.find(q=>q.id===saved.id);
-      if(!original||!!original.sent!==fork)return prev;
-      const base=orderFromQuote(original),line=base.cart.find(r=>r.key===key);
-      if(!line||line.qty===qty)return prev;
-      const order={...withQuantity(base,key,qty),quoteId:id};
-      const revised:DemoQuote={...priceDraft(original,order,d.catalog),id,projectId:project,
-        created:fork?now:original.created,generatedAt:fork?now:original.generatedAt,revisedFrom:fork?original.id:original.revisedFrom,
-        sent:false,sentAt:undefined,version:undefined,outgoing:undefined,recipient:undefined,sentLanguage:undefined};
-      const quotes=fork?[revised,...prev.quotes]:prev.quotes.map(q=>q.id===id?revised:q);
-      const history=fork?{...prev.history,[saved.parent]:[...(prev.history[saved.parent]??[]),
-        {when:now,actor:"Alex Morgan",action:"draft" as const,before:original.id,after:id}]}:prev.history;
-      return {...prev,orders:{...prev.orders,[saved.parent]:order},quotes,history};
-    });
-    if(fork)d.openQuote(id);
-  }
 
   async function send(){
     if(!source||saved.sent||saved.needsCheck||empty||sending.current||!thread||!validRecipient||!body.trim())return;
@@ -169,20 +148,24 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
   }
   const loadingPdf=!!file.request&&!file.ready&&!file.error;
   const previewLabel=<><Eye size={15} aria-hidden="true"/>{file.error?t("Retry preview","重试预览","重試預覽","Reintentar vista previa"):t("Preview","预览","預覽","Vista previa")}</>;
-  const actions=<div className="so-quote-actions lx-print-hide" role="group" aria-label={t("Quotation actions","报价单操作","報價單操作","Acciones de la cotización")}>
-    {file.ready
-      ? <a href={file.ready.url} target="_blank" rel="noopener noreferrer" data-preview-pdf>{previewLabel}</a>
-      : <button type="button" className="lx-dark" disabled={empty||!!recheck||loadingPdf} aria-busy={loadingPdf||!!recheck}
-          onClick={source?file.retry:()=>localPreview.current?.showModal()}>{previewLabel}</button>}
-    <button type="button" disabled={empty} onClick={()=>d.addRows(quote.rows,quote.name,project,quote.discount).catch(e=>d.announce(e.message))}><Copy size={14}/>{t("Reorder","复购","再次訂購","Repetir pedido")}</button>
-  </div>;
   return <>{sales&&<OrderSteps step={4} inquiry={saved.parent}/>}<div className="lx-tool-page">
     <div className="lx-page-head"><div><StepBack className="lx-back lx-print-hide"/><h1>{quote.name}</h1><small>{quote.id} · {d.workspace.projects.find(p=>p.id===project)?.name}</small>
       {quote.revisedFrom&&<button type="button" className="lx-back lx-print-hide" onClick={()=>d.openQuote(quote.revisedFrom!)}>
         {t("Revised from","修订自","修訂自","Revisión de")} {quote.revisedFrom}<ArrowUpRight size={13}/></button>}</div>
       <button onClick={()=>d.openQuote("")}>{t("Show all","查看项目报价","查看專案報價","Ver todas")}</button></div>
-    <div className="so-options-grid so-quote-grid"><div className="lx-quote-detail">
+    <div className="lx-quote-detail">
       <Invoice quote={quote}/>
+      <div className="so-quote-actions lx-print-hide" role="group" aria-label={t("Quotation actions","报价单操作","報價單操作","Acciones de la cotización")}>
+        {file.ready
+          ? <a href={file.ready.url} target="_blank" rel="noopener noreferrer" data-preview-pdf>{previewLabel}</a>
+          : <button type="button" className="lx-dark" disabled={empty||!!recheck||loadingPdf} aria-busy={loadingPdf||!!recheck}
+              onClick={source?file.retry:()=>localPreview.current?.showModal()}>{previewLabel}</button>}
+        <button type="button" disabled={empty} onClick={()=>d.addRows(quote.rows,quote.name,project,quote.discount).catch(e=>d.announce(e.message))}>
+          <Copy size={14}/>{t("Reorder","复购","再次訂購","Repetir pedido")}</button>
+        {source && (source.floorPlan
+          ? <button type="button" onClick={()=>d.openRoom("layout",project,source.id)}><FileText size={14}/>{t("View original layout","查看原布局","查看原配置","Ver plano original")}</button>
+          : <button type="button" onClick={()=>d.go("order",source.id)}><FileText size={14}/>{t("View original","查看原文","查看原文","Ver original")}</button>)}
+      </div>
       {empty&&<p>{t("Choose products in Order entry to prepare the quotation.","请先在订单录入页选择商品，再生成报价单。","請先在訂單輸入頁選擇商品，再產生報價單。","Elige productos en el pedido para preparar la cotización.")}</p>}
       {source&&!empty&&<section className="lx-reply"><div className="lx-section-head"><h2>{quote.sent?t("Sent reply","已发给客户的回复","已寄給客戶的回覆","Respuesta enviada"):t("Reply draft","回复草稿","回覆草稿","Borrador")}</h2>
         </div>
@@ -208,9 +191,6 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
           {companyDelivery?t("Verify and send email","校验并发送邮件","校驗並寄送郵件","Verificar y enviar correo"):t("Verify and simulate email","校验并发送邮件（模拟）","校驗並寄送郵件（模擬）","Verificar y simular envío")}</button>}
       </section>}
       {error&&<p className="lx-form-error" role="alert">{error} {recheck&&<button type="button" onClick={()=>setRetry(i=>i+1)}>{t("Retry","重新核验","重新核驗","Reintentar")}</button>}</p>}
-    </div><Cart draft={orderFromQuote(quote)} verified={!recheck} afterCart={actions}
-      prices={id=>quote.rows.find(row=>row.product===id)?.unit??null} updateQty={editQuantity} disabled={busy} defer={quote.sent}
-      note={quote.sent&&t("Editing a quantity creates a new quotation draft.","修改数量会生成一份新的报价草稿。","修改數量會產生一份新的報價草稿。","Editar la cantidad crea un nuevo borrador.")}/>
     </div></div>
     {!source&&<dialog ref={localPreview} className="so-file-dialog" aria-label={t("Quotation preview","报价单预览","報價單預覽","Vista previa de la cotización")}
       onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}><div>
