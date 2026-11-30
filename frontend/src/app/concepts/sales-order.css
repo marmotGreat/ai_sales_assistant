@@ -20,7 +20,9 @@
 .so-task-controls>.lx-search{margin-inline-start:auto}
 .so-task-controls>select{max-width:min(230px,100%);border-radius:5px}
 .so-tasks .so-task-table th:nth-child(2){width:32%}
-.so-tasks .so-task-table td:last-child{overflow-wrap:anywhere}
+.so-tasks .so-task-table td[data-mail-project]{overflow-wrap:anywhere}
+.so-task-actions{grid-column:1 / -1}
+.studio .so-task-actions button{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .so-unassigned{color:#80572b;white-space:nowrap}
 .so-assign-dialog{width:min(460px,calc(100vw - 28px))}
 .so-assign-dialog form{padding:22px}

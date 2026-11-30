@@ -37,7 +37,8 @@ function InquiryTable({items}:{items:Inquiry[]}){
   return <><div className="so-table-scroll"><table className="so-task-table"><thead><tr>
     <th>{t("Sender","发件人","寄件人","Remitente")}</th><th>{t("Subject","邮件主题","郵件主旨","Asunto")}</th>
     <th>{t("Received","收到时间","收件時間","Recibido")}</th><th>{t("Attachments","附件","附件","Adjuntos")}</th>
-    <th>{t("Current status","当前状态","目前狀態","Estado actual")}</th><th>{t("Project","所属项目","所屬專案","Proyecto")}</th></tr></thead>
+    <th>{t("Current status","当前状态","目前狀態","Estado actual")}</th><th>{t("Project","所属项目","所屬專案","Proyecto")}</th>
+    <th scope="col">{t("Actions","操作","操作","Acciones")}</th></tr></thead>
     <tbody>{items.map(q=>{const date=new Date(receivedAt(q,d.scenario)),files=q.attachments,state=intakeStatus(q,d.data,d.scenario);
       const quote=state==="processed"?d.data.quotes.find(item=>item.parent===q.id):undefined;
       return <tr key={q.id} data-task={q.id} onClick={()=>open(q)}>
@@ -48,12 +49,11 @@ function InquiryTable({items}:{items:Inquiry[]}){
           if(q.projectId)setFile(q);
           else open(q,{tab:Math.max(0,sources(q).findIndex(doc=>doc.kind==="workbook")),sheet:0,anchor:""});
         }}><Paperclip size={15}/>{files} {t("files","份","份","archivos")}</button>:<span className="so-muted">0</span>}</td>
-        <td><span className={"lx-status status-"+state}><i/>{t(...intakeStatusText[state])}</span>
-          {quote&&<button type="button" className="so-subject" data-view-quotation={quote.id} onClick={e=>{e.stopPropagation();d.openQuote(quote.id)}}>
+        <td><span className={"lx-status status-"+state}><i/>{t(...intakeStatusText[state])}</span></td>
+        <td data-mail-project={q.projectId||""}>{q.projectId?q.project:<span className="so-unassigned">{t("Unassigned","待归属项目","待歸屬專案","Sin proyecto")}</span>}</td>
+        <td className="so-task-actions">{quote?<button type="button" className="so-subject" data-view-quotation={quote.id} onClick={e=>{e.stopPropagation();d.openQuote(quote.id)}}>
             {t("View quotation","查看报价单","查看報價單","Ver cotización")}<ArrowUpRight size={13}/>
-          </button>}
-        </td>
-        <td data-mail-project={q.projectId||""}>{q.projectId?q.project:<span className="so-unassigned">{t("Unassigned","待归属项目","待歸屬專案","Sin proyecto")}</span>}</td></tr>})}</tbody></table></div>
+          </button>:<span className="so-muted">—</span>}</td></tr>})}</tbody></table></div>
     {!items.length&&<div className="so-empty"><Inbox size={23}/><p>{t("No inquiries match this list.","此列表暂无符合条件的询价。","此清單尚無符合條件的詢價。","No hay consultas que coincidan.")}</p></div>}
     {file&&<FilePreview q={file} onClose={()=>setFile(null)} onProcess={focus=>open(file,focus)}/>}</>
 }
