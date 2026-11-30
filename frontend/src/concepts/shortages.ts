@@ -76,7 +76,7 @@ export function shortageRows(checks:ShortageCheck[],threads:Record<string,Suppli
 export function supplierInquiryGroups(checks:ShortageCheck[],threads:Record<string,SupplierThread>,workspace:WorkspaceData,today:number) {
   const active=checks.filter(c=>businessDay(c.checked)===today);
   const book=shortageRows(active,threads,workspace,today);
-  const covered:ShortageRow[]=[], unassigned:SupplierLine[]=[];
+  const covered:ShortageRow[]=[], unassigned:SupplierLine[]=[], pending:SupplierLine[]=[];
   const suppliers=new Map((workspace.manufacturers??[]).map(m=>[m.id,m]));
   const groups=new Map<string,SupplierLine[]>();
   for(const c of active){
@@ -85,12 +85,13 @@ export function supplierInquiryGroups(checks:ShortageCheck[],threads:Record<stri
       &&r.orders.has(orderKey(c.project,c.inquiry))&&(!supplier||!r.manufacturer||r.manufacturer.id===supplier.id));
     if(prior){covered.push(prior);continue;}
     const line={product:c.product,needed:c.needed,onHand:c.onHand};
+    pending.push(line);
     if(!supplier){unassigned.push(line);continue;}
     const lines=groups.get(supplier.id)??[];
     lines.push(line);
     groups.set(supplier.id,lines);
   }
-  return {groups,unassigned,covered};
+  return {pending,groups,unassigned,covered};
 }
 
 export function inShortagePeriod(row:ShortageRow,today:number,period:ShortagePeriod) {

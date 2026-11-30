@@ -22,7 +22,8 @@ test("unassigned products stay out of drafts, including a SKU contacted on anoth
 
 test("each registered supplier gets its own products and shortfalls",()=>{
   for(const [owners,size] of [[["A","A","A"],1],[["A","B","A"],2],[["A","B","C"],3]]){
-    const {groups,unassigned}=group(owners);
+    const {groups,unassigned,pending}=group(owners);
+    assert.deepEqual(pending.map(line=>line.product),skus);
     assert.deepEqual(unassigned,[]);
     assert.equal(groups.size,size);
     for(const [owner,lines] of groups){
@@ -31,13 +32,16 @@ test("each registered supplier gets its own products and shortfalls",()=>{
     }
   }
   const mixed=group(["A",undefined,"B"]);
+  assert.deepEqual(mixed.pending.map(line=>line.product),skus);
   assert.deepEqual(mixed.unassigned.map(l=>l.product),[skus[1]]);
 });
 
 test("a sent inquiry covers its supplier and keeps the historical recipient after reassignment",()=>{
   const receipt={manufacturer:manufacturers[0],project:"P",inquiry:"I",sentAt:now-1000,
     delivery:"smtp",lines:[checks[0]],replies:[]};
-  assert.equal(group(["A"],{receipt}).covered[0].threadId,"receipt");
+  const sent=group(["A"],{receipt});
+  assert.equal(sent.covered[0].threadId,"receipt");
+  assert.deepEqual(sent.pending.map(line=>line.product),skus.slice(1));
   const reassigned=group(["B"],{receipt});
   assert.equal(reassigned.covered.length,0);
   assert.equal(reassigned.groups.get("B")[0].product,skus[0]);

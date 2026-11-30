@@ -2,33 +2,51 @@ import { useState } from "react";
 import { useDesk } from "./context";
 import { useText, type Manufacturer } from "./model";
 
-export function ManufacturerAssignment({products,onSaved}:{products:string[];onSaved:()=>void}) {
+type AssignmentProps = {
+  products:string[];onSaved?:()=>void;mode?:"catalog"|"row"|"batch";label?:string;
+  locked?:boolean;onSaving?:(busy:boolean)=>void;
+};
+
+export function ManufacturerAssignment({products,onSaved,mode="catalog",label,locked=false,onSaving}:AssignmentProps) {
   const d=useDesk(),t=useText(),records=d.workspace.manufacturers??[];
-  const [choice,setChoice]=useState(records.length?"":"new"),[name,setName]=useState("");
+  const [choice,setChoice]=useState(mode==="catalog"&&!records.length?"new":""),[name,setName]=useState("");
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   const normalized=(value:string)=>value.normalize("NFKC").trim().replace(/\s+/g," ").toLowerCase();
   const existing=choice==="new"&&name.trim()?records.find(r=>normalized(r.name)===normalized(name)):undefined;
-  async function assign() {
-    if(busy||existing||!products.length||!choice||(choice==="new"&&!name.trim()))return;
-    setBusy(true);setError("");
+  const isRow=mode==="row",current=isRow?d.workspace.productManufacturers?.[products[0]]??"":"";
+  const disabled=busy||locked||!products.length;
+  const selectValue=isRow&&choice!=="new"?current:choice;
+  async function assign(target:string) {
+    if(disabled||!target||(target==="new"&&!name.trim()))return;
+    setBusy(true);onSaving?.(true);setError("");
     try {
       const expected=Object.fromEntries(products.map(sku=>[sku,d.workspace.productManufacturers?.[sku]??""]));
-      await d.api<Manufacturer>("assign-manufacturer",{products:expected,...(choice==="new"?{name:name.trim()}:{id:choice})});
-      await d.refresh();onSaved();
+      const supplier=target!=="new"?{id:target}:existing?{id:existing.id}:{name:name.trim()};
+      await d.api<Manufacturer>("assign-manufacturer",{products:expected,...supplier});
+      await d.refresh();setChoice("");setName("");onSaved?.();
     } catch(e){setError((e as Error).message);await d.refresh().catch(()=>{});}
-    finally{setBusy(false);}
+    finally{setBusy(false);onSaving?.(false);}
   }
-  return <form className="lx-manufacturer-form" onSubmit={e=>{e.preventDefault();void assign();}}>
-    {!!records.length&&<label><span>{t("Supplier","供应商","供應商","Proveedor")}</span><select data-manufacturer-picker required disabled={busy} value={choice} onChange={e=>setChoice(e.target.value)}>
-      <option value="">{t("Choose a registered supplier","选择已登记的供应商","選擇已登記的供應商","Elige un proveedor registrado")}</option>
-      {records.map(r=><option key={r.id} value={r.id}>{r.name} · {r.id}</option>)}
+  function select(value:string) {
+    setChoice(value);setError("");setName("");
+    if(isRow&&value&&value!=="new")void assign(value);
+  }
+  const supplierLabel=t("Supplier","供应商","供應商","Proveedor");
+  return <form className={"lx-manufacturer-form lx-owner-"+mode} aria-busy={busy} onSubmit={e=>{e.preventDefault();void assign(choice);}}>
+    {(mode!=="catalog"||!!records.length)&&<label>{mode==="catalog"&&<span>{supplierLabel}</span>}
+      <select data-manufacturer-picker data-assign-shortage={isRow?products[0]:undefined} aria-label={label||supplierLabel}
+        required disabled={disabled} value={selectValue} onChange={e=>select(e.target.value)}>
+      <option value="" disabled>{t("Choose supplier","选择供应商","選擇供應商","Elegir proveedor")}</option>
+      {records.map(r=><option key={r.id} value={r.id}>{r.name}{mode==="catalog"&&" · "+r.id}</option>)}
       <option value="new">{t("+ New supplier","＋ 新建供应商","＋ 新增供應商","＋ Nuevo proveedor")}</option></select></label>}
-    {choice==="new"&&<label><span>{t("Supplier name","供应商名称","供應商名稱","Nombre del proveedor")}</span>
-      <input data-manufacturer-name required maxLength={100} disabled={busy} value={name} onChange={e=>setName(e.target.value)} placeholder={t("Registered company name","填写供应商全称","填寫供應商全名","Nombre de la empresa")}/></label>}
-    {existing&&<button type="button" onClick={()=>setChoice(existing.id)}>{t("Choose existing record","选择已登记的供应商","選擇已登記的供應商","Seleccionar registro existente")} · {existing.name} · {existing.id}</button>}
+    {choice==="new"&&<label>{mode==="catalog"&&<span>{t("Supplier name","供应商名称","供應商名稱","Nombre del proveedor")}</span>}
+      <input data-manufacturer-name aria-label={t("Supplier name","供应商名称","供應商名稱","Nombre del proveedor")} required maxLength={100} disabled={disabled} value={name} onChange={e=>setName(e.target.value)} placeholder={t("Supplier name","输入供应商名称","輸入供應商名稱","Nombre del proveedor")}/></label>}
     {error&&<p role="alert" className="lx-form-error">{error}</p>}
-    <div className="lx-supplier-actions"><button type="submit" data-save-manufacturer disabled={busy||!!existing||!products.length||!choice||(choice==="new"&&!name.trim())}>
-      {t("Link "+products.length+" models","确认关联 "+products.length+" 个型号","確認關聯 "+products.length+" 個型號","Asociar "+products.length+" modelos")}</button></div>
+    {(!isRow||choice==="new")&&<div className="lx-supplier-actions">
+      {isRow&&<button type="button" disabled={disabled} onClick={()=>{setChoice("");setName("");setError("");}}>{t("Cancel","取消","取消","Cancelar")}</button>}
+      <button type="submit" data-save-manufacturer disabled={disabled||!choice||(choice==="new"&&!name.trim())}>
+        {isRow?t("Save","保存","儲存","Guardar"):mode==="batch"?t("Apply to "+products.length+" items","应用到所选 "+products.length+" 项","套用到所選 "+products.length+" 項","Aplicar a "+products.length+" artículos")
+          :t("Link "+products.length+" models","确认关联 "+products.length+" 个型号","確認關聯 "+products.length+" 個型號","Asociar "+products.length+" modelos")}</button></div>}
   </form>;
 }
 

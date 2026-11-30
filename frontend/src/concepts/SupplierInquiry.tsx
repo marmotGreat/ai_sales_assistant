@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Mail, Send } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowUpRight, ChevronDown, Mail, Send } from "lucide-react";
 import { useDesk } from "./context";
 import { labels, useText, type CheckRow, type Manufacturer, type SupplierLine, type SupplierThread, type WorkspaceData } from "./model";
 import { dailyDraftKey, mailKey, proposal, replaceSupplierItems, restoreSupplierDeliveries, supplierItems, upgradeSupplierDraft } from "./supplierMail";
 import { CompanyMailbox } from "./CompanyMailbox";
 import { businessDay, supplierInquiryGroups, type ShortageCheck } from "./shortages";
 import { useBusinessDay } from "./useShortages";
-import { SupplierShortagePicker, UnassignedShortages } from "./SupplierShortagePicker";
-import { catalogDescription } from "../lib/productText";
+import { SupplierAssignmentTable } from "./SupplierShortagePicker";
+import { catalogDescription, productName } from "../lib/productText";
 import { uid } from "../lib/model";
 
 type Props = {project:string;inquiry:string;job:string;rows:CheckRow[];ready:boolean;onStockChanged:()=>void};
@@ -17,17 +17,34 @@ export function SupplierInquiry({project,inquiry,job,rows,ready,onStockChanged}:
   const threads=Object.entries(d.data.supplierThreads??{}).filter(([,s])=>s.project===project&&s.inquiry===inquiry).sort((a,b)=>b[1].sentAt-a[1].sentAt);
   const checks=useMemo(()=>rows.flatMap(r=>(r.status==="short"||r.status==="out")&&r.onHand!=null&&r.checked&&r.qty>r.onHand
     ?[{product:r.product,needed:r.qty,onHand:r.onHand,checked:r.checked,project,inquiry}]:[]),[rows,project,inquiry]);
-  const {groups,unassigned,covered}=useMemo(()=>supplierInquiryGroups(checks,d.data.supplierThreads??{},d.workspace,today),[checks,d.data.supplierThreads,d.workspace,today]);
+  const {pending,groups,unassigned,covered}=useMemo(()=>supplierInquiryGroups(checks,d.data.supplierThreads??{},d.workspace,today),[checks,d.data.supplierThreads,d.workspace,today]);
   const unresolved=(d.workspace.unresolvedSupplierMail??[]).filter(m=>m.project===project&&m.inquiry===inquiry);
   if(!checks.length&&!threads.length&&!unresolved.length)return null;
   const draftProps={project,inquiry,job,checks,today,ready,onStockChanged};
+  const drafts=d.workspace.manufacturers.flatMap(manufacturer=>{
+    const items=groups.get(manufacturer.id);
+    if(!items)return [];
+    const scope=JSON.stringify([project,inquiry,manufacturer.id,today]);
+    const excluded=d.data.supplierExclusions?.[scope]??[];
+    return [{manufacturer,pending:items,scope,selected:items.filter(l=>!excluded.includes(l.product))}];
+  });
+  const count=drafts.filter(draft=>draft.selected.length>0).length;
   return <section className="lx-supplier-area" data-supplier-orders id="supplier-inquiries">
     <div className="lx-supply-toolbar"><h3><Mail size={17}/>{t("Supplier Inquiries","向供应商询货","向供應商詢貨","Consultas a proveedores")}</h3>
       <button type="button" onClick={()=>d.go("shortages")}>{t(...labels.shortages)}<ArrowUpRight size={14}/></button></div>
     {!!checks.length&&checks.every(c=>businessDay(c.checked)!==today)&&<p>{t("The previous day's shortages have closed. Recheck stock for today.","上日缺货信息已关闭，可重新查询今天的库存。","上日缺貨資訊已關閉，可重新查詢今天的庫存。","El día anterior está cerrado. Consulta el stock de hoy.")}</p>}
     {unresolved.map(mail=><DeliveryResolution key={mail.messageId} mail={mail}/>)}
-    {ready&&!!unassigned.length&&<UnassignedShortages lines={unassigned}/>}
-    {ready&&d.workspace.manufacturers.filter(m=>groups.has(m.id)).map(m=><ManufacturerDraft key={m.id} {...draftProps} manufacturer={m} pending={groups.get(m.id)!}/>)}
+    {ready&&!!pending.length&&<>
+      <SupplierAssignmentTable lines={pending} unassigned={unassigned.length}/>
+      <section className="lx-inquiry-drafts" data-inquiry-drafts>
+        <header><h4>{t("Inquiry emails","询货邮件","詢貨郵件","Correos de consulta")}</h4>
+          <span aria-live="polite" data-draft-count={count}>{t(count+" drafts",count+" 封草稿",count+" 封草稿",count+" borradores")}</span></header>
+        {!drafts.length&&<p>{t("Assign a supplier above to start a draft. Items for the same supplier share one email.",
+          "在上方选择供应商，同一家供应商的商品会合并到一封邮件。","在上方選擇供應商，同一家供應商的商品會合併到一封郵件。",
+          "Elige un proveedor arriba. Sus artículos se agrupan en un solo correo.")}</p>}
+        {drafts.map(group=><ManufacturerDraft key={group.scope} {...draftProps} {...group}/>)}
+      </section>
+    </>}
     {!!covered.length&&<div className="lx-covered-shortages">{covered.map(r=><div key={r.key} data-covered-shortage={r.product}><b>{d.catalog[r.product]?.sku||r.product}</b>
       {d.catalog[r.product]&&<span>{catalogDescription(d.catalog[r.product],d.locale)}</span>}
       <span>{r.manufacturer&&r.manufacturer.name+" · "}{r.stage==="replied"?t("Using today's reply","沿用今日答复","沿用今日答覆","Respuesta de hoy"):r.unmatched?t("Reply needs matching","已收信 · 待核对型号","已收信 · 待核對型號","Respuesta por asociar"):t("Already asked today · awaiting reply","今日已询 · 待回复","今日已詢 · 待回覆","Ya consultado · pendiente")}{r.available!==null&&" · "+t("Available ","可供 ","可供 ","Disponibles ")+r.available}{r.eta&&" · "+t("ETA ","到货 ","到貨 ","Entrega ")+r.eta}</span>
@@ -50,16 +67,14 @@ function DeliveryResolution({mail}:{mail:NonNullable<WorkspaceData["unresolvedSu
       <button disabled={busy} onClick={()=>void resolve(true)}>{t("Verified as sent","已核实已发出","已核實已寄出","Verificado como enviado")}</button></div>{error&&<p role="alert">{error}</p>}</div>;
 }
 
-function ManufacturerDraft({project,inquiry,job,manufacturer,pending,checks,today,ready,onStockChanged}:Omit<Props,"rows">&{manufacturer:Manufacturer;pending:SupplierLine[];checks:ShortageCheck[];today:number}) {
+function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selected,checks,today,ready,onStockChanged}:Omit<Props,"rows">&{manufacturer:Manufacturer;pending:SupplierLine[];scope:string;selected:SupplierLine[];checks:ShortageCheck[];today:number}) {
   const d=useDesk(),t=useText();
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   const [connecting,setConnecting]=useState(false);
   const [drafting,setDrafting]=useState(false);
+  const [open,setOpen]=useState(false),editorId=useId();
   const submitting=useRef(false),mounted=useRef(false),approval=useRef("");
   useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
-  const scope=JSON.stringify([project,inquiry,manufacturer.id,today]);
-  const excluded=d.data.supplierExclusions?.[scope]??[];
-  const selected=pending.filter(l=>!excluded.includes(l.product));
   const draftKey=(lines:SupplierLine[])=>dailyDraftKey(today,mailKey(project,inquiry,lines,manufacturer.id));
   const key=draftKey(selected),initial=proposal(selected,d.locale,d.catalog);
   const priorDemo=Object.values(d.data.supplierThreads??{}).filter(s=>s.delivery!=="smtp"&&s.project===project&&s.inquiry===inquiry
@@ -154,13 +169,28 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,checks,toda
     }catch(e){if(mounted.current)setError((e as Error).message);await d.refresh().catch(()=>{});}
     finally{submitting.current=false;if(mounted.current)setBusy(false);}
   }
-  return <div className="lx-supplier-mail" data-supplier-composer={manufacturer.id}>
-      <SupplierShortagePicker supplier={manufacturer} lines={pending} selected={selected} disabled={disabled} onChoose={choose}/>
+  const preview=selected.slice(0,3).map(line=>{
+    const product=d.catalog[line.product];
+    return (product?productName(product,d.locale):line.product)+" × "+(line.needed-line.onHand);
+  }).join(" / ");
+  return <article className="lx-supplier-mail lx-draft-card" data-supplier-composer={manufacturer.id}>
+    <button type="button" className="lx-draft-toggle" data-edit-supplier-draft aria-controls={editorId} aria-expanded={open} onClick={()=>setOpen(!open)}>
+      <Mail size={17} aria-hidden="true"/><span className="lx-draft-overview"><strong>{manufacturer.name}</strong>
+        <small>{preview||t("No items selected","尚未选入商品","尚未選入商品","Sin artículos seleccionados")}{selected.length>3&&" …"}</small></span>
+      <span className="lx-draft-action">{open?t("Close draft","收起草稿","收起草稿","Cerrar borrador"):selected.length?t("Edit draft","编辑草稿","編輯草稿","Editar borrador")
+        :t("Choose items","选择商品","選擇商品","Elegir artículos")}<ChevronDown size={14}/></span>
+    </button>
+    <div id={editorId} hidden={!open}>{open&&<>
+      <details className="lx-mail-inclusions"><summary>{t("Items in this email","本封邮件的商品","這封郵件的商品","Artículos de este correo")} ({selected.length}/{pending.length})</summary>
+        {pending.map(line=>{
+          const product=d.catalog[line.product];
+          return <label key={line.product}><input type="checkbox" data-select-shortage={line.product} disabled={disabled}
+            checked={selected.some(s=>s.product===line.product)} onChange={e=>choose(pending.filter(s=>s.product===line.product?e.target.checked:selected.some(x=>x.product===s.product)))}/>
+            <span>{product?catalogDescription(product,d.locale):line.product} × {line.needed-line.onHand}</span></label>;
+        })}</details>
       {!!selected.length&&<form onSubmit={e=>{e.preventDefault();void confirm();}} data-supplier-inquiry={selected.map(l=>l.product).join(",")}>
-        <div className="lx-supply-toolbar lx-draft-heading"><div><strong>{t("Inquiry draft","询货草稿","詢貨草稿","Borrador de consulta")} · {manufacturer.name}</strong><small>{t(selected.length+" models · 1 email",selected.length+" 个型号 · 1 封邮件",selected.length+" 個型號 · 1 封郵件",selected.length+" modelos · 1 correo")}</small></div>
-          {d.scenario?.deepseek&&<button type="button" disabled={disabled} onClick={()=>void writeDraft()}>
-            {drafting?t("Drafting…","拟写中…","擬寫中…","Redactando…"):t("Draft with DeepSeek","DeepSeek 拟写询货邮件","DeepSeek 擬寫詢貨郵件","Redactar con DeepSeek")}</button>}
-        </div>
+        {d.scenario?.deepseek&&<div className="lx-supplier-actions"><button type="button" disabled={disabled} onClick={()=>void writeDraft()}>
+          {drafting?t("Drafting…","拟写中…","擬寫中…","Redactando…"):t("Draft with DeepSeek","DeepSeek 拟写询货邮件","DeepSeek 擬寫詢貨郵件","Redactar con DeepSeek")}</button></div>}
         {companyDelivery&&d.workspace.supplierSender&&<p>{t("From","发件人","寄件人","De")} · {d.workspace.supplierSender}</p>}
         <label><span>{t("Supplier email","供应商邮箱","供應商信箱","Correo del proveedor")}</span>
           <input type="email" required autoComplete="off" maxLength={254} data-supplier-to disabled={disabled} placeholder={t("Enter this supplier’s email","填写这家供应商的收件邮箱","填寫這家供應商的收件信箱","Introduce el correo de este proveedor")} value={mail.to} onChange={e=>edit("to",e.target.value)}/></label>
@@ -173,6 +203,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,checks,toda
         </div>
       </form>}
       {!selected.length&&<p className="lx-supplier-receipt">{t("Select models for this email.","勾选要向这家厂商询货的型号。","勾選要向這家廠商詢貨的型號。","Elige los modelos para este correo.")}</p>}
+    </>}</div>
       {connecting&&<CompanyMailbox close={()=>setConnecting(false)}/>}
-    </div>;
+    </article>;
 }

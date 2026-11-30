@@ -1,62 +1,62 @@
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { catalogDescription } from "../lib/productText";
+import { ListChecks } from "lucide-react";
+import { productName } from "../lib/productText";
 import { useDesk } from "./context";
 import { ManufacturerAssignment } from "./ManufacturerAssignment";
-import { useText, type Manufacturer, type SupplierLine } from "./model";
+import { useText, type SupplierLine } from "./model";
 
-type Props = {supplier?:Manufacturer;lines:SupplierLine[];selected:SupplierLine[];disabled?:boolean;onChoose:(lines:SupplierLine[])=>void};
-
-export function UnassignedShortages({lines}:{lines:SupplierLine[]}) {
-  const [selected,setSelected]=useState<string[]>([]);
-  return <div className="lx-supplier-mail" data-unassigned-shortages>
-    <SupplierShortagePicker lines={lines} selected={lines.filter(l=>selected.includes(l.product))}
-      onChoose={items=>setSelected(items.map(l=>l.product))}/>
-  </div>;
-}
-
-export function SupplierShortagePicker({supplier,lines,selected,disabled=false,onChoose}:Props) {
+export function SupplierAssignmentTable({lines,unassigned}:{lines:SupplierLine[];unassigned:number}) {
   const d=useDesk(),t=useText();
-  const [editing,setEditing]=useState<string[]>([]);
-  const editingProducts=editing.filter(sku=>lines.some(l=>l.product===sku));
-  const picked=new Set(selected.map(l=>l.product));
-  const assign=t("Assign supplier","指定供应商","指定供應商","Asignar proveedor");
-  const change=t("Change supplier","更改供应商","更改供應商","Cambiar proveedor");
-  return <>
-    <div className="lx-supply-pick-head"><strong>{supplier
-      ? <>{supplier.name} <small>{supplier.id}</small></>
-      : t("Supplier unassigned","待指定供应商","待指定供應商","Proveedor sin asignar")}</strong>
-      <label><input type="checkbox" aria-label={t("Select all models in this group","全选本组型号","全選本組型號","Seleccionar todos los modelos de este grupo")}
-        disabled={disabled} checked={lines.length>0&&selected.length===lines.length}
-        onChange={e=>onChoose(e.target.checked?lines:[])}/>{t("Select all","全选","全選","Todos")}</label></div>
-    {!supplier&&<p className="lx-supplier-receipt">{t("Assign each model to its supplier. Models assigned to the same supplier share a draft.",
-      "请逐项指定供货方。同一供应商的型号会进入同一封草稿。","請逐項指定供貨方。同一供應商的型號會進入同一封草稿。",
-      "Asigna cada modelo a su proveedor. Los modelos de un mismo proveedor comparten un borrador.")}</p>}
-    <div className="lx-supply-table-wrap"><table className="lx-supply-table lx-shortage-picker"><thead><tr>
-      <th scope="col">{t("Product / Model ID","商品 / Model ID","商品 / Model ID","Producto / Model ID")}</th>
-      <th scope="col">{t("Needed","需求量","需求量","Necesario")}</th>
-      <th scope="col">{t("On hand","登记在库","登記在庫","En inventario")}</th>
-      <th scope="col">{t("Shortage quantity","本次缺货量","本次缺貨量","Cantidad faltante")}</th>
-      <th scope="col">{t("Supplier","供应商","供應商","Proveedor")}</th>
-    </tr></thead><tbody>{lines.map(l=><tr key={l.product}>
-      <th scope="row"><label><input type="checkbox" data-select-shortage={l.product} checked={picked.has(l.product)} disabled={disabled}
-        onChange={e=>onChoose(lines.filter(s=>s.product===l.product?e.target.checked:picked.has(s.product)))}/>
-        <span>{d.catalog[l.product]?catalogDescription(d.catalog[l.product],d.locale):l.product}<small>{d.catalog[l.product]?.sku||l.product}</small></span></label></th>
-      <td>{l.needed}</td><td>{l.onHand}</td><td data-shortage-qty={l.product}>{Math.max(0,l.needed-l.onHand)}</td>
-      <td><button type="button" className="lx-owner-picker" data-assign-shortage={l.product} disabled={disabled}
-        aria-label={(supplier?change:assign)+" · "+l.product} onClick={()=>setEditing([l.product])}>
-        {supplier?.name??assign}<ChevronDown size={13} aria-hidden="true"/></button></td>
-    </tr>)}</tbody></table></div>
-    {!supplier&&selected.length>0&&!editingProducts.length&&<div className="lx-assign-actions">
-      <button type="button" onClick={()=>setEditing(selected.map(l=>l.product))}>{t("Assign selected models to one supplier",
-        "为所选型号指定同一供应商","為所選型號指定同一供應商","Asignar un proveedor a los modelos seleccionados")} ({selected.length})</button></div>}
-    {editingProducts.length>0&&<div className="lx-owner-editor">
-      <div className="lx-supply-toolbar"><strong>{editingProducts.join(" · ")}</strong>
-        <button type="button" onClick={()=>setEditing([])}>{t("Cancel","取消","取消","Cancelar")}</button></div>
-      <ManufacturerAssignment key={JSON.stringify(editingProducts)} products={editingProducts} onSaved={()=>{
-        setEditing([]);
-        if(!supplier)onChoose(selected.filter(l=>!editingProducts.includes(l.product)));
-      }}/>
+  const [batch,setBatch]=useState(false),[picked,setPicked]=useState<string[]>([]),[saving,setSaving]=useState(false);
+  const selected=lines.filter(line=>picked.includes(line.product)).map(line=>line.product);
+  const all=selected.length===lines.length,partial=selected.length>0&&!all;
+  const records=new Map(d.workspace.manufacturers.map(m=>[m.id,m.name]));
+  const needed=t("Needed","需求量","需求量","Necesario"),stock=t("On hand","在库","在庫","En stock");
+  const shortage=t("Shortage","缺货量","缺貨量","Faltante"),supplier=t("Supplier","供应商","供應商","Proveedor");
+  const selectAll=t("Select all items","全选商品","全選商品","Seleccionar todos los artículos");
+  function changeMode(next:boolean) {
+    setBatch(next);
+    setPicked([]);
+  }
+  return <section className="lx-assignment-panel" data-supplier-assignment data-unassigned-shortages={unassigned||undefined}>
+    <header className="lx-assignment-head">
+      <div><h4>{t("Shortage items","缺货商品","缺貨商品","Artículos faltantes")}</h4>
+        <span aria-live="polite">{t(lines.length+" items",lines.length+" 项",lines.length+" 項",lines.length+" artículos")}
+          {" · "}{unassigned?t(unassigned+" unassigned",unassigned+" 项待指定",unassigned+" 項待指定",unassigned+" sin asignar"):
+            t("All assigned","已全部指定","已全部指定","Todos asignados")}</span></div>
+      <button type="button" data-batch-suppliers aria-pressed={batch} disabled={saving} onClick={()=>changeMode(!batch)}>
+        <ListChecks size={15} aria-hidden="true"/>{batch?t("Exit bulk edit","退出批量","退出批次","Salir de asignación múltiple"):
+          t("Assign in bulk","批量指定供应商","批次指定供應商","Asignar en grupo")}</button>
+    </header>
+    {batch&&<div className="lx-batch-bar" data-batch-toolbar>
+      <strong aria-live="polite">{t(selected.length+" selected","已选 "+selected.length+" 项","已選 "+selected.length+" 項",selected.length+" seleccionados")}</strong>
+      <ManufacturerAssignment mode="batch" products={selected} locked={saving} onSaving={setSaving} onSaved={()=>changeMode(false)}
+        label={t("Supplier for selected items","为选中商品指定同一供应商","為所選商品指定同一供應商","Proveedor para los artículos seleccionados")}/>
     </div>}
-  </>;
+    <div className="lx-assignment-table-wrap"><table className="lx-supply-table lx-assignment-table">
+      <thead><tr><th scope="col"><span className="lx-assignment-product">{batch&&<input type="checkbox" data-batch-all aria-label={selectAll}
+        aria-checked={partial?"mixed":all} ref={el=>{if(el)el.indeterminate=partial;}} checked={all} disabled={saving}
+        onChange={e=>setPicked(e.target.checked?lines.map(l=>l.product):[])}/>}
+        {batch?selectAll:t("Product / specifications","商品 / 规格","商品 / 規格","Producto / especificaciones")}</span></th>
+        {[needed,stock,shortage,supplier].map(title=><th scope="col" key={title}>{title}</th>)}</tr></thead>
+      <tbody>{lines.map(line=>{
+        const product=d.catalog[line.product],id=product?.sku||line.product;
+        const name=product?productName(product,d.locale):id;
+        const owner=records.get(d.workspace.productManufacturers?.[line.product]??"");
+        return <tr key={line.product} data-assignment-row={line.product} data-picked={batch&&selected.includes(line.product)||undefined}>
+          <th scope="row"><div className="lx-assignment-product">
+            {batch&&<input type="checkbox" data-batch-product={line.product} aria-label={name+" · "+id}
+              disabled={saving} checked={selected.includes(line.product)} onChange={e=>setPicked(e.target.checked?[...selected,line.product]:selected.filter(s=>s!==line.product))}/>}
+            <div><strong>{name}</strong>{product?.detail&&<span>{product.detail}</span>}{product&&<small>{id}</small>}</div>
+          </div></th>
+          <td data-label={needed}>{line.needed}</td><td data-label={stock}>{line.onHand}</td>
+          <td data-label={shortage}><b data-shortage-qty={line.product}>{line.needed-line.onHand}</b></td>
+          <td data-label={supplier}>{batch?<span className={owner?"":"lx-unassigned-name"}>{owner||t("Unassigned","待指定","待指定","Sin asignar")}</span>:
+            <ManufacturerAssignment mode="row" products={[line.product]} locked={saving} onSaving={setSaving}
+              label={supplier+" · "+name+" · "+id}/>}</td>
+        </tr>;
+      })}</tbody>
+    </table></div>
+    <p className="lx-assignment-note">{t("Supplier changes are saved to the product catalog.","供应商选择会同步到商品档案。","供應商選擇會同步到商品檔案。","Los cambios de proveedor se guardan en el catálogo.")}</p>
+  </section>;
 }
