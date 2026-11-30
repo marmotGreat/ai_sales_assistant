@@ -68,7 +68,8 @@
   background: #242423; color: white; font: 500 11px var(--mono);
 }
 .studio .lx-language{position:relative;display:flex;align-items:center;gap:5px;color:#383836}
-.studio .lx-language select{border:none;background:transparent;padding:5px 14px 5px 0;appearance:none;font-size:12px;width:auto;min-height:24px}
+.studio .lx-language select{border:none;background:transparent;padding:5px 14px;appearance:none;font-size:12px;width:auto;min-height:24px}
+.studio .lx-language :is(select,option){text-align:center;text-align-last:center}
 .lx-language>svg:last-child{position:absolute;right:0;pointer-events:none}
 @media (max-width: 760px) {
   .lx-top { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding-inline: 14px; }
@@ -266,7 +267,7 @@
 .lx-invoice-scroll{max-width:100%;overflow-x:auto}
 .lx-invoice-lines{width:100%;min-width:580px;border-collapse:collapse;font-size:12px}
 .lx-invoice-lines th,.lx-invoice-lines td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-.lx-invoice-lines th{color:var(--muted);font-weight:600}
+.lx-invoice-lines thead th{color:#fff;font-weight:700}
 .lx-invoice-lines :is(th,td):nth-child(n+4){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lx-invoice-lines td:last-child{font-weight:650}
 .lx-invoice-lines td:last-child small{display:block;margin-top:3px;color:var(--muted);font-weight:400}
