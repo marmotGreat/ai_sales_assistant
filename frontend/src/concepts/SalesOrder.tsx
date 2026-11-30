@@ -4,7 +4,7 @@ import { usd } from "../lib/model";
 import { useDesk } from "./context";
 import { disposition, langNames, useText, type CheckBatch, type Inquiry, type SourceFocus } from "./model";
 import { Buyers, Cart, OrderFooter, OrderSteps } from "./OrderParts";
-import { ProjectLink } from "./ProjectGate";
+import { ProjectLink } from "./ProjectPicker";
 import { catalogDescription, productName } from "../lib/productText";
 import { MaterialChoice } from "./MaterialChoice";
 import { consolidate, mergeRecognized, orderFromLayout, rateFor, recordReview, useOrder } from "./ordering";

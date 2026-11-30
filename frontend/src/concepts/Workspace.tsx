@@ -16,7 +16,6 @@ import { type Buyer, type OrderDraft } from "./model";
 import { Dashboard } from "./Dashboard";
 import { InboxPage, IntakeDialog, ProjectPage, ProjectsPage } from "./Projects";
 import { RoomStudio } from "./RoomStudio";
-import ProjectGate from "./ProjectGate";
 import { ProjectOverview } from "./ProjectOverview";
 import { CatalogPage } from "./Tools";
 import { ActivityLog } from "./ActivityLog";
@@ -28,12 +27,12 @@ import { useServerRecords } from "./useServerRecords";
 import { blankWorkspace, disposition, hasIncomingSource, inquiries, labels, locales, LocaleContext, quoteProjectId, seedUser, tableSku, useText, variants, visible, type CheckBatch, type DemoQuote, type Locale, type RoomStep, type Scenario, type Screen, type SourceFocus, type UserData, type Variant, type WorkspaceData } from "./model";
 import { quoteReply } from "./quoteReply";
 
-const start:Route={variant:"queue",screen:"home",locale:"en",id:"I-2401",quote:"",pid:"P-2401",roomStep:"project"};
+const start:Route={variant:"queue",screen:"home",locale:"en",id:"I-2401",quote:"",pid:"P-2401",roomStep:"setup"};
 function routeFromUrl():Route{
   const p=new URLSearchParams(location.search),v=p.get("view") as Variant,s=p.get("screen") as Screen,l=p.get("lang") as Locale;
   const screen=s==="options"&&location.hash==="#supplier-inquiries"?"verification":s==="review"?"project":s&&Object.hasOwn(labels,s)?s:start.screen;
   const step=p.get("step"),quote=p.get("quote")||"";
-  return {variant:variants.includes(v)?v:p.get("compare")==="1"?null:start.variant,screen,locale:locales.includes(l)?l:start.locale,id:(s==="tasks"?p.get("status"):p.get("id"))||"",pid:p.get("project")||"",quote,roomStep:step==="layout"||step==="setup"?step:"project",
+  return {variant:variants.includes(v)?v:p.get("compare")==="1"?null:start.variant,screen,locale:locales.includes(l)?l:start.locale,id:(s==="tasks"?p.get("status"):p.get("id"))||"",pid:p.get("project")||"",quote,roomStep:step==="layout"&&p.get("project")?"layout":"setup",
     compose:screen==="quotes"&&!!quote&&history.state?.lxGeneratedQuote===quote,
     mail:screen==="tasks"||screen==="order"?p.get("mail")||undefined:undefined,entry:orderEntry(p.get("entry"))};
 }
@@ -72,7 +71,7 @@ export default function Workspace(){
     selectedLocale.current=next.locale;activeRoute.current=next;setR(next);
     if(!same)window.scrollTo(0,0);
   }
-  return <LocaleContext.Provider value={r.locale}><div className="studio" lang={r.locale}>{!initialized?<LoadingState className="lx-loading"/>:!r.variant?<Gallery lang={r.locale} setLang={locale=>nav({locale})} enter={(variant,screen="home")=>nav({variant,screen,id:"",pid:"",roomStep:"project",quote:""})}/>:<Desk key={r.variant} variant={r.variant} r={r} nav={nav}/>}</div></LocaleContext.Provider>
+  return <LocaleContext.Provider value={r.locale}><div className="studio" lang={r.locale}>{!initialized?<LoadingState className="lx-loading"/>:!r.variant?<Gallery lang={r.locale} setLang={locale=>nav({locale})} enter={(variant,screen="home")=>nav({variant,screen,id:"",pid:"",roomStep:"setup",quote:""})}/>:<Desk key={r.variant} variant={r.variant} r={r} nav={nav}/>}</div></LocaleContext.Provider>
 }
 function seeded(c:Catalog):UserData{
   const next=seedUser();
@@ -169,7 +168,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
       mail:next.screen==="order"?(change.screen?change.mail:next.mail):undefined},replace);
   }
   function openProject(id:string,screen:Screen="project",inquiry=""){
-    if(screen==="room"){openRoom("project",id);return;}
+    if(screen==="room"){openRoom("setup",id);return;}
     setFocus({tab:0,anchor:""});
     const layoutOrder=list.some(q=>q.id===inquiry&&q.projectId===id&&q.floorPlan);
     const target=layoutOrder&&(screen==="project"||screen==="order")?"options":(variant==="queue"||r.screen==="tasks")&&screen==="project"&&inquiry?"order":screen;
@@ -185,7 +184,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
   }
   function go(screen:Screen,id?:string,source?:SourceFocus){const q=list.find(q=>q.id===id);
     if(screen==="home"&&r.screen==="home")return;
-    if(screen==="room"){openRoom("project");return;}
+    if(screen==="room"){openRoom("setup");return;}
     if(screen==="options" && q && !q.projectId){
       const canFile=reviewingUnfiled && r.id===q.id && canChooseOptions;
       nav({screen:"order",id:q.id,pid:"",mail:canFile?q.id:undefined,entry:"tasks",quote:""});
@@ -259,7 +258,8 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
     nav(previousStep(r,!!requested?.floorPlan),true);
     setFocus({tab:0,anchor:""});
   }
-  const intakeGate=<ProjectGate entry="needs" onContinue={id=>openProject(id,"needs",r.screen==="needs"?r.id:"")}/>;
+  const intake=<NeedsPage key={(selectedProject?.id||"")+r.id} projectId={selectedProject?.id}
+    openLakeside={!scenario?.live&&r.screen==="needs"&&r.id==="lakeside"}/>;
   return <DeskContext.Provider value={{variant,locale:r.locale,screen:r.screen,moduleHome:isModuleHome(r),orderEntry:filingMail?"tasks":activeOrderEntry,current,list,catalog,scenario,data:displayData,setData,error,reload:()=>{setError("");setRetry(x=>x+1)},focus,setFocus:focusSource,go,back,createQuote,activeQuote:r.quote,openQuote,announce:setToast,workspace:work,project,openProject,openRoom,api,quoteFile,recordSupplierInquiry,refresh,intake:(mode,pid)=>setDialog({mode,pid}),addRows}}><Shell setLang={locale=>nav({locale})} compare={()=>nav({variant:null,screen:"home",quote:""})}>
     {(records.error||records.conflict)&&<div className="lx-error" role="alert">{records.error||"当前修改与服务器版本冲突。"}
       {records.conflict&&<><button onClick={()=>void records.resolve(false)}>采用服务器版本</button><button onClick={()=>void records.resolve(true)}>保留我的修改</button></>}</div>}
@@ -272,11 +272,11 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
       :r.screen==="order"&&r.entry==="tasks"&&r.id&&!linked?<div className="so-empty" role="status">
         <p>{t("This email is unavailable.", "这封邮件暂时无法打开。", "這封郵件暫時無法開啟。", "Este correo no está disponible.")}</p>
         <button type="button" onClick={()=>go("tasks")}>{t(...labels.tasks)}</button></div>
-      :r.screen==="needs"?(selectedProject?<NeedsPage key={selectedProject.id+r.id} openLakeside={!scenario?.live&&r.id==="lakeside"}/>:intakeGate)
+      :r.screen==="needs"?intake
       :(["order","options","verification"].includes(r.screen) || ((variant==="queue"||requested?.floorPlan) && r.screen==="project" && !!r.id))?
         (requested?
           (r.screen==="verification"?<SalesVerification key={r.id} q={requested}/>:r.screen==="options"||requested.floorPlan?<SalesOptions key={r.id} q={requested}/>:<SalesOrder key={r.id} q={requested}/>)
-          :selectedProject?(r.screen==="order"&&!r.id?<NeedsPage key={selectedProject.id}/>:<ProjectOverview key={selectedProject.id}/>):intakeGate)
+          :selectedProject&&(r.screen!=="order"||r.id)?<ProjectOverview key={selectedProject.id}/>:intake)
       :r.screen==="projects"?<ProjectsPage/>
       :r.screen==="project"||r.screen==="review"?(requested&&variant!=="queue"?<ProjectPage key={project.id}/>:selectedProject?<ProjectOverview key={selectedProject.id}/>:<ProjectsPage/>)
       :r.screen==="inbox"?<InboxPage/>

@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 import type { CartRow, FloorPlan, Piece, Room } from "../lib/model";
 
 export type Variant = "queue" | "folio" | "flow";
-export type RoomStep = "project" | "setup" | "layout";
+export type RoomStep = "setup" | "layout";
 export const variants: Variant[] = ["queue", "folio", "flow"];
 export type Screen = "home" | "dashboard" | "shortages" | "projects" | "project" | "inbox" | "review" | "room" | "catalog" | "suppliers" | "quotes" | "logs" | "tasks" | "needs" | "order" | "options" | "verification";
 export const locales = ["en", "zh-CN", "zh-TW", "es"] as const;

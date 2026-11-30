@@ -17,6 +17,7 @@ export type RequestSource = {
 };
 
 type SummaryProps = {
+  projectId?: string;
   sources: RequestSource[];
   cart: OrderLine[];
   busy: boolean;
@@ -27,11 +28,12 @@ type SummaryProps = {
   onRemove: (key: string) => void;
 };
 
-export default function RequestSummary({sources, cart, busy, samplePreview, onSample, onAdd, onQuantity, onRemove}: SummaryProps) {
-  const {catalog, data, workspace, project, locale} = useDesk();
+export default function RequestSummary({projectId, sources, cart, busy, samplePreview, onSample, onAdd, onQuantity, onRemove}: SummaryProps) {
+  const {catalog, data, workspace, locale} = useDesk();
   const t = useText();
   const recent = useMemo(() => {
-    const quotes = data.quotes.filter(quote => quoteProjectId(quote, workspace.assignments) === project.id)
+    if (!projectId) return [];
+    const quotes = data.quotes.filter(quote => quoteProjectId(quote, workspace.assignments) === projectId)
       .sort((a, b) => (b.generatedAt ?? b.created) - (a.generatedAt ?? a.created));
     const products = new Map<string, Product>();
     for (const quote of quotes) {
@@ -42,7 +44,7 @@ export default function RequestSummary({sources, cart, busy, samplePreview, onSa
       }
     }
     return Array.from(products.values());
-  }, [catalog, data.quotes, project.id, workspace.assignments]);
+  }, [catalog, data.quotes, projectId, workspace.assignments]);
   const suggestions = recent.filter(p => !cart.some(row => row.product === p.id));
   const units = cart.reduce((total, row) => total + row.qty, 0);
   const subtotal = cart.every(row => catalog[row.product]?.priceCents != null)

@@ -80,24 +80,11 @@
   .studio form.lx-room-settings { grid-column: 1; grid-row: 2; border-right: 0; border-top: 1px solid var(--line); }
   .lx-entrance-settings { margin-block: 16px; padding-top: 16px; }
 }
-.lx-room-start {
-  width: min(100%, 980px); margin: 0 auto; padding: clamp(24px, 4vw, 60px) clamp(16px, 4vw, 52px);
-}
-.lx-room-start h1 { font-size: clamp(28px, 3.2vw, 45px); line-height: 1.12; }
-.studio .lx-project-form {
-  max-width: 590px; margin: 28px 0; border: 1px solid var(--line); border-radius: 12px;
-  background: white; padding: clamp(20px, 3vw, 36px); gap: 17px;
-}
-.lx-project-form h2 { margin: 0; font-size: clamp(19px, 2vw, 25px); }
-.lx-project-form > p { margin: -8px 0 2px; color: var(--muted); font-size: 14px; }
 .lx-project-modes, .lx-room-modes > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .studio .lx-project-modes button { min-height: 44px; }
 .studio .lx-project-modes button[aria-pressed=true], .studio .lx-room-modes button[aria-pressed=true] {
   border-color: #272b27; background: #f3f4f1; box-shadow: inset 0 0 0 1px #272b27;
 }
-.studio .lx-project-form label { display: grid; gap: 7px; }
-.studio .lx-project-form :is(select,input) { min-height: 42px; width: 100%; }
-.studio .lx-project-form > button { justify-self: start; min-height: 40px; }
 .lx-room-modes { margin: 0 0 18px; padding: 0 0 18px; border: 0; border-bottom: 1px solid var(--line); min-width: 0; }
 .lx-room-modes legend { margin-bottom: 10px; padding: 0; font-size: clamp(17px,1.35vw,22px); font-weight: 650; }
 .studio .lx-room-modes button { display: grid; text-align: left; justify-content: start; gap: 3px; padding: 8px 10px; }
@@ -212,7 +199,4 @@
   .lx-furniture-library { max-height: 285px; }
 }
 
-.studio .lx-room-dialog .lx-room-start { width: 100%; padding: 0; }
-.studio .lx-room-dialog .lx-project-form { max-width: none; margin: 0; padding: 0; border: 0; }
-.lx-room-dialog:has([data-room-project-gate]) .lx-section-head { justify-content: flex-end; }
 .studio .lx-room-nav [data-room-steps] { max-width: 100%; min-width: 0; padding-inline: 0; }
