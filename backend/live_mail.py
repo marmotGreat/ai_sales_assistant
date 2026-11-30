@@ -23,7 +23,7 @@ _lock = threading.Lock()
 _worker = None
 _busy = threading.Event()
 BATCH = 20
-POLL_SECONDS = 120
+POLL_SECONDS = 10
 MAX_BYTES = 8_000_000
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 

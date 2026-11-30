@@ -112,7 +112,9 @@ class Workbench(unittest.TestCase):
         live_mail.collect(self.scope,box)
         self.extract()
         self.assertEqual({"reply":1,"extracted":1},live_mail.status(self.scope)["counts"])
-        self.assertEqual(2,live_mail.status(self.scope)["total"])
+        state = live_mail.status(self.scope)
+        self.assertEqual(2, state["total"])
+        self.assertEqual(10, state["intervalSeconds"])
         self.assertEqual(2,len(live_mail.messages(self.scope,None)["messages"]))
         self.assertEqual(project,store.workspace(self.scope)["assignments"][ident])
 
