@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Mail, Send } from "lucide-react";
 import { useDesk } from "./context";
 import { labels, useText, type CheckRow, type Manufacturer, type SupplierLine, type SupplierThread, type WorkspaceData } from "./model";
-import { dailyDraftKey, mailKey, proposal, restoreSupplierDeliveries } from "./supplierMail";
+import { dailyDraftKey, mailKey, proposal, replaceSupplierItems, restoreSupplierDeliveries, supplierItems, upgradeSupplierDraft } from "./supplierMail";
 import { CompanyMailbox } from "./CompanyMailbox";
 import { businessDay, orderKey, shortageRows, type ShortageCheck } from "./shortages";
 import { useBusinessDay } from "./useShortages";
-import { productName } from "../lib/productText";
+import { catalogDescription } from "../lib/productText";
 import { uid } from "../lib/model";
 
 type Props = {project:string;inquiry:string;job:string;rows:CheckRow[];ready:boolean;onStockChanged:()=>void};
@@ -37,7 +37,8 @@ export function SupplierInquiry({project,inquiry,job,rows,ready,onStockChanged}:
     {unresolved.map(mail=><DeliveryResolution key={mail.messageId} mail={mail}/>)}
     {ready&&!!unknown.length&&<ManufacturerDraft {...draftProps} pending={unknown}/>}
     {ready&&d.workspace.manufacturers.filter(m=>groups.has(m.id)).map(m=><ManufacturerDraft key={m.id} {...draftProps} manufacturer={m} pending={groups.get(m.id)!}/>)}
-    {!!covered.length&&<div className="lx-covered-shortages">{covered.map(r=><div key={r.key} data-covered-shortage={r.product}><b>{r.product}</b>
+    {!!covered.length&&<div className="lx-covered-shortages">{covered.map(r=><div key={r.key} data-covered-shortage={r.product}><b>{d.catalog[r.product]?.sku||r.product}</b>
+      {d.catalog[r.product]&&<span>{catalogDescription(d.catalog[r.product],d.locale)}</span>}
       <span>{r.manufacturer&&r.manufacturer.name+" · "}{r.stage==="replied"?t("Using today's reply","沿用今日答复","沿用今日答覆","Respuesta de hoy"):r.unmatched?t("Reply needs matching","已收信 · 待核对型号","已收信 · 待核對型號","Respuesta por asociar"):t("Already asked today · awaiting reply","今日已询 · 待回复","今日已詢 · 待回覆","Ya consultado · pendiente")}{r.available!==null&&" · "+t("Available ","可供 ","可供 ","Disponibles ")+r.available}{r.eta&&" · "+t("ETA ","到货 ","到貨 ","Entrega ")+r.eta}</span>
       <button type="button" onClick={()=>d.go("suppliers",r.threadId)}>{t("View email","查看往来","查看往來","Ver correo")}</button></div>)}</div>}
     {threads.map(([id,thread])=><details key={id} className="lx-supplier-original" data-supplier-thread={thread.to}>
@@ -69,7 +70,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,checks,toda
   const excluded=d.data.supplierExclusions?.[scope]??[];
   const selected=pending.filter(l=>!excluded.includes(l.product));
   const draftKey=(lines:SupplierLine[])=>dailyDraftKey(today,mailKey(project,inquiry,lines,manufacturer?.id));
-  const key=draftKey(selected),initial=proposal(selected,d.locale);
+  const key=draftKey(selected),initial=proposal(selected,d.locale,d.catalog);
   const previous=d.data.supplierMail?.[dailyDraftKey(today,mailKey(project,inquiry,selected))];
   const priorDemo=Object.values(d.data.supplierThreads??{}).filter(s=>s.delivery!=="smtp"&&s.project===project&&s.inquiry===inquiry
     &&businessDay(s.sentAt)===today&&(!s.manufacturer||s.manufacturer.id===manufacturer?.id)&&mailKey(project,inquiry,s.lines)===mailKey(project,inquiry,selected))
@@ -79,7 +80,8 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,checks,toda
     const addresses=new Set(selected.map(l=>d.data.supplierMail?.[draftKey([l])]?.to.trim()).filter(Boolean));
     if(addresses.size===1)initial.to=[...addresses][0]!;
   }
-  const stored=d.data.supplierMail?.[key]??previous??priorDemo??initial,recipient=d.data.supplierRecipients?.[scope];
+  const saved=d.data.supplierMail?.[key]??previous??(priorDemo&&{to:priorDemo.to,subject:priorDemo.subject,body:priorDemo.body,itemLanguage:priorDemo.itemLanguage});
+  const stored=saved?upgradeSupplierDraft(saved,selected,d.locale,d.catalog):initial,recipient=d.data.supplierRecipients?.[scope];
   const companyDelivery=!!(d.scenario?.live||d.workspace.supplierSender);
   const exampleTo=companyDelivery?"":(manufacturer?.id.toLowerCase()??"supplier")+"@example.test";
   const mail={...stored,to:recipient??(stored.to||exampleTo)};
@@ -93,23 +95,24 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,checks,toda
   approval.current=ready?key:"";
 
   function choose(lines:SupplierLine[]) {
-    const nextKey=draftKey(lines), next=proposal(lines,d.locale);
+    const lang=mail.itemLanguage??d.locale;
+    const current=lang===d.locale?initial:proposal(selected,lang,d.catalog);
+    const nextKey=draftKey(lines), next=proposal(lines,lang,d.catalog);
     const overlaps=lines.some(l=>selected.some(s=>s.product===l.product));
-    const productList=(items:SupplierLine[])=>items.map(l=>l.product+" × "+(l.needed-l.onHand)).join("\n");
-    const previousList=productList(selected);
     setError("");
     d.setData(prev=>{
       const drafts={...prev.supplierMail};
       if(lines.length&&!drafts[nextKey]&&overlaps) {
-        const updatedBody=mail.body===initial.body?next.body:mail.body.replace(previousList,()=>productList(lines));
-        drafts[nextKey]={to:mail.to,subject:mail.subject===initial.subject?next.subject:mail.subject,body:updatedBody};
+        const updatedBody=mail.body===current.body?next.body:replaceSupplierItems(mail.body,
+          supplierItems(selected,lang,d.catalog),supplierItems(lines,lang,d.catalog));
+        drafts[nextKey]={...next,to:mail.to,subject:mail.subject===current.subject?next.subject:mail.subject,body:updatedBody};
       }
       return {...prev,supplierExclusions:{...prev.supplierExclusions,[scope]:pending.filter(l=>!lines.some(s=>s.product===l.product)).map(l=>l.product)},supplierMail:drafts};
     });
   }
   function edit(field:"to"|"subject"|"body",value:string) {
     setError("");
-    d.setData(prev=>({...prev,supplierMail:{...prev.supplierMail,[key]:{...(prev.supplierMail?.[key]??mail),[field]:value}},
+    d.setData(prev=>({...prev,supplierMail:{...prev.supplierMail,[key]:{...upgradeSupplierDraft(prev.supplierMail?.[key]??mail,selected,d.locale,d.catalog),[field]:value}},
       supplierRecipients:field==="to"?{...prev.supplierRecipients,[scope]:value}:prev.supplierRecipients}));
   }
   async function writeDraft(){
@@ -118,7 +121,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,checks,toda
     try{
       const generated=await d.api<{subject:string;body:string}>("draft-supplier",{project,inquiry,job,manufacturer:manufacturer?.id,language:d.locale,lines:selected});
       if(mounted.current&&approval.current===key)d.setData(prev=>({...prev,supplierMail:{...prev.supplierMail,
-        [key]:{...(prev.supplierMail?.[key]??mail),...generated}}}));
+        [key]:{...(prev.supplierMail?.[key]??mail),...generated,itemLanguage:d.locale}}}));
     }catch(e){if(mounted.current)setError((e as Error).message)}finally{if(mounted.current)setDrafting(false)}
   }
   async function confirm() {
@@ -172,9 +175,9 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,checks,toda
       <div className="lx-supply-table-wrap"><table className="lx-supply-table lx-shortage-picker"><thead><tr><th scope="col">{t("Product / Model ID","商品 / Model ID","商品 / Model ID","Producto / Model ID")}</th>
         <th scope="col">{t("Needed","需求量","需求量","Necesario")}</th><th scope="col">{availableLabel}</th><th scope="col">{t("Quantity to ask","本次询货量","本次詢貨量","Cantidad a consultar")}</th>
       </tr></thead><tbody>{pending.map(l=>{
-        const checked=selected.some(s=>s.product===l.product);
+        const checked=selected.some(s=>s.product===l.product),product=d.catalog[l.product];
         return <tr key={l.product}><th scope="row"><label><input type="checkbox" data-select-shortage={l.product} data-unassigned-sku={!manufacturer?l.product:undefined} checked={checked} disabled={disabled}
-          onChange={e=>choose(pending.filter(s=>s.product===l.product?e.target.checked:selected.some(x=>x.product===s.product)))}/><span>{d.catalog[l.product]?productName(d.catalog[l.product],d.locale):l.product}<small>{l.product}</small></span></label>
+          onChange={e=>choose(pending.filter(s=>s.product===l.product?e.target.checked:selected.some(x=>x.product===s.product)))}/><span>{product&&catalogDescription(product,d.locale)}<small>{product?.sku||l.product}</small></span></label>
           </th><td>{l.needed}</td><td>{l.onHand}</td><td>{l.needed-l.onHand}</td></tr>;
       })}</tbody></table></div>
       {!!selected.length&&<form onSubmit={e=>{e.preventDefault();void confirm();}} data-supplier-inquiry={selected.map(l=>l.product).join(",")}>

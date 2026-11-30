@@ -36,6 +36,7 @@ function StockItem({row}:{row:CheckRow}) {
   const product=d.catalog[row.product],pending=row.status==="pending";
   const supplier=d.workspace.manufacturers.find(m=>m.id===d.workspace.productManufacturers[row.product]);
   const unknown=pending?"…":t("Unknown","未知","未知","Desconocido");
+  const use=product&&productUse(product,d.locale);
   const low=row.status==="short"||row.status==="out";
   const Icon=low?TriangleAlert:pending?CircleDashed:row.status==="available"?Check:CircleHelp;
   const fmt=(stamp:number)=>dateInShanghai(stamp,d.locale,{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
@@ -43,7 +44,8 @@ function StockItem({row}:{row:CheckRow}) {
     <header><div>{product&&<small>{categoryName(product.category,d.locale)}</small>}
       <h4>{product?productName(product,d.locale):row.product}</h4></div>
       <span className="lx-stock-state"><Icon size={14} aria-hidden="true"/>{t(...checkStatus[row.status])}</span></header>
-    {product&&<p className="lx-stock-description">{productUse(product,d.locale)}{product.widthIn&&product.depthIn?" · "+product.widthIn+" × "+product.depthIn+" in":""}</p>}
+    {product&&product.detail&&product.detail!==use&&<p className="lx-stock-description">{product.detail}</p>}
+    {product&&<p className="lx-stock-description">{use}{product.widthIn&&product.depthIn?" · "+product.widthIn+" × "+product.depthIn+" in":""}</p>}
     <div className="lx-stock-model">Model ID <b>{product?.sku??row.product}</b></div>
     <dl className="lx-stock-values">
       <div><dt>{t("Requested","需求量","需求量","Solicitado")}</dt><dd>{row.qty}</dd></div>

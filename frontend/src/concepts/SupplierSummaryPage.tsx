@@ -6,11 +6,13 @@ import { inSource, labels, useText, type Locale, type SupplierThread } from "./m
 import { answeredCount, extractSupplierAnswers, manufacturerGroup, proposal, sampleReply } from "./supplierMail";
 import { StoredSupplierThread, SupplierThreadCard } from "./SupplierThread";
 import { CompanyMailbox } from "./CompanyMailbox";
+import type { Catalog } from "../lib/model";
+import { catalogDescription } from "../lib/productText";
 
-function exampleThread(locale: Locale): SupplierThread {
+function exampleThread(locale: Locale, catalog: Catalog): SupplierThread {
   const lines=[{product:"FLO-305PT",needed:30,onHand:5},{product:"MET-UBS-118",needed:6,onHand:4},
     {product:"MET-WS-1448",needed:10,onHand:6},{product:"MET-UBIB-1824",needed:4,onHand:1}];
-  const draft=proposal(lines,locale),to="supply@example.test";
+  const draft=proposal(lines,locale,catalog),to="supply@example.test";
   // This example includes a partial quantity, a missing arrival date and an unanswered model.
   const offered=lines.map((l,i)=>i===0?{...l,needed:l.needed-5}:l);
   const body=sampleReply(offered,locale), now=Date.now();
@@ -20,14 +22,14 @@ function exampleThread(locale: Locale): SupplierThread {
 }
 
 function Example({matching}:{matching:boolean}) {
-  const d=useDesk(),t=useText(),[thread,setThread]=useState(()=>exampleThread(d.locale));
+  const d=useDesk(),t=useText(),[thread,setThread]=useState(()=>exampleThread(d.locale,d.catalog));
   const owner=thread.manufacturer!;
   return <><div className="lx-manufacturer-tabs"><button aria-pressed={matching} onClick={()=>d.go("suppliers","matching")}>{t("Manufacturer matching","厂家归属依据","廠家歸屬依據","Asociación de fabricantes")}</button>
     <button aria-pressed={!matching} onClick={()=>d.go("suppliers","example")}>{t("Inquiry and replies","询货与回信","詢貨與回信","Consulta y respuestas")}</button></div>
     {matching?<section className="lx-supplier-mail" data-manufacturer-example><div className="lx-supply-pick-head"><strong>{owner.name} · {owner.id}</strong><span>{t("4 models · 1 inquiry","4 个型号 · 1 封询货","4 個型號 · 1 封詢貨","4 modelos · 1 consulta")}</span></div>
       <p className="lx-supplier-receipt">{t("The four product records in this example link to the same manufacturer ID.","示例中的四款商品在档案里登记了同一个厂家编号，库存不足时自动合为一组。","範例中的四款商品在檔案裡登記了同一個廠家編號，庫存不足時自動合為一組。","Los cuatro artículos del ejemplo tienen el mismo identificador de fabricante y se agrupan al faltar existencias.")}</p>
       <div className="lx-supply-table-wrap"><table className="lx-supply-table lx-matching-table"><thead><tr>{[t("Product model","商品型号","商品型號","Modelo"),t("Registered manufacturer","档案登记厂家","檔案登記廠家","Fabricante registrado"),t("Manufacturer ID","厂家编号","廠家編號","ID de fabricante")].map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
-        <tbody>{thread.lines.map(l=><tr key={l.product}><th scope="row">{l.product}</th><td>{owner.name}</td><td>{owner.id}</td></tr>)}</tbody></table></div>
+        <tbody>{thread.lines.map(l=><tr key={l.product}><th scope="row">{d.catalog[l.product]?.sku||l.product}{d.catalog[l.product]&&<small>{catalogDescription(d.catalog[l.product],d.locale)}</small>}</th><td>{owner.name}</td><td>{owner.id}</td></tr>)}</tbody></table></div>
       <p className="lx-supplier-receipt">{t("Unassigned models appear under Manufacturer not assigned. You can link several at once and enter the recipient when composing an inquiry.","新型号会列入「待关联厂家」，支持一次关联多款商品。生成询货后，由销售手填本次收件邮箱。","新型號會列入「待關聯廠家」，支援一次關聯多款商品。產生詢貨後，由銷售手填本次收件信箱。","Los nuevos modelos quedan por asignar. Se pueden asociar juntos y luego introducir el destinatario de la consulta.")}</p></section>
       :<><p className="lx-supply-example-note">{t("Four models in one email. The manufacturer replied to three.","一封邮件询问四款商品，厂家首封回信答了三款。","一封郵件詢問四款商品，廠家首封回信答了三款。","Un correo para cuatro modelos. El fabricante respondió sobre tres.")}</p>
       <SupplierThreadCard thread={thread} update={setThread}/></>}</>;

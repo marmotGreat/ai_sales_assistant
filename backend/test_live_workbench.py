@@ -244,9 +244,11 @@ class Workbench(unittest.TestCase):
         store.advance_checks();store.advance_checks()
         lines=[{"product":sku1,"needed":8,"onHand":5},{"product":sku2,"needed":24,"onHand":20}]
         payload={"project":project,"inquiry":ident,"job":job["id"],"manufacturer":manufacturer,"lines":lines,"language":"en"}
-        with patch.object(deepseek_client,"json_chat",return_value={"subject":"Availability","opening":"Please confirm stock.","closing":"Thanks."}):
+        with patch.object(deepseek_client,"json_chat",return_value={"opening":"Please confirm stock.","closing":"Thanks."}):
             draft=supplier_delivery.draft(self.scope,payload)
-        self.assertIn(sku1+" × 3\n"+sku2+" × 4",draft["body"])
+        items=[f"{sku} · {store.BY_ID[sku]['name']} · {store.BY_ID[sku]['detail']} × {qty}" for sku,qty in [(sku1,3),(sku2,4)]]
+        self.assertEqual("Availability request · "+" / ".join(items),draft["subject"])
+        self.assertEqual("Please confirm stock.\n\n"+"\n".join(items)+"\n\nThanks.",draft["body"])
         self.assertNotIn("to",draft)
         mid="<supplier-out@example.test>"
         mail={**draft,"project":project,"inquiry":ident,"messageId":mid,"to":"factory@example.test","lines":lines,"replies":[]}

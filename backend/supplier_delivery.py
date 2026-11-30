@@ -8,6 +8,7 @@ from email.utils import formatdate, make_msgid
 from ipaddress import ip_address
 import json
 import os
+from pathlib import Path
 import re
 import smtplib
 import ssl
@@ -15,7 +16,7 @@ from threading import Lock
 from urllib.parse import urlsplit
 
 from flask import abort, request
-from business import Invalid
+from business import BY_ID, Invalid
 import prototype_store as store
 import deepseek_client
 import live_config
@@ -34,6 +35,14 @@ class Mailbox:
 _accounts = {}
 _lock = Lock()
 DAY = 86_400_000
+TITLES = json.loads((Path(__file__).resolve().parents[1] / "shared" / "product-titles.json").read_text(encoding="utf-8"))
+# Localized catalog title index, subject prefix, and overflow suffix.
+MAIL_COPY = {
+    "en": (None, "Availability request", " (+{} more)"),
+    "zh-CN": (0, "厂家询货", "（另 {} 款）"),
+    "zh-TW": (1, "廠家詢貨", "（另 {} 款）"),
+    "es": (2, "Consulta de disponibilidad", " (+{} más)"),
+}
 
 
 def local_only():
@@ -56,29 +65,59 @@ def account(scope, *, use_configured=False):
     if address:return Mailbox(address,"smtp.163.com",465,"tls",address,live_config.secret("QUOTE_IMAP_PASSWORD"))
 
 
+def inquiry_items(lines, language):
+    title_index = MAIL_COPY[language][0]
+    items = []
+    for line in lines:
+        product = BY_ID.get(line["product"], {})
+        name = product.get("name", "")
+        if title_index is not None and name in TITLES:
+            name = TITLES[name][title_index]
+        description = " · ".join(filter(None, (name, product.get("detail")))) or product.get("category")
+        label = " · ".join(filter(None, (product.get("sku") or line["product"], description)))
+        items.append(" ".join(label.split()) + f" × {line['needed'] - line['onHand']}")
+    return items
+
+
+def inquiry_subject(items, language):
+    _, title, more = MAIL_COPY[language]
+    head = title + " · "
+    full = head + " / ".join(items)
+    if len(full) <= 200:
+        return full
+    result = head
+    for index, item in enumerate(items):
+        remaining = len(items) - index - 1
+        suffix = more.format(remaining) if remaining else ""
+        candidate = head + (" / " if index else "") + item
+        if len(candidate) + len(suffix) > 200:
+            return result if index else candidate[:199 - len(suffix)].rstrip() + "…" + suffix
+        head, result = candidate, candidate + suffix
+    return result
+
+
 def draft(scope, data):
     manufacturer = data.get("manufacturer") or ""
     language = data.get("language", "en")
-    if not isinstance(manufacturer,str) or language not in ("en","zh-CN","zh-TW","es"):
+    if not isinstance(manufacturer,str) or not isinstance(language,str) or language not in MAIL_COPY:
         raise Invalid("请选择厂家和邮件语言。")
     with store.db() as con:
         lines = verified_lines(con,scope,data,manufacturer)
-    quantities = [{"sku":l["product"],"short":l["needed"]-l["onHand"]} for l in lines]
+    items = inquiry_items(lines, language)
+    subject = inquiry_subject(items, language)
     content = deepseek_client.json_chat(
         "Draft a polite availability inquiry to a manufacturer in the specified language. Return JSON with string fields "
-        "subject, opening and closing. Opening asks for available quantity, earliest ship date and estimated delivery. "
-        "The application inserts exact SKU and quantity lines separately. Do not write SKU codes, quantities, prices, "
-        "email addresses, delivery promises, dates or customer names in these three fields.",
-        {"language":language,"items":quantities})
-    limits = {"subject":200,"opening":1800,"closing":800}
+        "opening and closing. Opening asks for available quantity, earliest ship date and estimated delivery. "
+        "The application inserts the verified product descriptions, models and quantities between these fields. "
+        "Keep them out of the opening and closing. Do not invent prices, email addresses, dates or delivery promises.",
+        {"language":language,"itemCount":len(items)})
+    limits = {"opening":1800,"closing":800}
     if any(not isinstance(content.get(k),str) or not 0<len(content[k].strip())<=limit for k,limit in limits.items()):
         raise deepseek_client.ModelError("DeepSeek 返回的邮件草稿不完整，请重试。")
-    if any(c in content["subject"] for c in "\r\n"):
-        raise deepseek_client.ModelError("DeepSeek 返回的邮件主题无效，请重试。")
-    items = "\n".join(f"{l['sku']} × {l['short']}" for l in quantities)
     with store.db() as con:
-        store.event(con,scope,data["inquiry"],"aiDraft","",content["subject"].strip(),"DeepSeek")
-    return {"subject":content["subject"].strip(), "body":"\n\n".join((content["opening"].strip(),items,content["closing"].strip()))}
+        verified_lines(con,scope,data,manufacturer)
+        store.event(con,scope,data["inquiry"],"aiDraft","",subject,"DeepSeek")
+    return {"subject":subject, "body":"\n\n".join((content["opening"].strip(),"\n".join(items),content["closing"].strip()))}
 
 
 def address(value):
@@ -165,6 +204,8 @@ def business_day(stamp):
 
 
 def verified_lines(con, scope, data, manufacturer_id):
+    if not manufacturer_id:
+        raise Invalid("请先为每个缺货型号指定供应商。")
     project, inquiry, job = data.get("project"), data.get("inquiry"), data.get("job")
     if not all(isinstance(v, str) for v in (project, inquiry, job)) or not con.execute("""
         SELECT 1 FROM checks c JOIN assignments a ON a.scope=c.scope AND a.inquiry=c.inquiry AND a.project=c.project
@@ -185,11 +226,14 @@ def verified_lines(con, scope, data, manufacturer_id):
         row = rows.pop(sku, None)
         if not row or row["status"] not in ("short","out") or business_day(row["checked"]) != business_day(store.timestamp()):
             abort(409, description="所选型号或核验日期已变更，请重新核验库存。")
-        stock = con.execute("""SELECT i.qty,p.manufacturer FROM inventory i LEFT JOIN product_manufacturers p
-            ON p.scope=i.scope AND p.product=i.product WHERE i.scope=? AND i.product=?""", (scope,sku)).fetchone()
-        if (not stock or stock["qty"] != row["onHand"] or line.get("onHand") != row["onHand"] or line.get("needed") != row["qty"]
-                or (stock["manufacturer"] and stock["manufacturer"] != manufacturer_id)):
-            abort(409, description="订单缺口或厂家归属已变更，请重新核验后发送。")
+        stock = con.execute("""SELECT i.qty,m.id AS supplier FROM inventory i
+            LEFT JOIN product_manufacturers p ON p.scope=i.scope AND p.product=i.product
+            LEFT JOIN manufacturers m ON m.scope=p.scope AND m.id=p.manufacturer
+            WHERE i.scope=? AND i.product=?""", (scope,sku)).fetchone()
+        if not stock or stock["qty"] != row["onHand"] or line.get("onHand") != row["onHand"] or line.get("needed") != row["qty"]:
+            abort(409, description="订单缺口已变更，请重新核验库存。")
+        if stock["supplier"] != manufacturer_id:
+            abort(409, description=f"{sku} 的供应商归属与本草稿不符，请核对后按供应商分别询货。")
         checked.append({"product":sku,"needed":row["qty"],"onHand":row["onHand"]})
     return checked
 
@@ -227,15 +271,13 @@ def send(scope, data):
         project, inquiry = data["project"], data["inquiry"]
         delivery = {"project":project,"inquiry":inquiry,"from":box.address,"to":to,"subject":subject,"body":body,
                     "lines":lines,"replies":[],"messageId":mid,"delivery":"smtp"}
-        if manufacturer_id:
-            m = con.execute("SELECT id,name FROM manufacturers WHERE scope=? AND id=?", (scope,manufacturer_id)).fetchone()
-            if not m: raise Invalid("请选择已登记的厂家。")
-            delivery["manufacturer"] = dict(m)
+        m = con.execute("SELECT id,name FROM manufacturers WHERE scope=? AND id=?", (scope,manufacturer_id)).fetchone()
+        delivery["manufacturer"] = dict(m)
         stamp = store.timestamp()
         day = business_day(stamp)
         selected = {l["product"] for l in lines}
         for row in con.execute("""SELECT state,payload FROM supplier_deliveries WHERE scope=? AND day=?
-                AND ((manufacturer!='' AND manufacturer=?) OR (project=? AND inquiry=?))""",(scope,day,manufacturer_id,project,inquiry)):
+                AND (manufacturer=? OR (manufacturer='' AND project=? AND inquiry=?))""",(scope,day,manufacturer_id,project,inquiry)):
             old = json.loads(row["payload"])
             if selected.isdisjoint(l["product"] for l in old["lines"]):
                 continue

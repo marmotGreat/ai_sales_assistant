@@ -1,4 +1,6 @@
-import { inSource, type Locale, type SupplierAnswer, type SupplierLine, type SupplierMail, type SupplierReply, type SupplierThread, type UserData } from "./model";
+import { inSource, locales, type Locale, type SupplierAnswer, type SupplierLine, type SupplierMail, type SupplierReply, type SupplierThread, type UserData } from "./model";
+import type { Catalog } from "../lib/model";
+import { catalogDescription } from "../lib/productText";
 import { businessDay } from "./shortages";
 
 export const lineKey = (line: SupplierLine) => JSON.stringify([line.product, line.needed, line.onHand]);
@@ -51,18 +53,63 @@ export function migrateSupplierMail(data: UserData): UserData {
   return changed ? { ...data, supplierThreads: threads, supplierMail: drafts } : data;
 }
 
-export function proposal(lines: SupplierLine[], locale: Locale): SupplierMail {
-  const name = inSource(locale, "Availability request", "厂家询货", "廠家詢貨", "Consulta de disponibilidad");
-  const list = lines.map(l => l.product + " × " + (l.needed - l.onHand)).join("\n");
-  const count = lines.length;
-  const title = count === 1 ? list : inSource(locale, count + " models", count + " 个型号", count + " 個型號", count + " modelos");
+const inquiryTitle = (locale: Locale) => inSource(locale, "Availability request", "厂家询货", "廠家詢貨", "Consulta de disponibilidad");
+
+export function supplierItems(lines: SupplierLine[], locale: Locale, catalog: Catalog): string[] {
+  return lines.map(line => {
+    const product = catalog[line.product];
+    const description = product && (catalogDescription(product, locale) || product.category);
+    const label = [product?.sku || line.product, description].filter(Boolean).join(" · ").replace(/\s+/g, " ").trim();
+    return label + " × " + (line.needed - line.onHand);
+  });
+}
+
+function inquirySubject(items: string[], locale: Locale) {
+  const prefix = inquiryTitle(locale) + " · ";
+  const full = prefix + items.join(" / ");
+  if (full.length <= 200) return full;
+  let head = prefix, result = prefix;
+  for (const [index, item] of items.entries()) {
+    const remaining = items.length - index - 1;
+    const suffix = remaining ? inSource(locale, " (+" + remaining + " more)", "（另 " + remaining + " 款）", "（另 " + remaining + " 款）", " (+" + remaining + " más)") : "";
+    const candidate = head + (index ? " / " : "") + item;
+    if (candidate.length + suffix.length > 200) {
+      return index ? result : candidate.slice(0, 199 - suffix.length).trimEnd() + "…" + suffix;
+    }
+    head = candidate;
+    result = candidate + suffix;
+  }
+  return result;
+}
+
+export function proposal(lines: SupplierLine[], locale: Locale, catalog: Catalog): SupplierMail {
+  const items = supplierItems(lines, locale, catalog);
   const intro = inSource(locale, "Hello,\n\nWe need the following items.", "您好，\n\n我们需要补充以下商品。", "您好，\n\n我們需要補充以下商品。", "Hola,\n\nNecesitamos los siguientes artículos.");
   const question = inSource(locale,
     "Please confirm the available quantity, earliest ship date and estimated delivery date for each model. If shipments are split, please give the quantity and dates for each shipment.\n\nThank you.",
     "请按型号回复可供数量、最早发货日和预计到货日。如需分批供货，请注明每批数量和日期。\n\n谢谢！",
     "請按型號回覆可供數量、最早出貨日和預計到貨日。如需分批供貨，請註明每批數量和日期。\n\n謝謝！",
     "Confirmen por modelo la cantidad disponible, la primera fecha de envío y la fecha estimada de entrega. Si hay entregas parciales, indiquen cantidades y fechas por lote.\n\nGracias.");
-  return { to: "", subject: name + " · " + title, body: [intro, list, "", question].join("\n") };
+  return { to: "", subject: inquirySubject(items, locale), body: [intro, items.join("\n"), "", question].join("\n"), itemLanguage: locale };
+}
+
+export function replaceSupplierItems(body: string, oldItems: string[], newItems: string[]) {
+  if (!oldItems.length) return body;
+  return ("\n" + body + "\n").replace("\n" + oldItems.join("\n") + "\n", () => "\n" + newItems.join("\n") + "\n").slice(1, -1);
+}
+
+export function upgradeSupplierDraft(mail: SupplierMail, lines: SupplierLine[], locale: Locale, catalog: Catalog): SupplierMail {
+  if (mail.itemLanguage || mail.sentAt || !lines.length) return mail;
+  const previous = lines.map(l => l.product + " × " + (l.needed - l.onHand));
+  const n = lines.length;
+  const originalLocale = locales.find(lang => {
+    const title = n === 1 ? previous[0] : inSource(lang, n + " models", n + " 个型号", n + " 個型號", n + " modelos");
+    return mail.subject === inquiryTitle(lang) + " · " + title || mail.subject === inquiryTitle(lang);
+  });
+  const language = originalLocale ?? locale, items = supplierItems(lines, language, catalog);
+  const replacements = new Map(previous.map((line, index) => [line, items[index]]));
+  return { ...mail, itemLanguage: language, subject: originalLocale ? inquirySubject(items, language) : mail.subject,
+    body: mail.body.split(/(\r?\n)/).map(line => replacements.get(line) ?? line).join("") };
 }
 
 export const emptyAnswer = (): SupplierAnswer => ({ available: null, ship: "", eta: "", evidence: "", reviewed: false });
@@ -91,7 +138,12 @@ function readAnswer(excerpt: string): SupplierAnswer {
 }
 
 export function extractSupplierAnswers(body: string, lines: SupplierLine[]) {
-  const models = new Set(lines.map(l => l.product.toUpperCase()));
+  const models = new Map<string, string | null>();
+  for (const {product} of lines) {
+    const id = product.toUpperCase(), sku = id.replace(/#\d+$/, "");
+    if (id !== sku) models.set(id, product);
+    models.set(sku, models.has(sku) ? null : product);
+  }
   const blocks = new Map<string, string[]>();
   let product = "";
   for (const raw of body.split(/\r?\n/)) {
@@ -99,7 +151,7 @@ export function extractSupplierAnswers(body: string, lines: SupplierLine[]) {
     if (/^-+\s*(?:original message|forwarded message|原始邮件|原始郵件)|^On .+wrote:|^El .+escribió:|^在.+(?:写道|寫道)[:：]|^(?:发件人|寄件者|From)\s*[:：]/i.test(line)) break;
     if (!line || line.startsWith(">")) { product = ""; continue; }
     const tokens = [...new Set((line.match(/\b[A-Z]{2,}-(?=[A-Z0-9#-]*\d)[A-Z0-9]+(?:[-#][A-Z0-9]+)*\b/gi) ?? []).map(s => s.toUpperCase()))];
-    if (tokens.length) product = tokens.length === 1 && models.has(tokens[0]) ? tokens[0] : "";
+    if (tokens.length) product = tokens.length === 1 ? models.get(tokens[0]) ?? "" : "";
     else if (!/^(?:[-*•]\s*)?(?:可供|可提供|现货|現貨|最早发货|最早發貨|最早出貨|发货|發貨|出貨|预计到货|預計到貨|到货|到貨|available\b|(?:earliest )?ship(?:ment|ping)?\b|ETA\b|(?:estimated )?delivery\b|disponibles?\b|(?:primer )?env[ií]o\b|entrega\b)/i.test(line)) product = "";
     if (!product) continue;
     const paragraphs = blocks.get(product) ?? [];

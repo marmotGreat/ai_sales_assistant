@@ -4,6 +4,7 @@ import { useDesk } from "./context";
 import { useText, type SupplierAnswer, type SupplierReply, type SupplierThread } from "./model";
 import { businessDay } from "./shortages";
 import { answeredCount, emptyAnswer, supplierResult } from "./supplierMail";
+import { catalogDescription } from "../lib/productText";
 
 type Update = (change: (current: SupplierThread) => SupplierThread) => void;
 function ReviewFields({reply, product, apply, close}: {reply:SupplierReply;product:string;apply:(answer:SupplierAnswer)=>void;close:()=>void}) {
@@ -64,7 +65,8 @@ export function SupplierThreadCard({thread,update,initiallyOpen=true}: {thread:S
         const a=supplierResult(thread,l.product), linked=a.latest>=0;
         const gap=l.needed-l.onHand, remaining=a.available===null?0:Math.max(0,gap-a.available);
         const status=linked?(a.reviewed?t("Reviewed","已核对","已核對","Revisado"):t("Review","待核对","待核對","Por revisar")):t("Awaiting reply","待回复","待回覆","Sin respuesta");
-        return <tr key={l.product} data-supplier-result={l.product} data-reply-state={linked?(a.reviewed?"confirmed":"review"):"waiting"}><th scope="row">{l.product}</th><td>{gap}</td>
+        const product=d.catalog[l.product];
+        return <tr key={l.product} data-supplier-result={l.product} data-reply-state={linked?(a.reviewed?"confirmed":"review"):"waiting"}><th scope="row">{product?.sku||l.product}{product&&<small>{catalogDescription(product,d.locale)}</small>}</th><td>{gap}</td>
           <td>{a.available??(linked?pending:"—")}{remaining>0&&<small>{t(remaining+" still needed","还差 "+remaining+" 件","還差 "+remaining+" 件","Faltan "+remaining)}</small>}</td><td>{a.ship||(linked?pending:"—")}</td><td>{a.eta||(linked?pending:"—")}</td>
           <td>{thread.replies.length?<button type="button" className="lx-supplier-review-link" title={t("Review or link a reply","核对或关联回信","核對或關聯回信","Revisar o asociar una respuesta")}
             onClick={()=>setReview(l.product)}>{status}</button>:status}</td></tr>;
