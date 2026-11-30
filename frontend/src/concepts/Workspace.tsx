@@ -24,7 +24,7 @@ import { SupplierSummaryPage } from "./SupplierSummaryPage";
 import { ShortagesPage } from "./ShortagesPage";
 import { migrateSupplierMail, restoreSupplierDeliveries } from "./supplierMail";
 import { useServerRecords } from "./useServerRecords";
-import { blankWorkspace, hasIncomingSource, inquiries, labels, locales, LocaleContext, quoteProjectId, seedUser, tableSku, variants, visible, type CheckBatch, type DemoQuote, type Locale, type RoomStep, type Scenario, type Screen, type SourceFocus, type UserData, type Variant, type WorkspaceData } from "./model";
+import { blankWorkspace, disposition, hasIncomingSource, inquiries, labels, locales, LocaleContext, quoteProjectId, seedUser, tableSku, useText, variants, visible, type CheckBatch, type DemoQuote, type Locale, type RoomStep, type Scenario, type Screen, type SourceFocus, type UserData, type Variant, type WorkspaceData } from "./model";
 import { quoteReply } from "./quoteReply";
 
 const start:Route={variant:"queue",screen:"home",locale:"en",id:"I-2401",quote:"",pid:"P-2401",roomStep:"project"};
@@ -33,7 +33,7 @@ function routeFromUrl():Route{
   const screen=s==="options"&&location.hash==="#supplier-inquiries"?"verification":s==="review"?"project":s&&Object.hasOwn(labels,s)?s:start.screen;
   const step=p.get("step");
   return {variant:variants.includes(v)?v:p.get("compare")==="1"?null:start.variant,screen,locale:locales.includes(l)?l:start.locale,id:(s==="tasks"?p.get("status"):p.get("id"))||"",pid:p.get("project")||"",quote:p.get("quote")||"",roomStep:step==="layout"||step==="setup"?step:"project",
-    mail:screen==="tasks"?p.get("mail")||undefined:undefined,entry:orderEntry(p.get("entry"))};
+    mail:screen==="tasks"||screen==="order"?p.get("mail")||undefined:undefined,entry:orderEntry(p.get("entry"))};
 }
 export default function Workspace(){
   const [r,setR]=useState(start),[initialized,init]=useState(false);
@@ -77,6 +77,7 @@ function seeded(c:Catalog):UserData{
   }return next;
 }
 function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<Route>,replace?:boolean)=>void}){
+  const t=useText();
   const [scenario,setScenario]=useState<Scenario|null>(null),[catalog,setCatalog]=useState<Catalog>({}),[data,setData]=useState<UserData>(seedUser),[loaded,setLoaded]=useState(false);
   const [error,setError]=useState(""),[retry,setRetry]=useState(0),[focus,setFocus]=useState<SourceFocus>(()=>history.state?.lxDeskFocus??{tab:0,anchor:""}),[toast,setToast]=useState("");
   useEffect(()=>{
@@ -133,7 +134,10 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
     const projectId=work.assignments[q.id],p=work.projects.find(x=>x.id===projectId);
     return {...q,client:q.client||q.project,projectId,project:p?.name||q.project};
   });
-  const project=work.projects.find(x=>x.id===(r.pid||work.assignments[r.id]||start.pid))||work.projects[0]||{id:scenario?.live?"":start.pid,name:scenario?.live?"":"Casa Norte",created:0};
+  const linked=list.find(q=>q.id===r.id);
+  const unfiled=!!linked&&!linked.projectId;
+  const reviewingUnfiled=r.screen==="order"&&unfiled;
+  const project=reviewingUnfiled?{id:"",name:"",created:0}:work.projects.find(x=>x.id===(r.pid||work.assignments[r.id]||start.pid))||work.projects[0]||{id:scenario?.live?"":start.pid,name:scenario?.live?"":"Casa Norte",created:0};
   const current=list.find(q=>q.id===r.id&&(r.screen!=="project"||q.projectId===project.id))||list.find(q=>q.projectId===project.id)||list[0];
   async function recordSupplierInquiry(change:(latest:UserData)=>UserData) {
     if(scenario?.live){setData(change);return true}
@@ -147,14 +151,14 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
     };
     return navigator.locks?navigator.locks.request(dataKey+"-supplier-send",commit):commit();
   }
-  const linked=list.find(q=>q.id===r.id);
+  const canChooseOptions=!!linked&&!!data.orders[linked.id]?.cart.length&&disposition(linked,scenario,data)!=="processing";
   const activeOrderEntry=isOrderStep(r) ? r.entry ?? (linked && r.screen!=="quotes"
     ? linked.floorPlan?"room":hasIncomingSource(linked)?"tasks":"needs" : undefined) : undefined;
   function nav(change:Partial<Route>,replace=false) {
     const next={...r,...change};
     const entry=change.entry ?? activeOrderEntry ?? orderEntry(r.screen) ?? (r.screen==="inbox"?"tasks":r.screen==="shortages"?"suppliers":undefined);
     navigate({...change,entry:isOrderStep(next)?entry:undefined,
-      mail:next.screen==="tasks"?(change.screen?change.mail:next.mail):undefined},replace);
+      mail:next.screen==="order"?(change.screen?change.mail:next.mail):undefined},replace);
   }
   function openProject(id:string,screen:Screen="project",inquiry=""){
     if(screen==="room"){openRoom("project",id);return;}
@@ -174,13 +178,18 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
   function go(screen:Screen,id?:string,source?:SourceFocus){const q=list.find(q=>q.id===id);
     if(screen==="home"&&r.screen==="home")return;
     if(screen==="room"){openRoom("project");return;}
+    if(screen==="options" && q && !q.projectId){
+      const canFile=reviewingUnfiled && r.id===q.id && canChooseOptions;
+      nav({screen:"order",id:q.id,pid:"",mail:canFile?q.id:undefined,entry:"tasks",quote:""});
+      return;
+    }
     setFocus(source||{tab:0,anchor:""});
     if(screen==="tasks"||screen==="needs"){nav({screen,pid:"",id:id||"",quote:""});return;}
     if(screen==="inbox"&&!id){nav({screen,pid:"",id:"",quote:""});return;}
     if(q?.projectId&&q.floorPlan&&(screen==="review"||screen==="order")){openProject(q.projectId,"options",q.id);return;}
-    if(screen==="review"||screen==="inbox"){
+    if(screen==="review"||screen==="inbox"||(screen==="order"&&id&&!q?.projectId)){
       if(!q?.projectId){
-        nav({screen:"tasks",id:r.screen==="tasks"?r.id:"pending",pid:r.screen==="tasks"?r.pid:"",mail:id,quote:""});
+        nav({screen:"order",id:id||"",pid:"",entry:"tasks",quote:""});
         if(id&&!q)void refresh().catch(e=>setToast(e.message));
       }else{
         const fromMail=["tasks","inbox","home","dashboard"].includes(r.screen);
@@ -214,22 +223,26 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
       history:{...prev.history,[logKey]:[...(prev.history[logKey]||[]),{when:now,actor:"Alex Morgan",action:"draft",before:parent,after:q.id+" · "+lines.map(l=>l.product+" × "+l.qty).join(", ")}]}}));return q;
   }
   const selectedProject=work.projects.find(p=>p.id===r.pid&&p.name.trim());
-  const requested=linked?.projectId===project.id&&(!r.pid||selectedProject)?linked:undefined;
-  const unfiledLink=linked&&!linked.projectId&&["inbox","order","options","verification","review","project"].includes(r.screen);
-  const filingMail=r.screen==="tasks"&&r.mail?list.find(q=>q.id===r.mail):undefined;
+  const inSelectedProject=linked?.projectId===project.id&&(!r.pid||selectedProject);
+  const requested=reviewingUnfiled||inSelectedProject?linked:undefined;
+  const legacyMail=r.screen==="tasks"&&r.mail?list.find(q=>q.id===r.mail):undefined;
+  const needsProject=unfiled&&["options","verification","review","project"].includes(r.screen);
+  const review=legacyMail||((r.screen==="inbox"||needsProject||(reviewingUnfiled&&r.pid))?linked:undefined);
+  const choosingProject=r.screen==="order"&&!!linked&&r.mail===linked.id;
+  const filingMail=choosingProject&&unfiled&&canChooseOptions?linked:undefined;
   useEffect(()=>{
     if(!loaded)return;
-    if(filingMail?.projectId){
-      navigate({screen:"order",id:filingMail.id,pid:filingMail.projectId,entry:"tasks",mail:undefined,quote:""},true);
-      focusSource(focus);
-    }else if(unfiledLink || (r.screen==="inbox"&&r.id)){
-      if(linked?.projectId)navigate({screen:"order",id:linked.id,pid:linked.projectId,entry:"tasks",mail:undefined,quote:""},true);
-      else navigate({screen:"tasks",id:"pending",pid:"",mail:linked?.id,entry:undefined,quote:""},true);
+    if(review){
+      navigate({screen:"order",id:review.id,pid:review.projectId||"",entry:"tasks",mail:undefined,quote:""},true);
+    }else if(choosingProject&&linked&&(linked.projectId||!canChooseOptions)){
+      navigate({screen:linked.projectId&&canChooseOptions?"options":"order",id:linked.id,pid:linked.projectId||"",entry:"tasks",mail:undefined,quote:""},true);
+    }else if(r.screen==="tasks"&&r.mail){
+      navigate({mail:undefined},true);
     }
-  },[loaded,unfiledLink,r.screen,r.id,linked?.id,linked?.projectId,filingMail?.id,filingMail?.projectId,focus,navigate]);
+  },[loaded,review,linked,choosingProject,canChooseOptions,r.screen,r.mail,navigate]);
   function closeFiling(){
     if(stepDepth()>0){history.back();return}
-    nav({screen:"tasks",id:r.screen==="tasks"?r.id:"pending",pid:r.screen==="tasks"?r.pid:"",quote:""},true);
+    nav({screen:"order",id:r.id,pid:"",entry:"tasks",quote:""},true);
   }
   function back(){
     if(stepDepth()>0){history.back();return;}
@@ -244,7 +257,11 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
       :r.screen==="home"?<Home/>
       :r.screen==="dashboard"?<Dashboard/>
       :r.screen==="shortages"?<ShortagesPage route={r.id}/>
-      :r.screen==="tasks"||unfiledLink?<TaskList key={r.pid} initial={r.screen==="tasks"?r.id:"pending"} projectFilter={unfiledLink?"":r.pid==="unassigned"?r.pid:selectedProject?.id||""}/>
+      :review?<LoadingState className="lx-loading"/>
+      :r.screen==="tasks"?<TaskList key={r.pid} initial={r.id} projectFilter={r.pid==="unassigned"?r.pid:selectedProject?.id||""}/>
+      :r.screen==="order"&&r.entry==="tasks"&&r.id&&!linked?<div className="so-empty" role="status">
+        <p>{t("This email is unavailable.", "这封邮件暂时无法打开。", "這封郵件暫時無法開啟。", "Este correo no está disponible.")}</p>
+        <button type="button" onClick={()=>go("tasks")}>{t(...labels.tasks)}</button></div>
       :r.screen==="needs"?(selectedProject?<NeedsPage key={selectedProject.id+r.id} openLakeside={!scenario?.live&&r.id==="lakeside"}/>:intakeGate)
       :(["order","options","verification"].includes(r.screen) || ((variant==="queue"||requested?.floorPlan) && r.screen==="project" && !!r.id))?
         (requested?
@@ -260,8 +277,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
       :r.screen==="catalog"?<CatalogPage initialProduct={r.id}/>
       :r.screen==="logs"?<ActivityLog/>:<QuotesPage key={r.quote} projectFilter={r.pid}/>}
     {filingMail&&<AssignMailDialog key={filingMail.id} mail={filingMail} onClose={closeFiling} onAssigned={pid=>{
-      nav({screen:"order",id:filingMail.id,pid,quote:"",entry:"tasks"},true);
-      focusSource(focus);
+      nav({screen:"options",id:filingMail.id,pid,quote:"",entry:"tasks"},true);
     }}/>}
     {dialog&&<IntakeDialog mode={dialog.mode} pid={dialog.pid} close={()=>setDialog(null)}/>}</Shell>{toast&&<div role="status" className="lx-toast">{toast}</div>}</DeskContext.Provider>
 }

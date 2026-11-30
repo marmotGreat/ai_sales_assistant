@@ -64,7 +64,7 @@ export function AssignMailDialog({ mail, onClose, onAssigned }: {
       {error && <p className="lx-form-error" role="alert">{error}</p>}
       <footer><button type="button" disabled={busy} onClick={onClose}>{t("Cancel", "取消", "取消", "Cancelar")}</button>
         <button type="submit" className="lx-dark" data-assign disabled={!valid || busy}>{busy ? t("Saving…", "正在保存…", "正在儲存…", "Guardando…")
-          : filed ? t("Open email", "打开邮件", "開啟郵件", "Abrir correo")
+          : filed ? t("Continue to options", "进入选配", "進入選配", "Continuar a las opciones")
           : choice === "new" ? t("Create and assign", "创建并归入", "建立並歸入", "Crear y asignar")
           : t("Assign to project", "确认归入", "確認歸入", "Asignar al proyecto")}</button></footer>
     </form>

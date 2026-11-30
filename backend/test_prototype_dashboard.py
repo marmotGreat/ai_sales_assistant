@@ -40,6 +40,8 @@ class DashboardAndReplyTest(unittest.TestCase):
         before = store.workspace(self.scope)
         item, = before["imported"]
         self.assertNotIn(item["id"], before["assignments"])
+        store.record_extraction(self.scope, {"inquiry":item["id"], "count":1})
+        store.evidence_edit(self.scope, {"inquiry":item["id"], "key":"qty:table", "value":4})
         with self.assertRaises(Conflict):
             store.assign(self.scope, {"inquiry":item["id"], "newProject":"Casa Norte"})
         self.assertEqual(mail.pending(self.scope)[0]["mid"], msg["Message-ID"])
@@ -53,7 +55,8 @@ class DashboardAndReplyTest(unittest.TestCase):
         self.assertEqual(len(after["projects"]), len(before["projects"]) + 1)
         self.assertEqual(mail.pending(self.scope), [])
         self.assertEqual(mail.conversation(self.scope,item["id"])["root"], msg["Message-ID"])
-        self.assertEqual([e["action"] for e in after["history"][item["id"]]], ["assign"])
+        self.assertEqual(after["edits"][item["id"]]["qty:table"], 4)
+        self.assertEqual([e["action"] for e in after["history"][item["id"]]], ["aiExtract","confirm","assign"])
 
     def test_filing_a_queued_email_during_extraction_keeps_manual_assignment(self):
         address = "sales@example.test"

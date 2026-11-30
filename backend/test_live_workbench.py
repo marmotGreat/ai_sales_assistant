@@ -86,6 +86,45 @@ class Workbench(unittest.TestCase):
         store.assign(self.scope,{"inquiry":ident,"project":project})
         return ident,project
 
+    def test_inbox_review_survives_filing_at_the_options_step(self):
+        live_mail.collect(self.scope, Inbox({10: message("<review-before-filing@example.test>")}))
+        self.extract()
+        item, = store.workspace(self.scope)["imported"]
+        ident = item["id"]
+        sku = "MET-WT-2430"
+
+        def post(action, **payload):
+            return self.client.post("/api/ui-demo?action=" + action, headers=self.headers, json={"inquiry": ident, **payload})
+
+        self.assertEqual(post("correct-result", item=sku, language="en", tab=0,
+                              changes={"qty": {"value": 5, "before": "24"}}).status_code, 200)
+        self.assertEqual(post("recognized", count=2).status_code, 200)
+        fields = [{"item": sku, "field": "qty", "proposed": 24, "confirmed": 5}]
+        self.assertEqual(post("review-fields", fields=fields).get_json()["added"], 1)
+        draft = {"buyer": "restaurant", "cart": [{"key": sku, "product": sku, "requested": sku, "qty": 5}]}
+        self.assertEqual(post("desk-records", changes=[{"section": "orders", "key": ident, "after": draft}]).status_code, 200)
+        before = store.workspace(self.scope)
+        self.assertEqual((before["projects"], before["assignments"]), ([], {}))
+        self.assertEqual(before["edits"][ident]["qty:" + sku], 5)
+        with store.db() as con:
+            self.assertFalse(store.reviewable_inquiry(con, "another-workspace", ident))
+
+        project = store.create_project(self.scope, "Selected kitchen")
+        stock = {"project": project, "rows": [{"product": sku, "qty": 5}]}
+        self.assertEqual(post("check", **stock).status_code, 404)
+        self.assertEqual(post("assign", project=project).get_json()["project"], project)
+        self.assertEqual(post("assign", project=project).get_json()["project"], project)
+        after = store.workspace(self.scope)
+        self.assertEqual(after["assignments"], {ident: project})
+        self.assertEqual(after["edits"][ident], before["edits"][ident])
+        events = [e["action"] for e in after["history"][ident]]
+        self.assertLess(events.index("reviewFields"), events.index("assign"))
+        self.assertEqual(events.count("assign"), 1)
+        with store.db() as con:
+            self.assertEqual(desk_records.snapshot(con, self.scope)["records"]["orders"][ident], draft)
+        self.assertEqual(post("review-fields", fields=fields).get_json()["added"], 0)
+        self.assertEqual(store.begin_check(self.scope, {"inquiry": ident, **stock})["total"], 1)
+
     def test_private_workspace_requires_login_and_has_no_demo_mail(self):
         self.assertEqual(401,self.client.get("/concepts/").status_code)
         self.assertEqual(401,self.client.post("/api/ui-demo",json={}).status_code)

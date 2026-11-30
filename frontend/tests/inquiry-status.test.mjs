@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { intakeStatus, seedUser } from "../src/concepts/model.ts";
+import { previousStep, routeSearch, sameStep } from "../src/concepts/stepHistory.ts";
 
 const inquiry = { id: "mail-1", projectId: "project-1" };
 const quote = { id: "Q-1", parent: inquiry.id, created: 10 };
 const reply = { mail: { byInquiry: { [inquiry.id]: { stamp: 20 } } } };
+
+test("choosing a project returns to the same unfiled email when dismissed", () => {
+  const review = {variant:"queue", screen:"order", locale:"en", id:"mail-1", pid:"", quote:"", entry:"tasks"};
+  const chooser = {...review, mail:review.id};
+  assert.equal(new URLSearchParams(routeSearch(review)).has("mail"), false);
+  assert.equal(new URLSearchParams(routeSearch(chooser)).get("mail"), review.id);
+  assert.equal(sameStep(review, chooser), false);
+  assert.equal(routeSearch({...chooser, ...previousStep(chooser, false)}), routeSearch(review));
+});
 
 test("filing, reviewing, saving order lines and checking stock keep an inquiry pending", () => {
   const data = seedUser();

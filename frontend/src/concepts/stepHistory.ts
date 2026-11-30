@@ -33,7 +33,7 @@ export function routeSearch(route: Route) {
   }
   if (["project", "tasks", "room", "quotes", "catalog", "order", "options", "verification", "needs", "inbox"].includes(route.screen) && route.pid) p.set("project", route.pid);
   if (route.screen === "quotes" && route.quote) p.set("quote", route.quote);
-  if (route.screen === "tasks" && route.mail) p.set("mail",route.mail);
+  if ((route.screen === "tasks" || route.screen === "order") && route.mail) p.set("mail",route.mail);
   if (isOrderStep(route) && route.entry) p.set("entry",route.entry);
   if (route.screen === "room" && route.roomStep !== "project") p.set("step", route.roomStep);
   return "?" + p.toString();
@@ -55,6 +55,7 @@ export function sameStep(a: Route, b: Route) {
 // A bookmarked step has no preceding workspace entry. Follow its workflow one level at a time.
 export function previousStep(r: Route, hasFloorPlan: boolean): Partial<Route> {
   if (r.screen === "tasks" && r.mail) return {screen:"tasks", mail:undefined};
+  if (r.screen === "order" && r.mail) return {screen:"order", mail:undefined};
   if (r.screen === "room") {
     if (r.roomStep === "layout") return { roomStep: "setup" };
     if (r.roomStep === "setup") return { roomStep: "project", id: "" };

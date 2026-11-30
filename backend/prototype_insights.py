@@ -21,8 +21,8 @@ def confirm(scope, payload):
         raise Invalid("Select the extracted fields to confirm.")
     with store.db() as con:
         con.execute("BEGIN IMMEDIATE")
-        if not con.execute("SELECT 1 FROM assignments WHERE scope=? AND inquiry=?", (scope, inquiry)).fetchone():
-            raise Invalid("Choose an inquiry in this project.")
+        if not store.reviewable_inquiry(con, scope, inquiry):
+            raise Invalid("Choose an inquiry in this workspace.")
         stamp = store.timestamp()
         added = 0
         for row in fields:

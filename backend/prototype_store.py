@@ -323,11 +323,27 @@ def import_inquiry(scope,payload,actor="Alex Morgan",connection=None):
     return ident
 
 
+def reviewable_inquiry(con, scope, ident):
+    from incoming_mail import pending
+    from live_config import private_mode
+
+    if not isinstance(ident, str) or not ident:
+        return False
+    if con.execute("""SELECT 1 FROM assignments WHERE scope=? AND inquiry=?
+                      UNION ALL SELECT 1 FROM intakes WHERE scope=? AND id=? LIMIT 1""",
+                   (scope, ident, scope, ident)).fetchone():
+        return True
+    if ident in UNASSIGNED:
+        return not private_mode()
+    # Unthreaded .eml imports live in the inbox until the operator files them.
+    return ident.startswith("U-E") and next(pending(con, scope, ident), None) is not None
+
+
 def evidence_edit(scope,payload,actor="Alex Morgan",connection=None):
     inquiry,key,value=payload.get("inquiry"),str(payload.get("key","")),payload.get("value")
     if not key or key.startswith("row:") or len(key)>4096 or len(dump(value))>4096: raise Invalid("Invalid field selection.")
     with (nullcontext(connection) if connection is not None else db()) as con:
-        if not con.execute("SELECT 1 FROM assignments WHERE scope=? AND inquiry=?",(scope,inquiry)).fetchone(): abort(404)
+        if not reviewable_inquiry(con, scope, inquiry): abort(404)
         old=con.execute("SELECT value FROM evidence_edits WHERE scope=? AND inquiry=? AND key=?",(scope,inquiry,key)).fetchone()
         con.execute("INSERT OR REPLACE INTO evidence_edits VALUES(?,?,?,?)",(scope,inquiry,key,dump(value)))
         event(con,scope,inquiry,"confirm",key+" · "+(old[0] if old else str(payload.get("before",""))[:300]),key+" · "+dump(value),actor)
@@ -339,7 +355,7 @@ def record_extraction(scope, payload):
         raise Invalid("无效的识别结果。")
     with db() as con:
         con.execute("BEGIN IMMEDIATE")
-        if not con.execute("SELECT 1 FROM assignments WHERE scope=? AND inquiry=?", (scope, inquiry)).fetchone():
+        if not reviewable_inquiry(con, scope, inquiry):
             abort(404)
         if not con.execute("SELECT 1 FROM events WHERE scope=? AND inquiry=? AND label='aiExtract'", (scope, inquiry)).fetchone():
             event(con, scope, inquiry, "aiExtract", "", str(count), "Recognition")
@@ -386,7 +402,7 @@ def correct_result(scope, payload):
         raise Invalid("Choose the fields to correct.")
     with db() as con:
         con.execute("BEGIN IMMEDIATE")
-        if not con.execute("SELECT 1 FROM assignments WHERE scope=? AND inquiry=?", (scope, inquiry)).fetchone():
+        if not reviewable_inquiry(con, scope, inquiry):
             abort(404)
         marker = con.execute("SELECT value FROM evidence_edits WHERE scope=? AND inquiry=? AND key=?",
                              (scope, inquiry, "row:" + item)).fetchone()

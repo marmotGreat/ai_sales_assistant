@@ -10,6 +10,9 @@ type Entry = "room" | "needs";
 
 export function ProjectLink() {
   const d = useDesk(), t = useText();
+  if (d.screen === "order" && d.current && !d.current.projectId) {
+    return <span className="lx-project-link" data-current-project=""><FolderOpen size={15}/>{t("Unassigned", "待归属项目", "待歸屬專案", "Sin proyecto")}</span>;
+  }
   return <button type="button" className="lx-project-link" data-current-project={d.project.id}
     title={d.project.name} onClick={() => d.openProject(d.project.id)}><FolderOpen size={15}/><span>{t("Project", "所属项目", "所屬專案", "Proyecto")} · {d.project.name}</span></button>;
 }
