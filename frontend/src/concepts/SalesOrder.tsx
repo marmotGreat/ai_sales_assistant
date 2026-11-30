@@ -13,7 +13,6 @@ import { LoadingState } from "./LoadingState";
 import RecognitionTable, { type ResultColumn } from "../components/RecognitionTable";
 import { useOrderRecognition } from "./useOrderRecognition";
 import { correctionKeys, correctionsFor, RecognitionEditor, type EditSession } from "./RecognitionEditor";
-import { MailThread } from "./MailThread";
 import { differences, queryRows, Verification } from "./Verification";
 
 const defaultSourceWidth = 44;
@@ -158,7 +157,7 @@ export function SalesOrder({q}:{q:Inquiry}){
           {compactSource?<ChevronsRight size={15}/>:<ChevronsLeft size={15}/>}
           {compactSource?t("Restore width","恢复栏宽","恢復欄寬","Restablecer ancho"):t("Narrow pane","收窄原文","縮窄原文","Estrechar panel")}
         </button>}/>
-      <details className="so-history"><summary><Mail size={15}/>{t("View correspondence","查看往来邮件","查看往來郵件","Ver correspondencia")}</summary><MailThread q={q} items={items}/></details></div>
+    </div>
     <div className="so-source-divider" role="separator" tabIndex={0} aria-orientation="vertical" aria-valuemin={compactSourceWidth} aria-valuemax={64} aria-valuenow={sourceWidth}
       aria-label={t("Original pane width","调整原文栏宽度","調整原文欄寬度","Ajustar ancho del original")} title={t("Drag to resize the original pane","左右拖动调整原文栏宽度","左右拖曳調整原文欄寬度","Arrastra para ajustar el ancho")}
       onPointerDown={e=>{if(e.button===0)e.currentTarget.setPointerCapture(e.pointerId)}}
