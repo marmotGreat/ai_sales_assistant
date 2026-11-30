@@ -60,16 +60,33 @@ def local_only():
         abort(403, description="请在本机的报价助手中连接和使用公司邮箱。")
 
 
-def account(scope, *, use_configured=False):
-    with _lock:
-        current = _accounts.get(scope)
-    if current or not live_config.private_mode():return current
-    address = os.environ.get("QUOTE_IMAP_ADDRESS","")
-    if not use_configured:
-        with store.db() as con:
-            if not con.execute("SELECT 1 FROM private_senders WHERE scope=? AND address=?",(scope,address)).fetchone():
-                return None
-    if address:return Mailbox(address,"smtp.163.com",465,"tls",address,live_config.secret("QUOTE_IMAP_PASSWORD"))
+def account(scope):
+    if not live_config.private_mode():
+        with _lock:
+            return _accounts.get(scope)
+    sender = os.environ.get("QUOTE_IMAP_ADDRESS", "").strip()
+    if not sender:
+        return None
+    with store.db() as con:
+        owner = con.execute("SELECT 1 FROM private_mailboxes WHERE scope=? AND address=?",
+                            (scope,sender.lower())).fetchone()
+    if not owner:
+        return None
+    try:
+        password = live_config.secret("QUOTE_IMAP_PASSWORD")
+    except OSError:
+        return None
+    if password:
+        return Mailbox(sender,"smtp.163.com",465,"tls",sender,password)
+
+
+def sending_account(scope, expected=None):
+    box = account(scope)
+    if not box:
+        abort(409, description="服务端预设的发件邮箱暂不可用。")
+    if expected is not None and (not isinstance(expected,str) or expected.strip().casefold()!=box.address.casefold()):
+        abort(409, description="发件邮箱已变更，请刷新草稿后发送。")
+    return box
 
 
 def inquiry_items(lines, language):
@@ -177,16 +194,15 @@ def transport_error(exc):
 
 def configure(scope, data):
     local_only()
+    if live_config.private_mode():
+        # Older clients can acknowledge the preset but cannot replace it for this workspace.
+        if data == {"configured163": True}:
+            return {"address": sending_account(scope).address}
+        abort(409, description="工作台直接使用服务端预设的发件邮箱。")
     if data.get("disconnect") is True:
-        with store.db() as con:con.execute("DELETE FROM private_senders WHERE scope=?",(scope,))
         with _lock:
             _accounts.pop(scope, None)
         return {"address": ""}
-    preset = data.get("configured163") is True and live_config.private_mode()
-    if preset:
-        configured = os.environ.get("QUOTE_IMAP_ADDRESS","")
-        data = {"address":configured,"host":"smtp.163.com","port":465,"security":"tls","username":configured,
-                "password":live_config.secret("QUOTE_IMAP_PASSWORD")}
     sender = address(data.get("address"))
     host = data.get("host", "")
     port, security = data.get("port"), data.get("security")
@@ -203,10 +219,6 @@ def configure(scope, data):
             pass
     except (OSError, smtplib.SMTPException, UnicodeError, ValueError) as exc:
         abort(400, description=transport_error(exc))
-    if live_config.private_mode():
-        with store.db() as con:
-            if preset:con.execute("INSERT OR REPLACE INTO private_senders VALUES(?,?)",(scope,sender))
-            else:con.execute("DELETE FROM private_senders WHERE scope=?",(scope,))
     with _lock:
         _accounts[scope] = box
     return {"address": sender}
@@ -261,9 +273,7 @@ def finish(con, scope, mid, delivery):
 
 def send(scope, data):
     local_only()
-    box = account(scope)
-    if not box or data.get("from") != box.address:
-        abort(409, description="请先连接或重新确认本次使用的公司发件邮箱。")
+    box = sending_account(scope,data.get("from"))
     to = address(data.get("to"))
     subject, body = data.get("subject"), data.get("body")
     if not isinstance(subject,str) or not subject.strip() or len(subject)>200 or any(c in subject for c in "\r\n\0"):

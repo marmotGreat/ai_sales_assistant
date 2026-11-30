@@ -3,6 +3,7 @@ import { ArrowUpRight, ChevronRight, Copy, Eye, FileText, Send, X } from "lucide
 import { StepBack } from "./StepBack";
 import { usd, type CartRow } from "../lib/model";
 import { useDesk } from "./context";
+import { SenderAddress } from "./SenderAddress";
 import { labels, langNames, locales, quoteProjectId, useText, type CheckBatch, type DemoQuote, type MailMessage, type QuoteReplyDraft, type SourceLang, type ThreadData } from "./model";
 import { quoteBreakdown, quoteReply } from "./quoteReply";
 import { buyerTypes, consolidate, quoteTotal } from "./ordering";
@@ -77,13 +78,13 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
   },[api,source?.id,contactRetry]);
   const draft=d.data.quoteReplies?.[saved.id];
   const company=d.workspace.supplierSender||"";
-  const sender=company||d.scenario?.inbox?.address||thread?.mailbox||"";
+  const companyDelivery=!!(d.scenario?.live||company);
+  const sender=companyDelivery?company:thread?.mailbox||"";
   const sentMessage=quote.sent?thread?.messages.find(m=>m.snapshot?.id===saved.id):undefined;
   const contact=replyContact(thread,company,sentMessage?.parent||draft?.parent);
   const recipient=quote.recipient??sentMessage?.snapshot?.recipient??(contact?.to||draft?.to||"");
   const validRecipient=emailAddress.test(recipient.trim())&&![company,thread?.mailbox].some(v=>v&&v.toLowerCase()===recipient.trim().toLowerCase());
   const language=quote.sent ? sentMessage?.snapshot?.replyLanguage??quote.sentLanguage??draft?.language??source?.lang??"en" : draft?.language??"en";
-  const companyDelivery=!!(d.scenario?.live||company);
   const bodyFor=(value:DemoQuote)=>source?quoteReply(source,value,language,d.catalog,draft?.bodies?.[language]):"";
   const body=quote.sent?quote.outgoing??sentMessage?.body??"":bodyFor(quote);
   function changeDraft(patch:Partial<QuoteReplyDraft>,text?:string|null){
@@ -122,7 +123,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
   },[api,setData,project,saved.id,saved.parent,recheck,retry,missingPrice]);
 
   async function send(){
-    if(!source||saved.sent||saved.needsCheck||empty||sending.current||!thread||!validRecipient||!body.trim())return;
+    if(!source||saved.sent||saved.needsCheck||empty||sending.current||!thread||!validRecipient||!body.trim()||(companyDelivery&&!sender))return;
     sending.current=true;setBusy(true);setError("");
     try{
       const next=await queryRows(api,project,saved.parent,quote.rows,true);
@@ -170,7 +171,7 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
       {source&&!empty&&<section className="lx-reply"><div className="lx-section-head"><h2>{quote.sent?t("Sent reply","已发给客户的回复","已寄給客戶的回覆","Respuesta enviada"):t("Reply draft","回复草稿","回覆草稿","Borrador")}</h2>
         </div>
         <div className="lx-quote-envelope">
-          <label>{t("From","发件人","寄件人","De")}<span data-quote-from>{(quote.sent&&sentMessage?.sender)||sender||"—"}</span></label>
+          <label>{t("From","发件人","寄件人","De")}<span data-quote-from><SenderAddress address={(quote.sent&&sentMessage?.sender)||sender||(companyDelivery?undefined:"—")}/></span></label>
           <label>{t("To","收件人","收件人","Para")}{quote.sent?<span data-quote-to>{recipient||"—"}</span>
             :<input data-quote-to type="email" required maxLength={254} value={recipient} readOnly={!!contact?.to} disabled={busy||!thread}
               placeholder={t("Customer email address","填写客户邮箱","填寫客戶信箱","Correo del cliente")} onChange={e=>changeDraft({to:e.target.value})}/>}</label>

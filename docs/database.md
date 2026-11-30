@@ -42,7 +42,7 @@ FLO / MET / LIT 2026 价格册由 `backend/import_catalog.py` 提取为 `backend
 | `mail_items` | 按询价串联的收发邮件、附件和报价快照 | `scope TEXT`, `mid TEXT`, `inquiry TEXT`, `direction TEXT`, `kind TEXT`, `sender TEXT`, `subject TEXT`, `body TEXT`, `stamp INTEGER`, `reply_to TEXT`, `refs TEXT`, `parent TEXT`, `method TEXT`, `quote_id TEXT`, `snapshot TEXT`, `docs TEXT` | `scope`, `mid` |
 | `manufacturers` | 厂家，name_key 用于标准化名称去重 | `scope TEXT`, `id TEXT`, `name TEXT`, `name_key TEXT` | `scope`, `id` |
 | `private_mailboxes` | 收件邮箱与工作区的关联 | `address TEXT`, `scope TEXT` | `address` |
-| `private_senders` | 工作区启用的发件邮箱 | `scope TEXT`, `address TEXT` | `scope` |
+| `private_senders` | 旧版工作区的发件启用记录，现由服务端预设发件邮箱 | `scope TEXT`, `address TEXT` | `scope` |
 | `product_manufacturers` | 商品目录条目与厂家编号的映射 | `scope TEXT`, `product TEXT`, `manufacturer TEXT` | `scope`, `product` |
 | `projects` | 项目编号与名称 | `scope TEXT`, `id TEXT`, `name TEXT`, `created INTEGER` | `scope`, `id` |
 | `quote_mail_files` | 随报价邮件留存的 MIME 附件 | `scope TEXT`, `mid TEXT`, `mime BLOB` | `scope`, `mid` |

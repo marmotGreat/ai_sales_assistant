@@ -27,11 +27,7 @@ def finish(con, scope, key, envelope, raw):
 
 
 def send(scope,p,kind):
-    sender=p.get("from") if kind=="quote" else None
-    box=smtp.account(scope,use_configured=bool(sender))
-    if not box:abort(409,description="请先连接公司发件邮箱。")
-    if sender is not None and (not isinstance(sender,str) or sender.casefold()!=box.address.casefold()):
-        abort(409,description="发件邮箱已变更，请核对后再发送。")
+    box=smtp.sending_account(scope,p.get("from"))
     key=mail.quote_details(p)["id"] if kind=="quote" else p.get("requestId")
     if not isinstance(key,str) or not re.fullmatch(r"[a-zA-Z0-9-]{3,100}",key):
         raise Invalid("邮件发送标识无效。")

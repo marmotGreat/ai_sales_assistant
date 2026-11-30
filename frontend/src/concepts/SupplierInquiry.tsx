@@ -3,7 +3,7 @@ import { ArrowUpRight, ChevronDown, Mail, Send } from "lucide-react";
 import { useDesk } from "./context";
 import { labels, useText, type CheckRow, type Manufacturer, type SupplierLine, type SupplierThread, type WorkspaceData } from "./model";
 import { dailyDraftKey, mailKey, proposal, replaceSupplierItems, restoreSupplierDeliveries, supplierItems, upgradeSupplierDraft } from "./supplierMail";
-import { CompanyMailbox } from "./CompanyMailbox";
+import { SenderAddress } from "./SenderAddress";
 import { businessDay, supplierInquiryGroups, type ShortageCheck } from "./shortages";
 import { useBusinessDay } from "./useShortages";
 import { SupplierAssignmentTable } from "./SupplierShortagePicker";
@@ -70,7 +70,6 @@ function DeliveryResolution({mail}:{mail:NonNullable<WorkspaceData["unresolvedSu
 function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selected,checks,today,ready,onStockChanged}:Omit<Props,"rows">&{manufacturer:Manufacturer;pending:SupplierLine[];scope:string;selected:SupplierLine[];checks:ShortageCheck[];today:number}) {
   const d=useDesk(),t=useText();
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
-  const [connecting,setConnecting]=useState(false);
   const [drafting,setDrafting]=useState(false);
   const [open,setOpen]=useState(false),editorId=useId();
   const submitting=useRef(false),mounted=useRef(false),approval=useRef("");
@@ -86,7 +85,9 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
   }
   const saved=d.data.supplierMail?.[key]??(priorDemo&&{to:priorDemo.to,subject:priorDemo.subject,body:priorDemo.body,itemLanguage:priorDemo.itemLanguage,itemFormat:priorDemo.itemFormat});
   const stored=saved?upgradeSupplierDraft(saved,selected,d.locale,d.catalog):initial,recipient=d.data.supplierRecipients?.[scope];
-  const companyDelivery=!!(d.scenario?.live||d.workspace.supplierSender);
+  const sender=d.workspace.supplierSender;
+  const companyDelivery=!!(d.scenario?.live||sender);
+  const senderUnavailable=companyDelivery&&!sender;
   const mail={...stored,to:recipient??stored.to};
   const setData=d.setData;
   useEffect(()=>{
@@ -128,8 +129,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
     }catch(e){if(mounted.current)setError((e as Error).message)}finally{if(mounted.current)setDrafting(false)}
   }
   async function confirm() {
-    if(submitting.current||disabled||!selected.length)return;
-    if(companyDelivery&&!d.workspace.supplierSender){setConnecting(true);return;}
+    if(submitting.current||disabled||senderUnavailable||!selected.length)return;
     if(!mail.subject.trim()||!mail.body.trim()){
       setError(t("Enter a subject and message.","请填写邮件主题和正文。","請填寫郵件主旨和內文。","Escribe el asunto y el mensaje."));return;
     }
@@ -146,7 +146,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
       }
       if(companyDelivery){
         const receipt=await d.api<SupplierThread>("send-supplier",{project,inquiry,job,manufacturer:manufacturer.id,lines:selected,
-          from:d.workspace.supplierSender,to:mail.to.trim(),subject:mail.subject,body:mail.body});
+          from:sender,to:mail.to.trim(),subject:mail.subject,body:mail.body});
         d.setData(prev=>restoreSupplierDeliveries(prev,{[receipt.messageId!]:receipt}));
         await d.refresh();
         d.announce(t("Email sent to ","邮件已发送至 ","郵件已寄至 ","Correo enviado a ")+receipt.to);
@@ -191,19 +191,18 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
       {!!selected.length&&<form onSubmit={e=>{e.preventDefault();void confirm();}} data-supplier-inquiry={selected.map(l=>l.product).join(",")}>
         {d.scenario?.deepseek&&<div className="lx-supplier-actions"><button type="button" disabled={disabled} onClick={()=>void writeDraft()}>
           {drafting?t("Drafting…","拟写中…","擬寫中…","Redactando…"):t("Draft with DeepSeek","DeepSeek 拟写询货邮件","DeepSeek 擬寫詢貨郵件","Redactar con DeepSeek")}</button></div>}
-        {companyDelivery&&d.workspace.supplierSender&&<p>{t("From","发件人","寄件人","De")} · {d.workspace.supplierSender}</p>}
+        {companyDelivery&&<p className="lx-supplier-from">{t("From","发件人","寄件人","De")} <SenderAddress address={sender}/></p>}
         <label><span>{t("Supplier email","供应商邮箱","供應商信箱","Correo del proveedor")}</span>
           <input type="email" required autoComplete="off" maxLength={254} data-supplier-to disabled={disabled} placeholder={t("Enter this supplier’s email","填写这家供应商的收件邮箱","填寫這家供應商的收件信箱","Introduce el correo de este proveedor")} value={mail.to} onChange={e=>edit("to",e.target.value)}/></label>
         <label><span>{t("Subject","主题","主旨","Asunto")}</span><input required maxLength={200} data-supplier-subject disabled={disabled} value={mail.subject} onChange={e=>edit("subject",e.target.value)}/></label>
         <label><span>{t("Message","正文","內文","Mensaje")}</span><textarea required rows={6} maxLength={60000} data-supplier-body disabled={disabled} value={mail.body} onChange={e=>edit("body",e.target.value)}/></label>
         <div className="lx-supplier-actions lx-simulate-actions">{error&&<p role="alert" className="lx-form-error">{error}</p>}
-          <button type="submit" className="lx-dark" data-send-supplier aria-busy={busy} disabled={disabled}>
-            <Send size={14}/>{companyDelivery?(busy?t("Sending…","正在发送…","正在寄送…","Enviando…"):d.workspace.supplierSender?t("Send email","发送邮件","寄送郵件","Enviar correo"):t("Connect company mailbox","连接公司邮箱","連接公司信箱","Conectar correo de empresa"))
+          <button type="submit" className="lx-dark" data-send-supplier aria-busy={busy} disabled={disabled||senderUnavailable}>
+            <Send size={14}/>{companyDelivery?(busy?t("Sending…","正在发送…","正在寄送…","Enviando…"):t("Send email","发送邮件","寄送郵件","Enviar correo"))
               :busy?t("Simulating…","正在模拟发送…","正在模擬寄送…","Simulando…"):t("Send email (simulated)","发送邮件（模拟）","寄送郵件（模擬）","Enviar correo (simulado)")}</button>
         </div>
       </form>}
       {!selected.length&&<p className="lx-supplier-receipt">{t("Select models for this email.","勾选要向这家厂商询货的型号。","勾選要向這家廠商詢貨的型號。","Elige los modelos para este correo.")}</p>}
     </>}</div>
-      {connecting&&<CompanyMailbox close={()=>setConnecting(false)}/>}
     </article>;
 }

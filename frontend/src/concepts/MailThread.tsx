@@ -5,7 +5,7 @@ import { useDesk } from "./context";
 import { useText, type Inquiry, type MailMessage, type SourceFocus, type ThreadData } from "./model";
 import { Original, Tabs } from "./Review";
 import { QuoteAttachment } from "./QuoteAttachment";
-import {CompanyMailbox} from "./CompanyMailbox";
+import {SenderAddress} from "./SenderAddress";
 import {CustomerDeliveryStatus} from "./CustomerDeliveryStatus";
 import { fileBytes, type Demand } from "./sources";
 import { appendSupplierReply, referencedThread, replyFromFile, type SupplierMailSource } from "./supplierMail";
@@ -19,7 +19,8 @@ export function MailThread({q,items}:{q:Inquiry;items:Demand[]}){
   const d=useDesk(),t=useText(),labels=useMailLabels();
   const [thread,setThread]=useState<ThreadData|null>(null),[selected,select]=useState(""),[form,setForm]=useState<""|"question"|"reply">("");
   const [body,setBody]=useState(""),[mode,setMode]=useState("headers"),[error,setError]=useState(""),[busy,setBusy]=useState(false);
-  const [connect,setConnect]=useState(false),[requestId,setRequestId]=useState(uid);
+  const [requestId,setRequestId]=useState(uid);
+  const sender=d.workspace.supplierSender, senderUnavailable=d.scenario?.live&&!sender;
   const [recipient,setRecipient]=useState(q.sender.includes("@")?q.sender:"");
   const [pick,setPick]=useState(""),[qty,setQty]=useState(""),[sentence,setSentence]=useState(""),[focus,setFocus]=useState<SourceFocus>({tab:0,anchor:""});
   const fetchThread=useCallback(async()=>{const data=await d.api<ThreadData>("conversation",undefined,"&inquiry="+encodeURIComponent(q.id));setThread(data);},[d.api,q.id]);
@@ -27,10 +28,9 @@ export function MailThread({q,items}:{q:Inquiry;items:Demand[]}){
   const msg=thread?.messages.find(m=>m.mid===selected)||thread?.messages.at(-1);
   const parent=thread?.messages.find(m=>m.mid===msg?.parent),sku=pick||items[0]?.key||"";
   useEffect(()=>{setFocus({tab:0,anchor:""});setSentence("");setQty("");},[msg?.mid]);
-  async function submit(){if(!msg||!body.trim())return;
-    if(d.scenario?.live&&!d.workspace.supplierSender){setConnect(true);return}
+  async function submit(){if(!msg||!body.trim()||senderUnavailable)return;
     setBusy(true);setError("");try{
-    const result=await d.api<MailMessage>(form==="reply"?"reply-demo":"ask-customer",{inquiry:q.id,parent:msg.mid,text:body,body,mode,requestId,to:recipient});
+    const result=await d.api<MailMessage>(form==="reply"?"reply-demo":"ask-customer",{inquiry:q.id,parent:msg.mid,text:body,body,mode,requestId,to:recipient,from:d.scenario?.live?sender:undefined});
     setForm("");setBody("");if(!result.inquiry){d.go("inbox");return;}await fetchThread();select(result.mid);await d.refresh();
   }catch(e){setError((e as Error).message);if(d.scenario?.live)await d.refresh().catch(()=>{})}finally{setBusy(false)}}
   async function apply(){if(!msg)return;setBusy(true);setError("");try{
@@ -54,9 +54,9 @@ export function MailThread({q,items}:{q:Inquiry;items:Demand[]}){
     <div className="lx-thread-actions"><button data-ask onClick={()=>{setRequestId(uid());setForm("question");setBody("")}}>{t("Ask customer","询问客户","詢問客戶","Preguntar al cliente")}</button>{!d.scenario?.live&&<button data-sim-reply onClick={()=>{setForm("reply");setBody("")}}>{t("Simulate customer reply","模拟客户回复","模擬客戶回覆","Simular respuesta del cliente")}</button>}</div>
     {form&&<form className="lx-thread-compose" onSubmit={e=>{e.preventDefault();void submit()}}><label>{form==="reply"?labels.reply:labels.question}<textarea autoFocus required data-mail-body rows={3} value={body} onChange={e=>setBody(e.target.value)}/></label>
     {form==="reply"&&<select aria-label="Mail headers" value={mode} onChange={e=>setMode(e.target.value)}><option value="headers">In-Reply-To</option><option value="references">References</option><option value="none">{t("No thread headers","无关联邮件头","無關聯郵件標頭","Sin cabeceras de hilo")}</option></select>}
+    {d.scenario?.live&&<p className="lx-supplier-from">{t("From","发件人","寄件人","De")} <SenderAddress address={sender}/></p>}
     {d.scenario?.live&&<label>{t("Customer email","客户收件邮箱","客戶收件信箱","Correo del cliente")}<input type="email" required value={recipient} onChange={e=>setRecipient(e.target.value)}/></label>}
-    <button className="lx-dark" data-record-mail disabled={busy||!body.trim()}>{d.scenario?.live?t("Send to customer","发送给客户","寄送給客戶","Enviar al cliente"):t("Record in demo","记录到演示邮箱","記錄至示範信箱","Registrar en la demo")}</button></form>}</>}
-    {connect&&<CompanyMailbox close={()=>setConnect(false)}/>}
+    <button className="lx-dark" data-record-mail disabled={busy||!body.trim()||senderUnavailable}>{d.scenario?.live?t("Send to customer","发送给客户","寄送給客戶","Enviar al cliente"):t("Record in demo","记录到演示邮箱","記錄至示範信箱","Registrar en la demo")}</button></form>}</>}
     {error&&<p role="alert">{error}</p>}</section>
 }
 

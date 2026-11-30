@@ -5,7 +5,7 @@ import { useDesk } from "./context";
 import { inSource, labels, useText, type Locale, type SupplierThread } from "./model";
 import { answeredCount, extractSupplierAnswers, manufacturerGroup, proposal, sampleReply } from "./supplierMail";
 import { StoredSupplierThread, SupplierThreadCard } from "./SupplierThread";
-import { CompanyMailbox } from "./CompanyMailbox";
+import { SenderAddress } from "./SenderAddress";
 import type { Catalog } from "../lib/model";
 import { catalogDescription } from "../lib/productText";
 
@@ -57,7 +57,6 @@ export function SupplierSummaryPage({example,matching,message}:{example:boolean;
   const target=message?Object.entries(d.data.supplierThreads??{}).find(([id,s])=>id===message||s.messageId===message||s.replies.some(r=>r.id===message)):undefined;
   const [filter,setFilter]=useState(target?manufacturerGroup(target[1]):"");
   const opened=target?.[0]??"";
-  const [mailbox,setMailbox]=useState(false);
   const [composing,setComposing]=useState(false);
   const groups=new Map<string,[string,SupplierThread][]>();
   const groupName=(s:SupplierThread)=>s.manufacturer?s.manufacturer.name+" · "+s.manufacturer.id:s.delivery?s.to:t("Historical inquiries · manufacturer unassigned","历史询货 · 厂家待关联","歷史詢貨 · 廠家待關聯","Consultas anteriores · fabricante sin asignar");
@@ -74,7 +73,7 @@ export function SupplierSummaryPage({example,matching,message}:{example:boolean;
         ? <StepBack/>
         : <div className="lx-hstack"><StepBack/><button type="button" onClick={()=>d.go("shortages")}>{t(...labels.shortages)}<ArrowUpRight size={15}/></button>
             <button type="button" onClick={()=>d.go("catalog")}>{t(...labels.catalog)}<ArrowUpRight size={15}/></button>
-            <button type="button" data-configure-smtp onClick={()=>setMailbox(true)}><Mail size={14}/>{t("Company mailbox","公司发件邮箱","公司寄件信箱","Correo de empresa")}</button>
+            {(d.scenario?.live||d.workspace.supplierSender)&&<span className="lx-supplier-from"><Mail size={14} aria-hidden="true"/>{t("From","发件人","寄件人","De")} <SenderAddress address={d.workspace.supplierSender}/></span>}
             <button type="button" className="lx-dark" aria-expanded={composing} data-compose-supplier onClick={()=>setComposing(!composing)}><PenLine size={14}/>{t("Write inquiry","写询货邮件","寫詢貨郵件","Redactar consulta")}</button></div>}
     </div>
     {example?<Example key={d.locale} matching={matching}/>:<>
@@ -95,6 +94,5 @@ export function SupplierSummaryPage({example,matching,message}:{example:boolean;
         </section>;
       })}
     </>}
-    {mailbox&&<CompanyMailbox close={()=>setMailbox(false)}/>}
   </div>;
 }

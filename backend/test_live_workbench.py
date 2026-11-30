@@ -288,6 +288,52 @@ class Workbench(unittest.TestCase):
         with self.assertRaises(Conflict):write("order-a",8,2)
         with store.db() as con:self.assertEqual({"order-a":3,"order-b":5},desk_records.snapshot(con,self.scope)["records"]["orders"])
 
+    def test_private_workspace_uses_its_preset_sender_for_supplier_and_customer_email(self):
+        from contextlib import nullcontext
+        from unittest.mock import Mock
+        ident,project=self.original_order()
+        sku="FLO-305PT"
+        owner=store.assign_manufacturer(self.scope,{"name":"Test supplier","products":{sku:""}})
+        job=store.begin_check(self.scope,{"project":project,"inquiry":ident,"rows":[{"product":sku,"qty":8}]})
+        store.advance_checks()
+        supplier={"project":project,"inquiry":ident,"job":job["id"],"manufacturer":owner["id"],
+                  "lines":[{"product":sku,"onHand":5,"needed":8}],"to":"factory@example.test","subject":"Stock","body":"Please confirm stock."}
+        question={"inquiry":ident,"requestId":"ask-preset-1","to":"buyer@example.test","body":"Please confirm quantity."}
+        def post(action,data):
+            return self.client.post("/api/ui-demo?action="+action,json=data,headers=self.headers)
+        def workspace():
+            return self.client.get("/api/ui-demo?action=workspace",headers=self.headers).get_json()
+        secret_file=Path(self.tmp.name)/"smtp-code"
+        secret_file.write_text("fixture-authorization-code",encoding="utf-8")
+        stale=supplier_delivery.Mailbox("old@example.test","smtp.example.test",465,"tls","old","obsolete")
+        smtp=Mock()
+        with patch.dict(supplier_delivery._accounts,{self.scope:stale}), \
+             patch.dict(os.environ,{"QUOTE_IMAP_PASSWORD_FILE":str(secret_file),"QUOTE_IMAP_PASSWORD":""}), \
+             patch.object(supplier_delivery,"connection",return_value=nullcontext(smtp)) as connect:
+            state=workspace()
+            self.assertEqual(ADDRESS,state["supplierSender"])
+            self.assertNotIn("fixture-authorization-code",str(state))
+            self.assertIsNone(supplier_delivery.account("another-workspace"))
+            self.assertEqual(409,post("supplier-mailbox",{"disconnect":True}).status_code)
+            self.assertEqual(409,post("supplier-mailbox",{"address":"another@example.test"}).status_code)
+            self.assertEqual(409,post("send-supplier",{**supplier,"from":"wrong@example.test"}).status_code)
+            self.assertEqual(409,post("ask-customer",{**question,"from":"wrong@example.test"}).status_code)
+            connect.assert_not_called()
+            receipt=post("send-supplier",supplier)
+            self.assertEqual(200,receipt.status_code,receipt.get_json())
+            reply=post("ask-customer",question)
+            self.assertEqual(200,reply.status_code,reply.get_json())
+            self.assertEqual([(ADDRESS,"factory@example.test"),(ADDRESS,"buyer@example.test")],
+                [(str(call.args[0]["From"]),str(call.args[0]["To"])) for call in smtp.send_message.call_args_list])
+            for call in connect.call_args_list:
+                box=call.args[0]
+                self.assertEqual((ADDRESS,"smtp.163.com",465,"tls",ADDRESS,"fixture-authorization-code"),
+                                 (box.address,box.host,box.port,box.security,box.username,box.password))
+            secret_file.unlink()
+            self.assertEqual("",workspace()["supplierSender"])
+            self.assertEqual(409,post("ask-customer",question).status_code)
+            self.assertEqual(2,smtp.send_message.call_count)
+
     def test_quote_delivery_freezes_attachment_and_does_not_send_twice(self):
         ident,project=self.original_order()
         job=store.begin_check(self.scope,{"project":project,"inquiry":ident,"rows":[{"product":"FLO-305PT","qty":8}]})
@@ -298,14 +344,11 @@ class Workbench(unittest.TestCase):
             def send_message(self,msg):sent.append(msg)
         @contextmanager
         def deliver(_box):yield Transport()
-        self.assertIsNone(supplier_delivery.account(self.scope))
-        payload["from"]=ADDRESS
         with patch.dict(os.environ,{"QUOTE_IMAP_PASSWORD_FILE":"","QUOTE_IMAP_PASSWORD":"test-only"}),patch.object(supplier_delivery,"connection",deliver):
             with self.assertRaises(Conflict):
                 customer_delivery.send(self.scope,{**payload,"from":"different@example.test"},"quote")
             one=customer_delivery.send(self.scope,payload,"quote")
             two=customer_delivery.send(self.scope,payload,"quote")
-        self.assertIsNone(supplier_delivery.account(self.scope))
         self.assertEqual(one["mid"],two["mid"])
         self.assertEqual(1,len(sent))
         self.assertEqual(ADDRESS,sent[0]["From"])

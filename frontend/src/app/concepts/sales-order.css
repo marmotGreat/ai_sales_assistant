@@ -409,7 +409,7 @@
 .lx-supplier-ledger .lx-page-head,.lx-supplier-ledger .lx-page-head .lx-hstack { flex-wrap: wrap; }
 .lx-choose-inquiry { margin-block: 12px; }
 .lx-choose-inquiry form { max-width: 40rem; }
-.lx-supplier-from,.lx-mailbox-account,.lx-company-mailbox header,.lx-company-mailbox header h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.lx-supplier-from { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
 .lx-supplier-from b { font-size: 13px; min-width: 94px; }
 .lx-draft-heading { gap: 6px 14px; }
 .lx-draft-heading > div { flex-wrap: wrap; }
@@ -507,12 +507,6 @@
 }
 .lx-supplier-link-models,.lx-delivery-resolution { padding: 10px 13px; }
 .lx-supplier-link-models summary { cursor: pointer; }
-.lx-company-mailbox { max-height: 90dvh; width: min(430px,calc(100vw - 28px)); padding: 20px; margin: auto; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); }
-.lx-company-mailbox::backdrop { background: rgb(0 0 0 / .35); }
-.lx-company-mailbox header,.lx-mailbox-account { justify-content: space-between; margin-bottom: 16px; }
-.studio .lx-company-mailbox header h2 { font-size: 21px; }
-.lx-company-mailbox fieldset { display: grid; min-width: 0; gap: 12px; padding: 0; border: 0; }
-.lx-company-mailbox .lx-mailbox-transport { display: grid; grid-template-columns: 1fr 100px; gap: 12px; }
 @media (max-width: 780px) {
   .lx-project-records { grid-template-columns: minmax(0, 1fr); }
   .lx-project-message > summary { grid-template-columns: 17px minmax(0, 1fr) 14px; }
