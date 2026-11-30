@@ -153,12 +153,3 @@ export function sourceLines(q:Inquiry,lang:SourceLang=q.lang) {
 }
 export const langNames:Record<Locale,string>={en:"English","zh-CN":"简体中文","zh-TW":"繁體中文",es:"Español"};
 export type SourceFocus = {tab:number;anchor:string;sheet?:number;range?:[number,number];resultSource?:{tab:number;sheet:number}};
-export function reply(q:Inquiry,quote:DemoQuote,lang:SourceLang,contact=q.sender===q.owner?"":q.sender) {
-  const total=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(quote.total/100);
-  const greeting=contact?inSource(lang,`Hello ${contact},`,`${contact} 您好，`,`${contact} 您好，`,`Hola, ${contact}:`):inSource(lang,"Hello,","您好，","您好，","Hola:");
-  return [greeting,
-    inSource(lang,`Our quotation for ${q.project} is attached.`,`请查收 ${q.project} 的报价。`,`請查收 ${q.project} 的報價。`,`Adjuntamos la cotización para ${q.project}.`),
-    ...quote.rows.map(r=>r.product+" × "+r.qty),
-    inSource(lang,`Merchandise total: ${total}. Freight is quoted separately.`,`商品合计 ${total}，运费另计。`,`商品合計 ${total}，運費另計。`,`Total de productos: ${total}. El flete se cotiza por separado.`),
-    q.owner].join("\n");
-}

@@ -125,10 +125,10 @@ export type Page =
   | "options"
   | "check"
   | "quote";
-export const usd = (cents: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
-    cents / 100,
-  );
+const usdFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+export const usd = (cents: number) => usdFormat.format(cents / 100);
+export const lineNet = (unit: number, qty: number, discount: number) =>
+  Math.round(unit * (100 - discount) / 100) * qty;
 export const uid = () =>
   globalThis.crypto?.randomUUID?.() ||
   String(Date.now()) + "-" + Math.random().toString(36).slice(2);
@@ -189,7 +189,7 @@ export function amounts(d: Draft, c: Catalog) {
       const p = c[r.product];
       if (p) {
         m.gross += p.priceCents * r.qty;
-        m.net += Math.round((p.priceCents * (100 - d.discount)) / 100) * r.qty;
+        m.net += lineNet(p.priceCents, r.qty, d.discount);
       }
       return m;
     },

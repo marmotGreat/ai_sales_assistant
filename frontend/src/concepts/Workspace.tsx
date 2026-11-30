@@ -24,7 +24,8 @@ import { SupplierSummaryPage } from "./SupplierSummaryPage";
 import { ShortagesPage } from "./ShortagesPage";
 import { migrateSupplierMail, restoreSupplierDeliveries } from "./supplierMail";
 import { useServerRecords } from "./useServerRecords";
-import { blankWorkspace, hasIncomingSource, inquiries, labels, locales, LocaleContext, quoteProjectId, reply, seedUser, tableSku, variants, visible, type CheckBatch, type DemoQuote, type Locale, type RoomStep, type Scenario, type Screen, type SourceFocus, type UserData, type Variant, type WorkspaceData } from "./model";
+import { blankWorkspace, hasIncomingSource, inquiries, labels, locales, LocaleContext, quoteProjectId, seedUser, tableSku, variants, visible, type CheckBatch, type DemoQuote, type Locale, type RoomStep, type Scenario, type Screen, type SourceFocus, type UserData, type Variant, type WorkspaceData } from "./model";
+import { quoteReply } from "./quoteReply";
 
 const start:Route={variant:"queue",screen:"home",locale:"en",id:"I-2401",quote:"",pid:"P-2401",roomStep:"project"};
 function routeFromUrl():Route{
@@ -72,7 +73,7 @@ function seeded(c:Catalog):UserData{
   for(const [i,id] of ["I-2410","I-2411"].entries()){const q=inquiries.find(q=>q.id===id)!;const unit=c[tableSku].priceCents,created=Date.now()-(3-i)*3600000;
     const quote:DemoQuote={id:"Q-"+(1010+i),parent:id,projectId:"P-"+id.slice(2),name:q.project,rows:[{product:tableSku,qty:q.qty,unit}],discount:0,total:q.qty*unit,created,sent:!!i};
     next.history[id]=[{when:created,actor:q.owner,action:"draft",before:id,after:quote.id}];
-    if(i){quote.outgoing=reply(q,quote,q.lang);next.history[id].push({when:created+60000,actor:q.owner,action:"send",before:quote.id,after:quote.outgoing});}next.quotes.push(quote);
+    if(i){quote.outgoing=quoteReply(q,quote,q.lang,c);next.history[id].push({when:created+60000,actor:q.owner,action:"send",before:quote.id,after:quote.outgoing});}next.quotes.push(quote);
   }return next;
 }
 function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<Route>,replace?:boolean)=>void}){

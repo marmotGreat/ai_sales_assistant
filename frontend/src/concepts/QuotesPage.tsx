@@ -3,7 +3,8 @@ import { ArrowUpRight, ChevronRight, Copy, Eye, FileText, Send, X } from "lucide
 import { StepBack } from "./StepBack";
 import { uid, usd, type CartRow } from "../lib/model";
 import { useDesk } from "./context";
-import { labels, langNames, quoteProjectId, reply, useText, type CheckBatch, type DemoQuote, type Inquiry, type MailMessage, type QuoteReplyDraft, type SourceLang, type ThreadData } from "./model";
+import { labels, langNames, quoteProjectId, useText, type CheckBatch, type DemoQuote, type MailMessage, type QuoteReplyDraft, type SourceLang, type ThreadData } from "./model";
+import { quoteReply } from "./quoteReply";
 import { buyerTypes, consolidate, lineNet, orderFromQuote, priceDraft, quoteTotal, withQuantity } from "./ordering";
 import { Cart, OrderSteps } from "./OrderParts";
 import { LoadingState } from "./LoadingState";
@@ -30,16 +31,13 @@ function Invoice({quote}:{quote:DemoQuote}){
 }
 
 const emailAddress=/^[^\s@<>,;]+@[^\s@<>,;]+$/;
-function replyContact(thread:ThreadData|null,source:Inquiry|undefined,company:string,pinned?:string){
+function replyContact(thread:ThreadData|null,company:string,pinned?:string){
   const own=[thread?.mailbox,company].filter(Boolean).map(v=>v!.toLowerCase());
   const incoming=(thread?.messages??[]).filter(m=>m.direction==="in").reverse();
   const contacts=incoming.map(m=>{
-    const raw=m.sender.trim(),parts=raw.match(/^(.*?)\s*<([^<>]+)>$/);
-    const address=parts?.[2]??raw;
+    const raw=m.sender.trim(),address=raw.match(/<([^<>]+)>$/)?.[1]??raw;
     const to=emailAddress.test(address)&&!own.includes(address.toLowerCase())?address:"";
-    const rootName=m.mid===thread?.root&&source&&source.sender!==source.owner&&!source.sender.includes("@")?source.sender:"";
-    const name=to?(parts?.[1]?.trim().replace(/^"|"$/g,"")||rootName||to):rootName;
-    return {parent:m.mid,to,name};
+    return {parent:m.mid,to};
   });
   return contacts.find(m=>m.parent===pinned)??contacts.find(m=>!!m.to)??contacts.find(m=>m.parent===thread?.root);
 }
@@ -68,20 +66,23 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
   const draft=d.data.quoteReplies?.[saved.id];
   const company=d.workspace.supplierSender||"";
   const sentMessage=quote.sent?thread?.messages.find(m=>m.snapshot?.id===saved.id):undefined;
-  const contact=replyContact(thread,source,company,sentMessage?.parent||draft?.parent);
+  const contact=replyContact(thread,company,sentMessage?.parent||draft?.parent);
   const recipient=quote.recipient??sentMessage?.snapshot?.recipient??(contact?.to||draft?.to||"");
   const validRecipient=emailAddress.test(recipient.trim())&&![company,thread?.mailbox].some(v=>v&&v.toLowerCase()===recipient.trim().toLowerCase());
   const language=quote.sentLanguage??draft?.language??source?.lang??"en";
   const companyDelivery=!!(d.scenario?.live||company);
-  const customerName=contact?.name||(validRecipient?recipient.trim():"");
-  const bodyFor=(value:DemoQuote)=>draft?.bodies?.[language]??(source?reply(source,value,language,customerName):"");
+  const bodyFor=(value:DemoQuote)=>draft?.bodies?.[language]??(source?quoteReply(source,value,language,d.catalog):"");
   const body=quote.sent?quote.outgoing??sentMessage?.body??"":bodyFor(quote);
-  function changeDraft(patch:Partial<QuoteReplyDraft>,text?:string){
+  function changeDraft(patch:Partial<QuoteReplyDraft>,text?:string|null){
     if(saved.sent||sending.current)return;
     setData(prev=>{
       const last=prev.quoteReplies?.[saved.id];
       const next={...last,parent:contact?.parent,...patch};
-      if(text!==undefined)next.bodies={...last?.bodies,[language]:text};
+      if(text!==undefined){
+        next.bodies={...last?.bodies};
+        if(text===null)delete next.bodies[language];
+        else next.bodies[language]=text;
+      }
       return {...prev,quoteReplies:{...prev.quoteReplies,[saved.id]:next}};
     });
   }
@@ -183,7 +184,9 @@ function QuoteDetail({saved}:{saved:DemoQuote}){
         </div>
         {contactError&&<p role="alert">{contactError} <button onClick={()=>setContactRetry(n=>n+1)}>{t("Retry","重试","重試","Reintentar")}</button></p>}
         {quote.sent?<pre>{body}</pre>:<label className="lx-quote-body">{t("Message","邮件正文","郵件內文","Mensaje")}
-          <textarea data-quote-body rows={8} maxLength={60000} lang={language} disabled={busy||!thread} value={body} onChange={e=>changeDraft({},e.target.value)}/></label>}
+          <textarea data-quote-body rows={16} maxLength={60000} lang={language} disabled={busy||!thread} value={body} onChange={e=>changeDraft({},e.target.value)}/></label>}
+        {!quote.sent&&draft?.bodies?.[language]!==undefined&&<button type="button" className="lx-back" disabled={busy||!thread} onClick={()=>changeDraft({},null)}>
+          {t("Restore quotation draft","恢复报价草稿","還原報價草稿","Restaurar borrador de cotización")}</button>}
         {!recheck?<QuoteAttachmentCard id={quote.id} file={file} body={quote.sent?undefined:body} recipient={quote.sent?undefined:recipient.trim()} parent={contact?.parent}/>
           :!error&&<LoadingState>{t("Checking updated quantities…","正在按新数量核验售价与库存…","正在按新數量核驗售價與庫存…","Verificando las nuevas cantidades…")}</LoadingState>}
         {pending&&<div className="lx-conflict"><b>{t("Review refreshed values","请确认最新值","請確認最新值","Revisar valores actualizados")}</b>

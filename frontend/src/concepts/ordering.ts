@@ -1,4 +1,4 @@
-import { combined, type CartRow, type Catalog, type FloorPlan, type Product } from "../lib/model";
+import { combined, lineNet, type CartRow, type Catalog, type FloorPlan, type Product } from "../lib/model";
 import { useDesk, type Desk } from "./context";
 import { inSource, type Buyer, type DemoQuote, type Inquiry, type Locale, type OrderDraft, type OrderLine, type Text } from "./model";
 import { demands, sources, type Demand } from "./sources";
@@ -11,7 +11,7 @@ export const buyerTypes: Record<Buyer,{rate:number;label:Text}> = {
 };
 export const blankOrder=():OrderDraft=>({buyer:"restaurant",cart:[]});
 export const rateFor=(draft:OrderDraft)=>draft.discountOverride??buyerTypes[draft.buyer].rate;
-export const lineNet=(unit:number,qty:number,discount:number)=>Math.round(unit*(100-discount)/100)*qty;
+export { lineNet };
 export function quoteTotal(rows:DemoQuote["rows"],discount:number){
   return rows.reduce((sum,r)=>sum+lineNet(r.unit,r.qty,discount),0);
 }
