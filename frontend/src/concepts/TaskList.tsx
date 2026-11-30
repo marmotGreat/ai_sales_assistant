@@ -4,7 +4,7 @@ import { useDesk } from "./context";
 import { Original } from "./Review";
 import { StepBack } from "./StepBack";
 import { useStepField } from "./stepHistory";
-import { disposition, intakeStatus, intakeStatusText, labels, useText, type Inquiry, type Scenario, type SourceFocus } from "./model";
+import { disposition, intakeInquiries, intakeStatus, intakeStatusText, labels, useText, type Inquiry, type Scenario, type SourceFocus } from "./model";
 import { sources } from "./sources";
 
 export function receivedAt(q:Inquiry,scenario:Scenario|null){
@@ -62,7 +62,8 @@ export function TaskList({initial,projectFilter}:{initial:string;projectFilter:s
   const d=useDesk(),t=useText(),[query,setQuery]=useStepField("inquirySearch");
   const filter=initial==="processed"||initial==="draft"||initial==="sent"?"processed":"pending";
   const search=query.trim().toLowerCase();
-  const rows=d.list.filter(q=>!q.floorPlan&&(!projectFilter||(q.projectId||"unassigned")===projectFilter)&&intakeStatus(q,d.data,d.scenario)===filter&&[q.sender,q.subject].join(" ").toLowerCase().includes(search))
+  const rows=intakeInquiries(d.list,filter,d.data,d.scenario)
+    .filter(q=>(!projectFilter||(q.projectId||"unassigned")===projectFilter)&&[q.sender,q.subject].join(" ").toLowerCase().includes(search))
     .sort((a,b)=>receivedAt(b,d.scenario)-receivedAt(a,d.scenario));
   return <div className="so-page so-tasks"><StepBack className="lx-back"/>
     <div className="so-title"><h1>{t(...labels.tasks)}</h1>{d.scenario?.inbox&&<button onClick={()=>d.go("inbox")}><Inbox size={15}/>{t("Synced messages","已同步来信","已同步來信","Correo sincronizado")}</button>}</div>

@@ -2,7 +2,7 @@ import { ArrowUpRight, Check, ChevronRight, CircleDashed, FileText, Frame, Inbox
 import { useRef, useState } from "react";
 import { groupRecognition, MailRecognitionActivity } from "./MailRecognitionActivity";
 import { useDesk } from "./context";
-import { disposition, hasIncomingSource, intakeStatus, intakeStatusText, labels, presetIndex, statusText, useText, type Inquiry, type Status } from "./model";
+import { disposition, hasIncomingSource, intakeInquiries, intakeStatus, intakeStatusText, labels, presetIndex, statusText, useText, type Inquiry, type Status } from "./model";
 import { Board } from "../components/Planner";
 import { Drawing } from "./Shell";
 
@@ -13,10 +13,13 @@ export function Home(){
   const d=useDesk(),t=useText(),[query,setQuery]=useState("");
   const processingRef=useRef<HTMLDetailsElement>(null);
   const groups=groupRecognition(d.list,d.scenario,d.workspace.history);
-  const by=(s:Status|"processed")=>d.variant==="queue"&&s==="processing"?groups.processing:d.list.filter(q=>{
-    if(d.variant==="queue"&&(s==="pending"||s==="processed"))return !q.floorPlan&&intakeStatus(q,d.data,d.scenario)===s;
-    return disposition(q,d.scenario,d.data)===s;
-  });
+  const by=(s:Status|"processed")=>{
+    if(d.variant==="queue"){
+      if(s==="processing")return groups.processing;
+      if(s==="pending"||s==="processed")return intakeInquiries(d.list,s,d.data,d.scenario);
+    }
+    return d.list.filter(q=>disposition(q,d.scenario,d.data)===s);
+  };
   function open(s:HomeMetric){
     if(d.variant==="queue"&&s==="processing"&&processingRef.current){
       processingRef.current.open=true;

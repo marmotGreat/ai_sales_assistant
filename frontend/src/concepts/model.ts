@@ -139,6 +139,9 @@ export function intakeStatus(q: Inquiry, data: UserData, scenario: Scenario|null
   const stage = disposition(q, scenario, data);
   return stage === "draft" || stage === "sent" ? "processed" : "pending";
 }
+export function intakeInquiries(list: readonly Inquiry[], status: IntakeStatus, data: UserData, scenario: Scenario|null) {
+  return list.filter(q => !q.floorPlan && intakeStatus(q, data, scenario) === status);
+}
 export function visible(q:Inquiry,s:Scenario|null) { return q.id!=="I-2412" || Boolean(s?.stages[q.id]); }
 export const conflict = (q:Inquiry) => q.id==="I-2401";
 export function inSource(l:SourceLang,...words:Text) { return words[locales.indexOf(l)]; }

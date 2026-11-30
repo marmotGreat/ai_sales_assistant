@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { intakeStatus, seedUser } from "../src/concepts/model.ts";
+import { intakeInquiries, intakeStatus, seedUser } from "../src/concepts/model.ts";
 import { previousStep, routeSearch, sameStep } from "../src/concepts/stepHistory.ts";
 
 const inquiry = { id: "mail-1", projectId: "project-1" };
@@ -30,6 +30,27 @@ test("a generated quote completes the inquiry before delivery", () => {
   const data = { ...seedUser(), quotes: [quote] };
   assert.equal(intakeStatus(inquiry, data, null), "processed");
   assert.equal(intakeStatus(inquiry, { ...data, quotes: [{ ...quote, sent: true }] }, null), "processed");
+});
+
+test("intake lists include unassigned, processing and reopened inquiries and exclude room orders", () => {
+  const list = [
+    { id: "assigned", projectId: "P" },
+    { id: "unassigned" },
+    { id: "extracting", awaitingExtraction: true },
+    { id: "follow-up", projectId: "P" },
+    { id: "draft", projectId: "P" },
+    { id: "sent", projectId: "P" },
+    { id: "room", projectId: "P", floorPlan: {} },
+    { id: "quoted-room", projectId: "P", floorPlan: {} },
+  ];
+  const data = seedUser();
+  data.quotes = ["follow-up", "draft", "sent", "quoted-room"].map(parent => ({
+    id: "Q-" + parent, parent, created: 10, sent: parent === "sent",
+  }));
+  const scenario = { mail: { byInquiry: { "follow-up": { stamp: 20 } } } };
+  const ids = status => intakeInquiries(list, status, data, scenario).map(q => q.id);
+  assert.deepEqual(ids("pending"), ["assigned", "unassigned", "extracting", "follow-up"]);
+  assert.deepEqual(ids("processed"), ["draft", "sent"]);
 });
 
 test("a customer reply stays pending until a quote is generated for it", () => {

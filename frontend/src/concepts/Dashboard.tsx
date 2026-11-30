@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowRight, ArrowUpRight, BarChart3, CheckCheck, Clock3, FolderOpen, Layers3, X } from "lucide-react";
 import { useDesk } from "./context";
-import { disposition, labels, statusText, useText, type SourceFocus, type Stage } from "./model";
+import { disposition, intakeInquiries, labels, statusText, useText, type SourceFocus, type Stage } from "./model";
 import { demands, sources } from "./sources";
 import { DashboardShortages } from "./ShortagesPage";
 
@@ -115,8 +115,9 @@ export function Dashboard(){
   const latestChecks=new Map<string,Lookup>();
   records.checks.forEach(c=>{if(c.done===c.total&&!latestChecks.has(c.inquiry))latestChecks.set(c.inquiry,c)});
   const stockIssues=[...latestChecks.values()].filter(c=>c.exceptions>0).map(checkEntry);
+  const pendingTasks = d.variant === "queue" ? intakeInquiries(d.list, "pending", d.data, d.scenario) : pending;
   const currentTasks=[
-    {title:t(...statusText.pending),entries:pending.map(q=>inquiryEntry(q.id))},
+    {title:t(...statusText.pending),entries:pendingTasks.map(q=>inquiryEntry(q.id)),open:d.variant==="queue"?()=>d.go("tasks","pending"):undefined},
     {title:t(...statusText.processing),entries:processing.map(q=>inquiryEntry(q.id))},
     {title:t("Awaiting project","待归属询价","待歸屬詢價","Por asignar"),entries:unassigned.map(q=>inquiryEntry(q.id))},
     {title:t("Stock needs attention","库存待确认","庫存待確認","Stock por revisar"),entries:stockIssues},
@@ -143,7 +144,7 @@ export function Dashboard(){
     <div className="lx-period-total">{[emailWork,quoteWork].map(o=><button key={o.title} disabled={o===emailWork&&mailLoading} onClick={()=>section(o.title,o.rows)}>
       <span>{o.title}</span><b>{o===emailWork?mailCount(o.rows.length):count(o.rows.length)}</b><ArrowUpRight size={13}/></button>)}</div></section>
   <section className="lx-db-panel"><div className="lx-db-title"><h2>{t("Needs attention","现在要处理","現在要處理","Pendiente ahora")}</h2><Activity size={17}/></div>
-    <div className="lx-db-actions">{currentTasks.map(a=><button key={a.title} onClick={()=>section(a.title,a.entries)}><span>{a.title}</span><b>{a.entries.length}</b><ArrowRight size={14}/></button>)}{Boolean(d.scenario?.mail?.unlinked)&&<button onClick={()=>d.go("inbox")}>{t("Unlinked replies","待关联回复","待關聯回覆","Respuestas sin vincular")}<b>{d.scenario?.mail?.unlinked}</b><ArrowRight size={14}/></button>}</div></section></div>
+    <div className="lx-db-actions">{currentTasks.map(a=><button key={a.title} onClick={a.open??(()=>section(a.title,a.entries))}><span>{a.title}</span><b>{a.entries.length}</b><ArrowRight size={14}/></button>)}{Boolean(d.scenario?.mail?.unlinked)&&<button onClick={()=>d.go("inbox")}>{t("Unlinked replies","待关联回复","待關聯回覆","Respuestas sin vincular")}<b>{d.scenario?.mail?.unlinked}</b><ArrowRight size={14}/></button>}</div></section></div>
   <div className="lx-db-grid"><section className="lx-db-panel"><div className="lx-db-title"><h2>{t("Automation activity","自动处理明细","自動處理明細","Actividad automatizada")}</h2><small>{t("During period","所选周期","選定週期","En el período")}</small></div><div className="lx-operation-list">{operations.map(o=><button key={o.title} onClick={()=>section(o.title,o.rows)}><span>{o.title}<small>{o.type}</small></span><i><em style={{width:o.rows.length/maxOp*100+"%"}}/></i><b>{o.rows.length}</b></button>)}</div><div className="lx-period-total">{sourceBreakdown.map(s=><button key={s.title} onClick={()=>section(s.title,s.rows)}>{s.title}<b>{s.rows.length}</b><ArrowUpRight size={12}/></button>)}</div><p>{sampleNote}</p></section>
     <section className="lx-db-panel"><div className="lx-db-title"><h2>{t("Recognition quality","识别质量","辨識品質","Calidad de extracción")}</h2></div>
     <div className="lx-quality-fields">{(["sku","qty"] as const).map(field=>{const values=scored.filter(r=>r.field===field),valid=values.filter(r=>r.proposed===r.confirmed);const name=field==="sku"?t("Model / SKU","商品型号","商品型號","Modelo / SKU"):t("Quantity","数量","數量","Cantidad");return <button key={field} onClick={()=>section(name,values.map(reviewEntry))}><b>{name}</b><strong>{loaded?pct(valid.length,values.length):"…"}</strong><small>{valid.length} / {values.length}</small></button>})}</div>
