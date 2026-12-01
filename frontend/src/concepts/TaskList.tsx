@@ -66,7 +66,7 @@ export function TaskList({initial,projectFilter}:{initial:string;projectFilter:s
     .filter(q=>(!projectFilter||(q.projectId||"unassigned")===projectFilter)&&[q.sender,q.subject].join(" ").toLowerCase().includes(search))
     .sort((a,b)=>receivedAt(b,d.scenario)-receivedAt(a,d.scenario));
   return <div className="so-page so-tasks"><StepBack className="lx-back"/>
-    <div className="so-title"><h1>{t(...labels.tasks)}</h1>{d.scenario?.inbox&&<button onClick={()=>d.go("inbox")}><Inbox size={15}/>{t("Synced messages","已同步来信","已同步來信","Correo sincronizado")}</button>}</div>
+    <div className="so-title"><h1>{t(...labels.tasks)}</h1></div>
     <div className="so-task-controls"><div className="lx-segment">{filters.map(s=><button key={s} aria-pressed={filter===s} className={filter===s?"on":""} onClick={()=>d.openProject(projectFilter,"tasks",s)}>{t(...intakeStatusText[s])}</button>)}</div>
     <select data-task-project-filter aria-label={t("Filter by project","筛选所属项目","篩選所屬專案","Filtrar por proyecto")} value={projectFilter} onChange={e=>d.openProject(e.target.value,"tasks",filter)}>
       <option value="">{t("All projects","全部项目","全部專案","Todos los proyectos")}</option>
