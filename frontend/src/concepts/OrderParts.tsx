@@ -26,7 +26,7 @@ export function OrderSteps({step,inquiry,projectId,canChoose=false,onQuote}:{ste
     {name:t("Quotation","报价单","報價單","Cotización"),select:onQuote},
   ];
   return <>
-    {(!inquiry || d.orderEntry==="needs") && <header className={`${styles.heading} lx-print-hide`}>
+    {step < 4 && (!inquiry || d.orderEntry==="needs") && <header className={`${styles.heading} lx-print-hide`}>
       <div className="so-page lx-room-title"><h1>{t(...labels.needs)}</h1>{projectId && <ProjectLink/>}</div>
     </header>}
     <nav className="so-steps" data-order-steps aria-label={t("Order steps","订单步骤","訂單步驟","Pasos del pedido")}>{steps.map(({name,select},i)=><button key={i} type="button" data-order-step={i+1} aria-current={step===i+1?"step":undefined} disabled={i+1===step||!select} onClick={select}><i>{i+1<step?<Check size={14}/>:i+1}</i><span>{name}</span></button>)}</nav>

@@ -75,6 +75,8 @@ def verify_workflows(browser, origin):
         expect(page.locator("[data-current-project]")).to_have_attribute("data-current-project", "P-2402")
         expect(back_button).to_have_count(0)
         email.fill("Please quote 2 MET-WTH-2430 tables.")
+        page.locator(".so-file-under summary").click()
+        page.locator("[data-needs-subject]").fill("Kitchen renovation")
         pattern = "**/api/ui-demo?action=import"
         page.route(pattern, lambda route: route.fulfill(status=503, json={"error": "Try again"}), times=1)
         next_button.click()
@@ -88,6 +90,25 @@ def verify_workflows(browser, origin):
         expect(page.locator(".so-recognition")).to_be_visible()
         expect(back_button).to_have_count(0)
         assert len(imports) == 1 and imports[0]["project"] == "P-2402"
+
+        request_title = page.get_by_role("heading", level=1, name="Purchase Request", exact=True)
+        expect(request_title).to_be_visible()
+        page.locator("[data-add-all]").click(timeout=22000)
+        for step in (2, 3, 4):
+            next_button.click(timeout=45000)
+            expect(page.locator("[data-order-step][aria-current=step]")).to_have_attribute("data-order-step", str(step))
+            if step < 4:
+                expect(request_title).to_be_visible()
+        quote_title = page.get_by_role("heading", level=1, name="Kitchen renovation", exact=True)
+        expect(quote_title).to_be_visible()
+        expect(request_title).to_have_count(0)
+        expect(page.locator("nav [data-open-quotes]")).to_have_attribute("aria-current", "page")
+        page.reload()
+        expect(quote_title).to_be_visible()
+        expect(request_title).to_have_count(0)
+        page.locator('[data-order-step="3"]').click()
+        expect(request_title).to_be_visible()
+        expect(page.locator("nav [data-open-needs]")).to_have_attribute("aria-current", "page")
 
         page.locator("nav [data-open-projects]").click()
         page.locator('[data-project-id="P-2401"]').click()

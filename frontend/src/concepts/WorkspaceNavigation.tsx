@@ -26,7 +26,9 @@ function sectionFor(screen: Screen): typeof destinations[number] {
 export function WorkspaceNavigation() {
   const d = useDesk(), t = useText();
   const navRef = useRef<HTMLElement>(null);
-  const active = d.orderEntry ?? (d.screen === "options" && d.current?.floorPlan ? "room" : sectionFor(d.screen));
+  const active = d.screen === "quotes" && d.orderEntry === "needs"
+    ? "quotes"
+    : d.orderEntry ?? (d.screen === "options" && d.current?.floorPlan ? "room" : sectionFor(d.screen));
 
   useEffect(() => {
     const nav = navRef.current;
