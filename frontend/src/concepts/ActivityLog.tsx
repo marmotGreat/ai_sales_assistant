@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Bot, ChevronDown, Search, UserRound } from "lucide-react";
 import { useDesk, type Desk } from "./context";
 import { labels, useText, type EventEntry, type Text } from "./model";
@@ -91,24 +91,16 @@ function activityRows(d:Desk, t:ReturnType<typeof useText>):Activity[] {
   return rows.sort((a,b)=>b.when-a.when || a.id.localeCompare(b.id));
 }
 
-function localCalendarDate(timestamp:number) {
-  const date = new Date(timestamp);
-  const year = String(date.getFullYear()).padStart(4,"0");
-  const month = String(date.getMonth()+1).padStart(2,"0");
-  const day = String(date.getDate()).padStart(2,"0");
-  return [year,month,day].join("-");
-}
-
-function localMidnight(isoDate:string, daysAfter=0) {
-  const [year,month,day]=isoDate.split("-").map(Number);
-  const date=new Date(0);
-  date.setFullYear(year,month-1,day+daysAfter);
-  date.setHours(0,0,0,0);
-  return date.getTime();
-}
+const timeZone = "America/New_York";
+// sv-SE gives the same YYYY-MM-DD calendar keys as the date inputs.
+const atlantaDay = new Intl.DateTimeFormat("sv-SE", {timeZone, year:"numeric", month:"2-digit", day:"2-digit"});
 
 export function ActivityLog(){
   const d=useDesk(),t=useText();
+  const format=useMemo(()=>({
+    date:new Intl.DateTimeFormat(d.locale,{timeZone}),
+    time:new Intl.DateTimeFormat(d.locale,{timeZone,hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23",timeZoneName:"short"}),
+  }),[d.locale]);
   const [filter,setFilter]=useStepField("activityKind","all"),[query,setQuery]=useStepField("activityQuery");
   const previousDay=history.state?.lxDeskFields?.activityDate||"";
   const [from,setFrom]=useStepField("activityFrom",previousDay),[to,setTo]=useStepField("activityTo",previousDay);
@@ -116,10 +108,14 @@ export function ActivityLog(){
   const [error,setError]=useState("");
   useEffect(()=>{ void d.refresh().catch(e=>setError(e.message)); },[d.refresh]);
   const rows=activityRows(d,t), search=query.trim().toLowerCase();
-  const first=from?localMidnight(from):-Infinity, afterLast=to?localMidnight(to,1):Infinity;
-  const reversed=!!draft.from && !!draft.to && localMidnight(draft.from)>localMidnight(draft.to);
-  const filtered=rows.filter(r=>r.when>=first && r.when<afterLast && (filter==="all"||r.kind===filter) &&
-    [r.title,r.actor,r.project,r.subject].join(" ").toLowerCase().includes(search));
+  const reversed=!!draft.from && !!draft.to && draft.from>draft.to;
+  const filtered=rows.filter(r=>{
+    if(from||to){
+      const day=atlantaDay.format(r.when);
+      if((from&&day<from)||(to&&day>to))return false;
+    }
+    return (filter==="all"||r.kind===filter) && [r.title,r.actor,r.project,r.subject].join(" ").toLowerCase().includes(search);
+  });
   function searchActivity(event:FormEvent) {
     event.preventDefault();
     if(reversed)return;
@@ -134,7 +130,7 @@ export function ActivityLog(){
     setDraft(current=>({...current,from:value,to:value}));
   }
   return <div className="lx-tool-page lx-activity-page">
-    <div className="lx-page-head"><h1>{t(...labels.logs)}</h1></div>
+    <div className="lx-page-head"><h1>{t(...labels.logs)}</h1><small>{t("Atlanta · Eastern Time","亚特兰大 · 美国东部时间","亞特蘭大 · 美國東部時間","Atlanta · hora del este de EE. UU.")}</small></div>
     <form className="lx-activity-search" role="search" aria-label={t("Search activity","检索操作记录","檢索操作紀錄","Buscar actividad")} onSubmit={searchActivity}>
       <div className="lx-activity-dates">
         <label>{t("Start date","开始日期","開始日期","Fecha de inicio")}
@@ -143,7 +139,7 @@ export function ActivityLog(){
           <input type="date" name="to" value={draft.to} min={draft.from||undefined} aria-invalid={reversed}
             aria-describedby={reversed?"activity-range-error":undefined} onChange={e=>setDraft({...draft,to:e.target.value})}/></label>
       </div>
-      <button type="button" onClick={()=>setDates(localCalendarDate(Date.now()))}>{t("Today","今天","今天","Hoy")}</button>
+      <button type="button" onClick={()=>setDates(atlantaDay.format(Date.now()))}>{t("Today","今天","今天","Hoy")}</button>
       <div className="lx-activity-query">
         <label className="lx-search"><input name="query" value={draft.query} onChange={e=>setDraft({...draft,query:e.target.value})}
           aria-label={t("Search activity","搜索操作记录","搜尋操作紀錄","Buscar actividad")} placeholder={t("Action, project or email","操作、项目或邮件","操作、專案或郵件","Acción, proyecto o correo")}/></label>
@@ -165,7 +161,7 @@ export function ActivityLog(){
       {filtered.slice(0,limit).map(row=>{
         const date=new Date(row.when);
         return <details key={row.id} data-activity-kind={row.kind} data-activity-time={row.when}>
-          <summary><time dateTime={date.toISOString()}>{date.toLocaleDateString(d.locale)}<small>{date.toLocaleTimeString(d.locale,{hour12:false})}</small></time>
+          <summary><time dateTime={date.toISOString()}>{format.date.format(date)}<small>{format.time.format(date)}</small></time>
             <span className="lx-activity-actor"><span>{row.kind==="ai"?<Bot size={14}/>:<UserRound size={14}/>} {t(...kinds[row.kind])}</span><small>{row.actor}</small></span>
             <b>{row.title}</b><span className="lx-activity-object">{row.project&&row.project!==row.subject&&<small>{row.project}</small>}{row.subject}</span><ChevronDown size={15}/></summary>
           <div className="lx-activity-detail">{row.before&&<div><small>{t("Before","变更前","變更前","Antes")}</small><pre>{row.before}</pre></div>}
