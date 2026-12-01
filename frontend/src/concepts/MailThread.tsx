@@ -77,7 +77,7 @@ export function InboundReplies(){
         if(duplicate){d.go("suppliers",source.mid);return;}
         const id=referencedThread(source.reply_to?{...source,refs:[]}:source,threads);
         if(id){
-          const reply=replyFromFile(source,threads[id]);
+          const reply=replyFromFile(source,threads[id],d.catalog);
           d.setData(prev=>{
             const current=prev.supplierThreads?.[id];
             return current?{...prev,supplierThreads:{...prev.supplierThreads,[id]:appendSupplierReply(current,reply)}}:prev;

@@ -11,13 +11,15 @@ function ReviewFields({reply, product, apply, close}: {reply:SupplierReply;produ
   const t=useText(), initial=reply.answers[product] ?? emptyAnswer();
   const [evidence, setEvidence] = useState(initial.evidence), [qty, setQty] = useState(initial.available?.toString() ?? "");
   const [ship, setShip] = useState(initial.ship), [eta, setEta] = useState(initial.eta);
+  const [availableOn,setAvailableOn]=useState(initial.availableOn??"");
   const quotes = [...new Set([initial.evidence,...reply.body.split(/\r?\n/).map(s=>s.trim())].filter(Boolean))];
-  return <form onSubmit={e=>{e.preventDefault(); if(evidence)apply({available:qty===""?null:Number(qty),ship:ship.trim(),eta:eta.trim(),evidence,reviewed:true});}}>
+  return <form onSubmit={e=>{e.preventDefault(); if(evidence)apply({availableOn:availableOn.trim(),available:qty===""?null:Number(qty),ship:ship.trim(),eta:eta.trim(),evidence,reviewed:true});}}>
     <label><span>{t("Source passage","引用原文","引用原文","Texto de origen")}</span><select required value={evidence} data-supplier-evidence onChange={e=>setEvidence(e.target.value)}>
       <option value="">{t("Choose the supplier's wording","选择厂家的原句","選擇廠家的原句","Elige el texto original")}</option>{quotes.map(s=><option value={s} key={s}>{s}</option>)}</select></label>
     {evidence && <blockquote>{evidence}</blockquote>}
     <div className="lx-supply-fields">
       <label>{t("Available quantity","厂家可供数","廠家可供數","Cantidad disponible")}<input type="number" min="0" max="9999999" step="1" data-supplier-available value={qty} onChange={e=>setQty(e.target.value)}/></label>
+      <label>{t("Expected availability","预计有货日","預計有貨日","Disponibilidad prevista")}<input maxLength={100} value={availableOn} onChange={e=>setAvailableOn(e.target.value)}/></label>
       <label>{t("Earliest ship date","最早发货日","最早出貨日","Primera fecha de envío")}<input maxLength={100} data-supplier-ship value={ship} onChange={e=>setShip(e.target.value)}/></label>
       <label>{t("Estimated arrival","预计到货日","預計到貨日","Entrega estimada")}<input maxLength={100} data-supplier-eta value={eta} onChange={e=>setEta(e.target.value)}/></label>
     </div>
@@ -64,10 +66,10 @@ export function SupplierThreadCard({thread,update,initiallyOpen=true}: {thread:S
       </tr></thead><tbody>{thread.lines.map(l=>{
         const a=supplierResult(thread,l.product), linked=a.latest>=0;
         const gap=l.needed-l.onHand, remaining=a.available===null?0:Math.max(0,gap-a.available);
-        const status=linked?(a.reviewed?t("Reviewed","已核对","已核對","Revisado"):t("Replied","已回复","已回覆","Respondido")):t("Awaiting reply","待回复","待回覆","Sin respuesta");
+        const status=linked?(a.reviewed?t("Reviewed","已核对","已核對","Revisado"):t("Replied","已回复","已回覆","Respondido")):thread.replies.length&&!count?t("Match reply","关联回信","關聯回信","Asociar respuesta"):t("Awaiting reply","待回复","待回覆","Sin respuesta");
         const product=d.catalog[l.product];
         return <tr key={l.product} data-supplier-result={l.product} data-reply-state={linked?(a.reviewed?"confirmed":"review"):"waiting"}><th scope="row">{product?.sku||l.product}{product&&<small>{catalogDescription(product,d.locale)}</small>}</th><td>{gap}</td>
-          <td>{a.available??(linked?pending:"—")}{remaining>0&&<small>{t(remaining+" still needed","还差 "+remaining+" 件","還差 "+remaining+" 件","Faltan "+remaining)}</small>}</td><td>{a.ship||(linked?pending:"—")}</td><td>{a.eta||(linked?pending:"—")}{a.availableOn&&<small>{t("Expected availability","预计有货","預計有貨","Disponibilidad prevista")} {a.availableOn}</small>}</td>
+          <td>{a.available??(linked?pending:"—")}{a.availableOn&&<small>{t("Expected availability","预计有货","預計有貨","Disponibilidad prevista")} {a.availableOn}</small>}{remaining>0&&<small>{t(remaining+" still needed","还差 "+remaining+" 件","還差 "+remaining+" 件","Faltan "+remaining)}</small>}</td><td>{a.ship||"—"}</td><td>{a.eta||"—"}</td>
           <td>{thread.replies.length?<button type="button" className="lx-supplier-review-link" title={t("Review or link a reply","核对或关联回信","核對或關聯回信","Revisar o asociar una respuesta")}
             onClick={()=>setReview(l.product)}>{status}</button>:status}</td></tr>;
       })}</tbody></table></div>

@@ -172,3 +172,17 @@ test("switching a supplier email language preserves each edited version and the 
   assert.equal(mail.body,original.body);
   assert.equal(switchSupplierLanguage(mail,lines,"zh-CN","en",catalog).body,"Please include transit time.");
 });
+
+test("reprocess the Blender Station receipt with its original quantity and supplier date",()=>{
+  const {restoreSupplierDeliveries}=jiti(import.meta.url)("../src/concepts/supplierMail.ts");
+  const sku="MET-UBBS-1824", lines=[shortage(sku,90)];
+  const body='Blender Station · D24-3/8” W18” H33”, 10” x 12” x 6”, Item #28. Available on Dec 7, estimated stock: 400 units.';
+  const reply={id:"r",body,answers:{},receivedAt:1};
+  const thread={lines,replies:[reply]};
+  const restored=restoreSupplierDeliveries({supplierThreads:{t:thread}},{t:thread},catalog);
+  const a=restored.supplierThreads.t.replies[0].answers[sku];
+  assert.deepEqual([a.available,a.availableOn,a.ship,a.eta],[400,"Dec 7","",""]);
+  assert.deepEqual(extractSupplierAnswers(body.replace("W18”","W24”"),lines,catalog),{});
+  assert.deepEqual(extractSupplierAnswers(body.replace("Item #28","Item #281"),lines,catalog),{});
+  assert.strictEqual(restoreSupplierDeliveries(restored,{t:thread},catalog),restored);
+});
