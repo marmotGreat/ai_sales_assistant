@@ -13,6 +13,7 @@ from business import Invalid
 from deepseek_client import ModelError
 from live_config import secret
 import mail_extraction
+import supplier_reply_ai
 import incoming_mail
 import prototype_store as store
 import prototype_threads as threads
@@ -282,7 +283,8 @@ def extract_pending(scope):
         con.execute("""UPDATE imap_state SET classification_error=coalesce((SELECT json_extract(decision,'$.error')
             FROM imap_mail WHERE scope=? AND account=? AND state='queued' AND json_extract(decision,'$.error') IS NOT NULL
             LIMIT 1),'') WHERE scope=? AND account=?""", (scope,address,scope,address))
-    return len(pending)>BATCH
+    more_supplier = supplier_reply_ai.process_pending(scope, address, BATCH)
+    return len(pending)>BATCH or more_supplier
 
 
 def sync(scope):

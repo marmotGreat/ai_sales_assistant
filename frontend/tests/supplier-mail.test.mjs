@@ -186,3 +186,19 @@ test("reprocess the Blender Station receipt with its original quantity and suppl
   assert.deepEqual(extractSupplierAnswers(body.replace("Item #28","Item #281"),lines,catalog),{});
   assert.strictEqual(restoreSupplierDeliveries(restored,{t:thread},catalog),restored);
 });
+
+test("saved replies receive the server AI result on refresh and keep manual edits",()=>{
+  const {restoreSupplierDeliveries}=jiti(import.meta.url)("../src/concepts/supplierMail.ts");
+  const sku="MET-UBBS-1824", lines=[shortage(sku,90)];
+  const answers={[sku]:{available:400,availableOn:"Dec 7",ship:"",eta:"",evidence:"Expected stock 400",reviewed:false}};
+  const reply={id:"r",body:"Expected stock 400",receivedAt:1,answers:{}};
+  const thread={lines,replies:[reply]};
+  const receipt={...thread,replies:[{...reply,answerEngine:"deepseek",answers}]};
+  const initial={supplierThreads:{t:thread}};
+  const restored=restoreSupplierDeliveries(initial,{t:receipt},catalog);
+  assert.deepEqual(restored.supplierThreads.t.replies[0].answers,answers);
+  assert.strictEqual(restoreSupplierDeliveries(restored,{t:receipt},catalog),restored);
+  const reviewed={...answers[sku],available:380,reviewed:true};
+  const manual={supplierThreads:{t:{lines,replies:[{...reply,answers:{[sku]:reviewed}}]}}};
+  assert.deepEqual(restoreSupplierDeliveries(manual,{t:receipt},catalog).supplierThreads.t.replies[0].answers[sku],reviewed);
+});
