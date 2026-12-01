@@ -163,8 +163,9 @@ function QuoteDetail({saved,compose}:{saved:DemoQuote;compose:boolean}){
   }
   const loadingPdf=!!file.request&&!file.ready&&!file.error;
   const previewLabel=<><Eye size={15} aria-hidden="true"/>{file.error?t("Retry preview","重试预览","重試預覽","Reintentar vista previa"):t("Preview","预览","預覽","Vista previa")}</>;
+  const QuoteHeading = compose && sales && !source?.floorPlan && d.orderEntry==="needs" ? "h2" : "h1";
   return <>{(compose||source?.floorPlan)&&sales&&<OrderSteps step={4} inquiry={saved.parent}/>}<div className="lx-tool-page">
-    <div className="lx-page-head"><div><StepBack className="lx-back lx-print-hide"/><h1>{quote.name}</h1><small>{quote.id} · {d.workspace.projects.find(p=>p.id===project)?.name}</small>
+    <div className="lx-page-head"><div><StepBack className="lx-back lx-print-hide"/><QuoteHeading>{quote.name}</QuoteHeading><small>{quote.id} · {d.workspace.projects.find(p=>p.id===project)?.name}</small>
       {quote.revisedFrom&&<button type="button" className="lx-back lx-print-hide" onClick={()=>d.openQuote(quote.revisedFrom!)}>
         {t("Revised from","修订自","修訂自","Revisión de")} {quote.revisedFrom}<ArrowUpRight size={13}/></button>}</div>
       <button onClick={()=>d.openQuote("")}>{t("Show all","查看项目报价","查看專案報價","Ver todas")}</button></div>

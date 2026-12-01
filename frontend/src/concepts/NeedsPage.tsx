@@ -3,10 +3,10 @@ import { ChevronRight, FileSpreadsheet, Plus, Upload, X } from "lucide-react";
 import { productName } from "../lib/productText";
 import { useDesk } from "./context";
 import { OrderFooter, OrderSteps } from "./OrderParts";
-import { ProjectLink, ProjectPicker, type ProjectChoice } from "./ProjectPicker";
+import { ProjectPicker, type ProjectChoice } from "./ProjectPicker";
 import { blankOrder, withQuantity } from "./ordering";
 import { fileBytes } from "./sources";
-import { labels, tableSku, useText, type OrderDraft, type OrderLine, type Text } from "./model";
+import { tableSku, useText, type OrderDraft, type OrderLine, type Text } from "./model";
 import RequestSummary, { type RequestSource } from "./RequestSummary";
 import styles from "./PurchaseRequest.module.css";
 import examples from "../../../shared/inquiry-emails.json";
@@ -115,9 +115,8 @@ export function NeedsPage({projectId,openLakeside=false}:{projectId?:string;open
     openSource("email");
   }
   const emailRows = Math.min(12, Math.max(6, texts.email.split("\n").length + 1));
-  return <div className={`so-workflow ${styles.purchase}`}><OrderSteps step={1}/><div className="so-page">
-    <div className={`so-title ${styles.heading}`}><div><h1>{t(...labels.needs)}</h1>
-      <p>{t("Paste an inquiry email or item list, upload a spreadsheet, or reorder from a previous quotation.", "粘贴询价邮件或商品清单、上传表格，也可以从历史报价复购。", "貼上詢價郵件或商品清單、上傳試算表，也可以從歷史報價回購。", "Pega un correo o una lista de productos, sube una hoja de cálculo o repite un pedido desde una cotización anterior.")}</p></div>{projectId&&<ProjectLink/>}</div>
+  return <div className={`so-workflow ${styles.purchase}`}><OrderSteps step={1} projectId={projectId}/><div className="so-page">
+    <p className={styles.intro}>{t("Paste an inquiry email or item list, upload a spreadsheet, or reorder from a previous quotation.", "粘贴询价邮件或商品清单、上传表格，也可以从历史报价复购。", "貼上詢價郵件或商品清單、上傳試算表，也可以從歷史報價回購。", "Pega un correo o una lista de productos, sube una hoja de cálculo o repite un pedido desde una cotización anterior.")}</p>
     <div className="so-intake-grid"><section className="so-panel so-intake"><fieldset disabled={busy||!!submitted} className={styles.editor}>
       <div className="so-mode-tabs" role="tablist" aria-label={t("Input method","录入方式","輸入方式","Método de entrada")}>{(Object.keys(modes) as Mode[]).map(key=><button type="button" key={key} role="tab" aria-selected={mode===key} onClick={()=>setMode(key)}>{t(...modes[key])}</button>)}</div>
     {mode!=="reorder"&&<label className="so-field">{mode==="email"?t("Customer’s original email","客户询价邮件原文","客戶詢價郵件原文","Correo original del cliente"):t(...modes.list)}

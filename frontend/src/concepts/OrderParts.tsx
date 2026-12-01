@@ -8,8 +8,10 @@ import { buyerTypes, lineNet, rateFor } from "./ordering";
 import { LoadingState } from "./LoadingState";
 import { RoomSteps } from "./RoomSteps";
 import { StepBack } from "./StepBack";
+import { ProjectLink } from "./ProjectPicker";
+import styles from "./PurchaseRequest.module.css";
 
-export function OrderSteps({step,inquiry,canChoose=false,onQuote}:{step:1|2|3|4;inquiry?:string;canChoose?:boolean;onQuote?:()=>void}){
+export function OrderSteps({step,inquiry,projectId,canChoose=false,onQuote}:{step:1|2|3|4;inquiry?:string;projectId?:string;canChoose?:boolean;onQuote?:()=>void}){
   const d=useDesk(),t=useText();
   const source=d.list.find(q=>q.id===inquiry&&q.floorPlan);
   if(source) return <><header className="lx-room-head"><h1>{t(...labels.room)}</h1></header>
@@ -23,7 +25,12 @@ export function OrderSteps({step,inquiry,canChoose=false,onQuote}:{step:1|2|3|4;
     {name:t(...labels.verification),select:inquiry&&step>=2&&(canChoose||step===4)?()=>d.go("verification",inquiry):undefined},
     {name:t("Quotation","报价单","報價單","Cotización"),select:onQuote},
   ];
-  return <nav className="so-steps" data-order-steps aria-label={t("Order steps","订单步骤","訂單步驟","Pasos del pedido")}>{steps.map(({name,select},i)=><button key={i} type="button" data-order-step={i+1} aria-current={step===i+1?"step":undefined} disabled={i+1===step||!select} onClick={select}><i>{i+1<step?<Check size={14}/>:i+1}</i><span>{name}</span></button>)}</nav>
+  return <>
+    {(!inquiry || d.orderEntry==="needs") && <header className={`${styles.heading} lx-print-hide`}>
+      <div className="so-page lx-room-title"><h1>{t(...labels.needs)}</h1>{projectId && <ProjectLink/>}</div>
+    </header>}
+    <nav className="so-steps" data-order-steps aria-label={t("Order steps","订单步骤","訂單步驟","Pasos del pedido")}>{steps.map(({name,select},i)=><button key={i} type="button" data-order-step={i+1} aria-current={step===i+1?"step":undefined} disabled={i+1===step||!select} onClick={select}><i>{i+1<step?<Check size={14}/>:i+1}</i><span>{name}</span></button>)}</nav>
+  </>;
 }
 export function OrderFooter({next,disabled,busy,busyLabel,onNext}:{next:string;disabled?:boolean;busy?:boolean;busyLabel?:string;onNext:()=>void}){
   const t=useText();

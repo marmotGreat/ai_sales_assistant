@@ -21,10 +21,11 @@ const defaultSourceWidth = 44;
 const compactSourceWidth = 32;
 
 function OrderTitle({q}:{q:Inquiry}){
-  const t=useText();
+  const t=useText(),{orderEntry}=useDesk();
   if(q.floorPlan)return <header className="so-order-title"><ProjectLink/><h1>{q.subject}</h1><p><Frame size={15}/>
     {t("Room layout","房间布局","房間配置","Plano de sala")} · {q.floorPlan.room.width/12} × {q.floorPlan.room.depth/12} ft</p></header>;
-  return <header className="so-order-title"><ProjectLink/><h1>{q.subject}</h1><p><Mail size={15}/>{t("From","发件人","寄件人","Remitente")} <b>{q.sender}</b></p></header>
+  const SubjectHeading = orderEntry==="needs" ? "h2" : "h1";
+  return <header className="so-order-title"><ProjectLink/><SubjectHeading>{q.subject}</SubjectHeading><p><Mail size={15}/>{t("From","发件人","寄件人","Remitente")} <b>{q.sender}</b></p></header>
 }
 export function SalesOrder({q}:{q:Inquiry}){
   const d=useDesk(),t=useText(),{draft,update}=useOrder(q.id);

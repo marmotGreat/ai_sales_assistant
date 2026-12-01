@@ -76,7 +76,7 @@
 .so-steps i{display:grid;place-items:center;border-radius:50%;width:23px;height:23px;background:#ededeb;color:#242423;font:560 13px var(--sans)}
 .so-steps button[aria-current=step] i{background:#464642;color:white}.so-steps span{display:flex;align-items:baseline;gap:6px}
 .so-order-title{margin-bottom:18px}
-.studio .so-order-title h1{font-size:clamp(25px,2.15vw,38px);letter-spacing:-.04em;overflow-wrap:anywhere}.so-order-title p{margin-top:7px}
+.studio .so-order-title :is(h1,h2){font-size:clamp(25px,2.15vw,38px);letter-spacing:-.04em;overflow-wrap:anywhere}.so-order-title p{margin-top:7px}
 .so-review-grid,.so-options-grid,.so-intake-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);gap:20px}
 .so-review-grid{grid-auto-rows:1fr}
 .so-intake-grid,.so-options-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);align-items:start}
