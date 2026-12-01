@@ -17,7 +17,7 @@ sudo docker compose ps
 
 使用 Zoho 中国区邮箱和兼容 Responses API 的模型网关时，在 `.env` 中设定 `COMPOSE_FILE=compose.yaml:deploy/compose.zoho.yaml`、`QUOTE_ZOHO_ADDRESS`、`QUOTE_GPT_BASE_URL`、`QUOTE_GPT_MODEL` 和 `QUOTE_SECRETS_DIR`。密钥目录内的 `operator_password`、`zoho_app_password`、`gateway_key` 供容器的服务账号读取。运行容器前在 Zoho 邮箱设置中启用 IMAP。
 
-Zoho 部署的英文首页提供免密只读样例。要进入真实工作台，在服务器发布目录运行 `sudo docker compose exec -T -w /app/backend sales flask --app server workspace_login ticket`，用浏览器打开本站的 `/operator-login#ticket=<签发值>`。链接五分钟内可使用一次，登录会话有效期八小时。
+Zoho 部署的英文首页提供免密只读演示。将 `QUOTE_PUBLIC_DEMO_MAILBOX` 设为专用演示邮箱的完整地址后，访客能在同一队列看到预置样例和该邮箱持续同步的来信，包括发件人、主题、正文和识别结果。已保存的项目与报价也会随工作台更新。留空时公开入口仅展示样例。要进入操作员工作台，在服务器发布目录运行 `sudo docker compose exec -T -w /app/backend sales flask --app server workspace_login ticket`，用浏览器打开本站的 `/operator-login#ticket=<签发值>`。链接五分钟内可使用一次，登录会话有效期八小时。
 
 线上服务器的 Zoho 备用配置位于 `/opt/lx-quotation/.private/mailboxes/zoho-cn/`。在服务器终端运行 `sudo /opt/lx-quotation/bin/zoho-mailbox set-password`，按隐藏输入提示录入应用密码。工具验证 IMAP 只读收件箱权限和 SMTP 登录后，将凭据保存到备用配置。以后可运行同一命令的 `verify-login` 子命令复验。切换收发账户是独立的部署操作。
 

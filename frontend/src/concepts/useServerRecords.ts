@@ -15,6 +15,13 @@ function unpack(records:Records):UserData {
     quotes:(Object.values(records.quotes??{}) as DemoQuote[]).sort((a,b)=>b.created-a.created),
     layouts:(Object.values(records.layouts??{}) as SavedRoom[]).sort((a,b)=>b.when-a.when)} as UserData;
 }
+export function withSharedRecords(samples: UserData, published: Records): UserData {
+  const merged = pack(samples);
+  for (const [section, entries] of Object.entries(published)) {
+    merged[section] = {...merged[section], ...entries};
+  }
+  return unpack(merged);
+}
 function changes(from:Records,to:Records):Change[] {
   const result:Change[]=[];
   for(const section of new Set([...Object.keys(from),...Object.keys(to)])){

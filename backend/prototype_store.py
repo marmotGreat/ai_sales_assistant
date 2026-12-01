@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS supplier_deliveries(scope TEXT NOT NULL,id TEXT NOT N
     payload TEXT NOT NULL,PRIMARY KEY(scope,id));
 CREATE INDEX IF NOT EXISTS supplier_delivery_day ON supplier_deliveries(scope,day,manufacturer);
 CREATE TABLE IF NOT EXISTS private_mailboxes(address TEXT PRIMARY KEY, scope TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS demo_baselines(scope TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS desk_records(scope TEXT PRIMARY KEY, version INTEGER NOT NULL, payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS private_senders(scope TEXT PRIMARY KEY, address TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS customer_outbox(scope TEXT, id TEXT, inquiry TEXT NOT NULL, started INTEGER NOT NULL,
@@ -135,18 +136,31 @@ def start_space(scope, *, connection=None, demo=True):
 
 
 def private_scope():
+    from live_config import publishes_demo_mailbox
     address = active_provider().address
     if not address:
         raise Invalid("请配置服务端邮箱。")
     with db() as con:
         row=con.execute("SELECT scope FROM private_mailboxes WHERE address=?",(address,)).fetchone()
-        if row:return row[0]
-        con.execute("BEGIN IMMEDIATE")
-        row=con.execute("SELECT scope FROM private_mailboxes WHERE address=?",(address,)).fetchone()
-        if row:return row[0]
-        scope=secrets.token_urlsafe(24)
-        start_space(scope, connection=con, demo=False)
-        con.execute("INSERT INTO private_mailboxes VALUES(?,?)",(address,scope))
+        if not row:
+            con.execute("BEGIN IMMEDIATE")
+            row=con.execute("SELECT scope FROM private_mailboxes WHERE address=?",(address,)).fetchone()
+        if row:
+            scope=row[0]
+        else:
+            scope=secrets.token_urlsafe(24)
+            start_space(scope, connection=con, demo=False)
+            con.execute("INSERT INTO private_mailboxes VALUES(?,?)",(address,scope))
+        if publishes_demo_mailbox() and not con.execute("SELECT 1 FROM demo_baselines WHERE scope=?", (scope,)).fetchone():
+            if con.execute("INSERT OR IGNORE INTO demo_baselines VALUES(?)", (scope,)).rowcount:
+                started = con.execute("SELECT started FROM spaces WHERE scope=?", (scope,)).fetchone()[0]
+                for number, name in EXISTING.items():
+                    key = f"P-{number}"
+                    con.execute("INSERT OR IGNORE INTO projects VALUES(?,?,?,?)", (scope,key,name,started))
+                    project = con.execute("SELECT id FROM projects WHERE scope=? AND (id=? OR name=?) ORDER BY id=? DESC LIMIT 1",(scope,key,name,key)).fetchone()[0]
+                    con.execute("INSERT OR IGNORE INTO assignments VALUES(?,?,?)", (scope,f"I-{number}",project))
+                con.executemany("UPDATE inventory SET qty=?,changed=? WHERE scope=? AND product=? AND qty IS NULL AND changed=?",
+                                [(qty,max(timestamp(),started+1),scope,sku,started) for sku,qty in DEMO_STOCK.items()])
         return scope
 
 
@@ -171,9 +185,10 @@ def workspace(scope):
     with db() as con:
         con.execute("BEGIN")
         projects=[dict(r) for r in con.execute("SELECT id,name,created FROM projects WHERE scope=? ORDER BY created DESC,id",(scope,))]
-        assignments=dict(con.execute("SELECT inquiry,project FROM assignments WHERE scope=?",(scope,)).fetchall())
+        assignments=dict(con.execute("SELECT inquiry,project FROM assignments WHERE scope=?",(scope,)))
         imported=[json.loads(r[0]) for r in con.execute("SELECT payload FROM intakes WHERE scope=? ORDER BY rowid DESC",(scope,))]
         imported.extend(item for _, _, item in pending(con, scope))
+        imported.sort(key=lambda item: item.get("created", 0), reverse=True)
         inventory={r["product"]:dict(r) for r in con.execute("SELECT product,unit,qty,eta,changed FROM inventory WHERE scope=?",(scope,))}
         manufacturers=[dict(r) for r in con.execute("SELECT id,name FROM manufacturers WHERE scope=? ORDER BY name,id",(scope,))]
         product_manufacturers=dict(con.execute("SELECT product,manufacturer FROM product_manufacturers WHERE scope=?",(scope,)))
@@ -289,7 +304,7 @@ def room_order(scope, payload):
 
 def assign(scope,payload):
     from incoming_mail import file_pending
-    from live_config import private_mode
+    from live_config import private_mode, publishes_demo_mailbox
     ident,project=payload.get("inquiry"),payload.get("project")
     new_name = payload.get("newProject")
     if not isinstance(ident,str) or bool(project) == bool(new_name):
@@ -302,7 +317,8 @@ def assign(scope,payload):
                 return old[0]
             abort(409,description="这封邮件已归入其他项目，请查看最新归属。")
         incoming=con.execute("SELECT 1 FROM imap_mail WHERE scope=? AND inquiry=? AND state IN ('extracted','inquiry','revision','review')",(scope,ident)).fetchone()
-        if (private_mode() or ident not in UNASSIGNED) and not incoming and not file_pending(con,scope,ident):
+        sample = ident in UNASSIGNED and (not private_mode() or publishes_demo_mailbox())
+        if not sample and not incoming and not file_pending(con,scope,ident):
             abort(409,description="这封邮件的状态已更新，请返回列表查看。")
         if new_name:
             project=create_project(scope,new_name,connection=con)
@@ -343,7 +359,7 @@ def import_inquiry(scope,payload,actor="Alex Morgan",connection=None):
 
 def reviewable_inquiry(con, scope, ident):
     from incoming_mail import pending
-    from live_config import private_mode
+    from live_config import private_mode, publishes_demo_mailbox
 
     if not isinstance(ident, str) or not ident:
         return False
@@ -352,7 +368,7 @@ def reviewable_inquiry(con, scope, ident):
                    (scope, ident, scope, ident)).fetchone():
         return True
     if ident in UNASSIGNED:
-        return not private_mode()
+        return not private_mode() or publishes_demo_mailbox()
     # Unthreaded .eml imports live in the inbox until the operator files them.
     return ident.startswith("U-E") and next(pending(con, scope, ident), None) is not None
 

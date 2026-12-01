@@ -23,7 +23,7 @@ import { QuotesPage } from "./QuotesPage";
 import { SupplierSummaryPage } from "./SupplierSummaryPage";
 import { ShortagesPage } from "./ShortagesPage";
 import { migrateSupplierMail, restoreSupplierDeliveries } from "./supplierMail";
-import { useServerRecords } from "./useServerRecords";
+import { useServerRecords, withSharedRecords } from "./useServerRecords";
 import { blankWorkspace, disposition, hasIncomingSource, inquiries, labels, locales, LocaleContext, quoteProjectId, seedUser, tableSku, useText, variants, visible, type CheckBatch, type DemoQuote, type Locale, type RoomStep, type Scenario, type Screen, type SourceFocus, type UserData, type Variant, type WorkspaceData } from "./model";
 import { quoteReply } from "./quoteReply";
 
@@ -107,7 +107,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
   const {boot:loadRecords,...records}=useServerRecords(data,setData,api,scenario?.recordsVersion);
   const catalogForMail=useRef<Catalog>({});
   const mailboxRevision=useRef<string>();
-  const mailVersion=(s:Scenario)=>[s.mail?.revision,JSON.stringify(s.inbox?.counts||{})].join("/");
+  const mailVersion=(s:Scenario)=>[s.mail?.revision,s.sharedDemo?s.recordsVersion:0,JSON.stringify(s.inbox?.counts||{})].join("/");
   const refresh=useCallback(async()=>{
     const next=await api<WorkspaceData>("workspace");
     setWork(next);setData(prev=>restoreSupplierDeliveries(prev,next.supplierDeliveries,catalogForMail.current));
@@ -137,8 +137,11 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
     return ()=>{removeEventListener("storage",receive);removeEventListener("focus",focus);};},[dataKey,loaded,refresh,scenario?.live]);
   useEffect(()=>{if(!toast)return;const h=setTimeout(()=>setToast(""),3000);return ()=>clearTimeout(h)},[toast]);
   const oldSubjects=useMemo(()=>new Map(work.imported.filter(hasGeneratedManualSubject).map(q=>[q.id,q.subject])),[work.imported]);
-  const displayData=useMemo(()=>oldSubjects.size?{...data,quotes:data.quotes.map(q=>oldSubjects.get(q.parent)===q.name?{...q,name:"Quotation"}:q)}:data,[data,oldSubjects]);
-  const list=(scenario?.live?work.imported:[...work.imported,...inquiries]).filter(q=>q.owner==="Alex Morgan"&&visible(q,scenario)).map(q=>{
+  const displayData=useMemo(()=>{
+    const visibleData=work.sharedRecords?withSharedRecords(data,work.sharedRecords):data;
+    return oldSubjects.size?{...visibleData,quotes:visibleData.quotes.map(q=>oldSubjects.get(q.parent)===q.name?{...q,name:"Quotation"}:q)}:visibleData;
+  },[data,work.sharedRecords,oldSubjects]);
+  const list=(scenario?.live&&!scenario.includeSamples?work.imported:[...work.imported,...inquiries]).filter(q=>q.owner==="Alex Morgan"&&visible(q,scenario)).map(q=>{
     const projectId=work.assignments[q.id],p=work.projects.find(x=>x.id===projectId);
     return {...q,subject:oldSubjects.has(q.id)?"Quotation":q.subject,client:q.client||q.project,projectId,project:p?.name||q.project};
   });

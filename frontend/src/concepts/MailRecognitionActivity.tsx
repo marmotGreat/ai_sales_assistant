@@ -10,7 +10,7 @@ export function groupRecognition(list: Inquiry[], scenario: Scenario | null, his
   for (const q of list) {
     if (q.floorPlan) continue;
     const stage = scenario.stages[q.id];
-    const seeded = !scenario.live && !q.docs;
+    const seeded = (!scenario.live || scenario.includeSamples) && !q.docs;
     const fromMailbox = q.id.startsWith("U-M") || q.id.startsWith("U-E");
     if (!seeded && !fromMailbox && !q.docs?.some(doc => doc.kind === "text" && !doc.name)) continue;
     const extracted = history[q.id]?.some(event => event.action === "aiExtract");

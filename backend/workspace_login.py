@@ -95,7 +95,8 @@ def sign_in(operator):
             return response
         error = True
     response = make_response(render_template("workspace_login.html", account=ACCOUNT, target=target,
-                                             error=error, samples=samples, operator=operator), 401 if error else 200)
+                                             error=error, samples=samples, operator=operator,
+                                             published=live_config.publishes_demo_mailbox()), 401 if error else 200)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Frame-Options"] = "DENY"
     # Browsers need the same-origin policy to retain Origin on this form POST.

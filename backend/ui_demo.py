@@ -29,7 +29,7 @@ ARRIVALS = {"I-2407": -8, "I-2408": -5, "I-2409": -2, "I-2412": 300}
 
 
 def advance(session, now):
-    if session["live"]:return
+    if session["live"] and not session.get("includeSamples"):return
     elapsed = now - session["startMono"]
     for key, arrival in ARRIVALS.items():
         if elapsed < arrival or session["stages"].get(key) == "ready":
@@ -63,15 +63,16 @@ def run_jobs():
         _worker = None
 
 
-def snapshot(token, session):
+def snapshot(token, session, shared_scope=None):
     extra = {}
-    if session["live"]:
+    data_scope = shared_scope or token
+    if session["live"] or shared_scope:
         with store.db() as con:
-            row = con.execute("SELECT version FROM desk_records WHERE scope=?", (token,)).fetchone()
-        extra = {"live":True,"inbox":live_mail.status(token),"recordsVersion":row[0] if row else 0,
+            row = con.execute("SELECT version FROM desk_records WHERE scope=?", (data_scope,)).fetchone()
+        extra = {"live":session["live"],"sharedDemo":bool(shared_scope),"includeSamples":live_config.publishes_demo_mailbox(),"inbox":live_mail.status(data_scope),"recordsVersion":row[0] if row else 0,
                  "deepseek":deepseek_client.configured()}
     return jsonify(token=token, start=session["startWall"], stages=dict(session["stages"]),
-                   events={key: dict(value) for key, value in session["events"].items()},mail=mail.reply_counts(token),**extra)
+                   events={key: dict(value) for key, value in session["events"].items()},mail=mail.reply_counts(data_scope),**extra)
 
 
 @demo.route("/api/ui-demo", methods=["GET", "POST"])
@@ -84,23 +85,31 @@ def design_scenario():
     if request.method == "POST" and request.args.get("action") == "parse":
         payload = request.get_json()
         return jsonify(parse_request(payload.get("text"), payload.get("mode") == "email"))
+    shared_scope = store.private_scope() if live_config.shared_demo_view() else None
     if action:
         scope=request.headers.get("X-Prototype-Token","")
         if live_config.private_mode():
             allowed_scope = store.private_scope() if live else store.SAMPLE_SCOPE
             if scope != allowed_scope:abort(404)
         store.authenticated(scope)
-        if action in ("sync-inbox","mailbox-messages","mailbox-message","desk-records","draft-supplier","resolve-customer-send") and not live:abort(403)
+        shared_read = bool(shared_scope and request.method == "GET")
+        if shared_read:
+            scope = shared_scope
+        if action in ("sync-inbox","mailbox-messages","mailbox-message","desk-records","draft-supplier","resolve-customer-send") and not (live or shared_read):abort(403)
         if request.method=="GET" and action=="mailbox-messages":return jsonify(live_mail.messages(scope,request.args.get("before")))
         if request.method=="GET" and action=="mailbox-message":return jsonify(live_mail.original(scope,request.args.get("id")))
         if request.method=="GET" and action=="desk-records":
             with store.db() as con:return jsonify(desk_records.snapshot(con,scope))
         if request.method=="GET" and action=="workspace":
-            mailbox=supplier_delivery.account(scope)
-            return jsonify(**store.workspace(scope),supplierSender=mailbox.address if mailbox else "")
+            result = store.workspace(scope)
+            if shared_read:
+                with store.db() as con:
+                    result["sharedRecords"] = desk_records.snapshot(con,scope)["records"]
+            mailbox = None if shared_read else supplier_delivery.account(scope)
+            return jsonify(**result, supplierSender=mailbox.address if mailbox else "")
         if request.method=="GET" and action=="metrics":
             result=insights.records(scope)
-            if live:
+            if live or shared_read:
                 address=live_mail.account()
                 since=store.timestamp()-32*86_400_000
                 with store.db() as con:
@@ -116,7 +125,8 @@ def design_scenario():
         if request.method=="GET" and action=="shortages":
             return jsonify(checks=insights.shortage_checks(scope))
         if request.method=="GET" and action=="conversation":
-            return jsonify(mail.conversation(scope,request.args.get("inquiry","")))
+            mailbox = live_mail.account() if shared_read and scope == shared_scope else None
+            return jsonify(mail.conversation(scope,request.args.get("inquiry",""),mailbox=mailbox))
         if request.method=="GET" and action=="unlinked":
             return jsonify(messages=mail.pending(scope))
         if request.method=="GET" and action=="check":
@@ -180,14 +190,14 @@ def design_scenario():
             session=_sessions.get(token)
             if session is not None:
                 session["lastSeen"]=time.monotonic()
-                return snapshot(token,session)
+                return snapshot(token,session,shared_scope)
             started=store.authenticated(token) if live else store.sample_started()
         elif request.method == "GET":
             token = request.args.get("token", "")
             session = _sessions.get(token)
             if session is not None:
                 session["lastSeen"] = time.monotonic()
-                return snapshot(token, session)
+            return snapshot(token, session,shared_scope)
             started=store.authenticated(token)
         else:
             if len(_sessions) >= 256:
@@ -195,11 +205,11 @@ def design_scenario():
             token = secrets.token_urlsafe(24)
             started=store.start_space(token)
         now = time.monotonic()
-        session = {"startMono": now-(store.timestamp()-started)/1000, "startWall": started, "lastSeen": now, "events": {}, "stages": {}, "live": live}
+        session = {"startMono": now-(store.timestamp()-started)/1000, "startWall": started, "lastSeen": now, "events": {}, "stages": {}, "live": live, "includeSamples":live_config.publishes_demo_mailbox()}
         advance(session, now)
         _sessions[token] = session
         if _worker is None or not _worker.is_alive():
             _worker = threading.Thread(target=run_jobs, name="design-review-jobs", daemon=True)
             _worker.start()
         _lock.notify()
-        return snapshot(token, session)
+        return snapshot(token, session,shared_scope)

@@ -231,6 +231,42 @@ class Workbench(unittest.TestCase):
             self.assertEqual(403,self.client.get("/api/ui-demo?action=mailbox-messages",headers=headers).status_code)
             self.assertEqual(403,self.client.post("/api/ui-demo?action=send-supplier",headers=headers,json={}).status_code)
 
+    def test_shared_demo_adds_mail_to_samples_once_and_refreshes_in_the_same_session(self):
+        settings = {"QUOTE_MAIL_PROVIDER":"zoho-cn", "QUOTE_ZOHO_ADDRESS":ADDRESS,
+                    "QUOTE_PUBLIC_DEMO_MAILBOX":ADDRESS}
+        with patch.dict(os.environ, settings), patch("ui_demo.run_jobs"), patch.dict("ui_demo._sessions", clear=True):
+            project = store.create_project(self.scope, "Existing customer")
+            self.client.post("/login", data={"account":"demo@rematlanta.com"})
+            session = self.client.post("/api/ui-demo", json={}).get_json()
+            self.assertTrue(session["sharedDemo"])
+            headers = {"X-Prototype-Token":session["token"]}
+            def workspace():
+                return self.client.get("/api/ui-demo?action=workspace", headers=headers).get_json()
+            before = workspace()
+            self.assertIn(project, {p["id"] for p in before["projects"]})
+            self.assertIn("Casa Norte", {p["name"] for p in before["projects"]})
+            self.assertEqual([], before["imported"])
+            box = Inbox({10:message("<incremental@example.test>")})
+            live_mail.collect(self.scope,box)
+            queued, = workspace()["imported"]
+            self.assertTrue(queued["awaitingExtraction"])
+            self.extract()
+            live_mail.collect(self.scope,box)
+            after = workspace()
+            mail, = after["imported"]
+            self.assertEqual((queued["id"], "Kitchen request"), (mail["id"], mail["subject"]))
+            self.assertEqual(before["projects"], after["projects"])
+            refreshed = self.client.get("/api/ui-demo", query_string={"token":session["token"]}).get_json()
+            self.assertEqual(1, refreshed["inbox"]["counts"]["extracted"])
+            self.assertNotEqual(refreshed["mail"]["revision"],session["mail"]["revision"])
+            conversation = self.client.get("/api/ui-demo",query_string={"action":"conversation","inquiry":mail["id"]},headers=headers).get_json()
+            self.assertIn(SAMPLE, conversation["messages"][0]["body"])
+            self.assertEqual(403,self.client.post("/api/ui-demo?action=send-supplier",headers=headers,json={}).status_code)
+            self.assertEqual(404,self.client.get("/api/ui-demo?action=workspace",headers={"X-Prototype-Token":self.scope}).status_code)
+            with patch.dict(os.environ, {"QUOTE_PUBLIC_DEMO_MAILBOX":"different@example.test"}):
+                self.assertNotIn("inbox", self.client.get("/api/ui-demo",query_string={"token":session["token"]}).get_json())
+                self.assertEqual([],workspace()["imported"])
+
     def test_private_sign_in_ticket_is_single_use_and_expires(self):
         runner = app.test_cli_runner()
         with patch.dict(os.environ, {"QUOTE_MAIL_PROVIDER":"zoho-cn", "QUOTE_ZOHO_ADDRESS":ADDRESS}):

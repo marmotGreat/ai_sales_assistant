@@ -11,7 +11,7 @@
 <section class="scene" aria-label="AI Sales Agent"><h2 lang="en">AI Sales<br> <em>Agent.</em></h2></section>
 <section class="login"><form method="post" action="{{ request.path }}">
 <h1>Sign in to your workspace</h1>
-<p>{% if operator and samples %}Open your private sign-in link to access the sales workspace.{% elif operator %}Enter your workspace password.{% elif samples %}Explore sample inquiries and quotations with the demo account.{% else %}View current workspace data with the demo account.{% endif %}</p>
+<p>{% if operator and samples %}Open your private sign-in link to access the sales workspace.{% elif operator %}Enter your workspace password.{% elif published %}View sample inquiries and new messages from the demo mailbox.{% elif samples %}Explore sample inquiries and quotations with the demo account.{% else %}View current workspace data with the demo account.{% endif %}</p>
 <input type="hidden" name="next" value="{{ target }}">
 <label for="account">{{ "Account" if operator else "Demo account" }}</label><input id="account" name="account" type="email" autocomplete="username" value="{{ account }}" readonly>
 {% if operator %}<input type="hidden" name="ticket" value="">

@@ -14,7 +14,7 @@ from flask import abort
 from business import BY_ID, Invalid, integer
 import prototype_store as store
 import supplier_delivery
-from live_config import live_workspace
+from live_config import live_workspace, publishes_demo_mailbox
 from mail_providers import active_provider
 from prototype_intake import INQUIRY_EXAMPLES, workbook
 from quote_pdf import catalog_fields, line_amount, render_quote
@@ -54,7 +54,8 @@ def put(con,scope,mid,inquiry,direction,kind,sender,subject,body,*,stamp=None,re
 
 
 def ensure_root(con,scope,ident):
-    example=None if live_workspace() else INQUIRY_EXAMPLES["orders"].get(ident)
+    allow_examples = not live_workspace() or publishes_demo_mailbox()
+    example=INQUIRY_EXAMPLES["orders"].get(ident) if allow_examples else None
     example_body="\n".join(example[EXAMPLES[int(ident[2:])][1]]) if example else None
     found=con.execute("SELECT * FROM mail_items WHERE scope=? AND inquiry=? AND kind='original'",(scope,ident)).fetchone()
     if found:
@@ -68,7 +69,7 @@ def ensure_root(con,scope,ident):
         body="\n".join(d.get("text") or d["name"] for d in q["docs"])
     else:
         number=int(ident[2:]) if re.fullmatch(r"I-\d+",ident or "") else -1
-        if live_workspace() or number not in EXAMPLES:abort(404,description="Inquiry not found.")
+        if not allow_examples or number not in EXAMPLES:abort(404,description="Inquiry not found.")
         client,lang,qty=EXAMPLES[number];sender="customer-"+str(number)+"@customers.example"
         subject=client+" · "+{"en":"Equipment inquiry","es":"Solicitud de cotización","zh-CN":"设备询价","zh-TW":"設備詢價"}[lang]
         body={"en":f"Please quote {qty} work tables, model MET-WTH-2430, for {client}.","es":f"Necesitamos {qty} mesas modelo MET-WTH-2430 para {client}.","zh-CN":f"请为{client}报价，型号 MET-WTH-2430 的工作台共 {qty} 台。","zh-TW":f"請為{client}報價，型號 MET-WTH-2430 的工作檯共 {qty} 臺。"}[lang]
@@ -95,13 +96,13 @@ def view(row):
             "attachments":[{"filename":row["quote_id"]+".pdf","contentType":"application/pdf"}] if row["kind"]=="quote" and row["quote_id"] else []}
 
 
-def conversation(scope,ident):
+def conversation(scope,ident,*,mailbox=None):
     with store.db() as con:
         con.execute("BEGIN IMMEDIATE")
         root=ensure_root(con,scope,ident)
         rows=con.execute("SELECT * FROM mail_items WHERE scope=? AND inquiry=? ORDER BY stamp,rowid",(scope,ident))
         answers=con.execute("SELECT a.mid,a.sku,a.qty,a.excerpt FROM mail_answers a JOIN mail_items m ON m.scope=a.scope AND m.mid=a.mid WHERE m.scope=? AND m.inquiry=?",(scope,ident)).fetchall()
-        return {"mailbox":workspace_mailbox(),"root":root["mid"],"messages":[view(r) for r in rows],"answers":[dict(a) for a in answers]}
+        return {"mailbox":mailbox or workspace_mailbox(),"root":root["mid"],"messages":[view(r) for r in rows],"answers":[dict(a) for a in answers]}
 
 
 def pending(scope):

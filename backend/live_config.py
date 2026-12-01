@@ -14,6 +14,17 @@ def live_workspace():
     return private_mode() and not (has_request_context() and g.get("sample_viewer", False))
 
 
+def publishes_demo_mailbox():
+    from mail_providers import ZOHO_CN, active_provider
+    address = os.environ.get("QUOTE_PUBLIC_DEMO_MAILBOX", "").strip().casefold()
+    provider = active_provider()
+    return bool(private_mode() and address and provider == ZOHO_CN and provider.address.casefold() == address)
+
+
+def shared_demo_view():
+    return has_request_context() and g.get("sample_viewer", False) and publishes_demo_mailbox()
+
+
 def secret(name):
     path = os.environ.get(name + "_FILE")
     if path:

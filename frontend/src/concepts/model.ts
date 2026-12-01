@@ -64,7 +64,7 @@ export function hasIncomingSource(q: Inquiry) {
 export function presetIndex(id:string){return /^P-24\d\d$/.test(id)?(Number(id.slice(2))-2401)%3:-1;}
 export type LocalStock={qty:number|null;eta:string;unit:number;changed:number};
 export type Manufacturer={id:string;name:string};
-export type WorkspaceData={projects:Project[];assignments:Record<string,string>;imported:Inquiry[];stock:Record<string,LocalStock>;edits:Record<string,Record<string,unknown>>;history:Record<string,EventEntry[]>;manufacturers:Manufacturer[];productManufacturers:Record<string,string>;
+export type WorkspaceData={projects:Project[];assignments:Record<string,string>;imported:Inquiry[];stock:Record<string,LocalStock>;edits:Record<string,Record<string,unknown>>;history:Record<string,EventEntry[]>;manufacturers:Manufacturer[];productManufacturers:Record<string,string>;sharedRecords?:Record<string,Record<string,unknown>>;
   supplierSender?:string;supplierDeliveries?:Record<string,SupplierThread>;unresolvedSupplierMail?:{project:string;inquiry:string;messageId:string;from:string;to:string;subject:string}[];
   unresolvedCustomerMail?:{id:string;inquiry:string;to:string}[]};
 export const blankWorkspace=():WorkspaceData=>({projects:[],assignments:{},imported:[],stock:{},edits:{},history:{},manufacturers:[],productManufacturers:{}});
@@ -95,7 +95,7 @@ export type QuoteLine = CartRow & {unit:number;name?:string;description?:string;
 export type MailMessage={mid:string;inquiry:string|null;direction:"in"|"out";kind:"original"|"question"|"quote"|"reply";sender:string;subject:string;body:string;stamp:number;parent:string;method:string;docs:DocumentSource[];attachments?:{filename:string;contentType:string}[];snapshot:{id:string;version:number;total:number;recipient?:string;replyLanguage?:SourceLang;discount?:number;buyer?:Buyer|null;rows:QuoteLine[]}|null};
 export type ThreadData={root:string;mailbox:string;messages:MailMessage[];answers:{mid:string;sku:string;qty:number;excerpt:string}[]};
 export type Scenario = {token:string;start:number;stages:Record<string,Stage>;events:Record<string,Partial<Record<Stage,number>>>;mail?:{unlinked:number;revision:number;byInquiry:Record<string,{count:number;stamp:number}>};
-  live?:boolean;deepseek?:boolean;recordsVersion?:number;inbox?:{recognizedReplies?:number;address:string;intervalSeconds:number;busy:boolean;checked:number;error:string;total:number|null;unseen:number|null;counts:Record<string,number>}};
+  live?:boolean;sharedDemo?:boolean;includeSamples?:boolean;deepseek?:boolean;recordsVersion?:number;inbox?:{recognizedReplies?:number;address:string;intervalSeconds:number;busy:boolean;checked:number;error:string;total:number|null;unseen:number|null;counts:Record<string,number>}};
 export type EventEntry = {when:number; actor:string; action:"confirm"|"draft"|"send"|"layout"|"stock"|"assign"|"project"|"import"|"checkStart"|"checkRow"|"receive"|"link"|"message"|"answer"|"reviewFields"|"supplierInquiry"|"supplierSent"|"supplierReply"|"manufacturer"|"aiClassify"|"aiExtract"|"aiDraft"; before:string; after:string; source?:string};
 export type DemoQuote = { id:string; parent:string;projectId?:string;verification?:CheckBatch;buyer?:Buyer;order?:OrderDraft;needsCheck?:boolean;revisedFrom?:string; name:string; rows:QuoteLine[]; discount:number; total:number; created:number;generatedAt?:number; sent?:boolean;sentAt?:number;sentMethod?:string;version?:number;outgoing?:string;recipient?:string;sentLanguage?:SourceLang };
 export function quoteProjectId(quote: DemoQuote, assignments: WorkspaceData["assignments"]) {

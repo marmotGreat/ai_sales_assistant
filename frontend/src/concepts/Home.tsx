@@ -46,10 +46,10 @@ export function Home(){
     const state=intakeStatus(q,d.data,d.scenario);
     return <button key={q.id} className="lx-mail-row" data-inbox-inquiry={q.id} data-intake-status={state} onClick={()=>d.go("review",q.id)}>
       <span className={"lx-monogram tone-"+i%4}>{q.initials}</span>
-      <span className="lx-row-text"><b>{q.project}</b><small>{q.subject}</small></span>
+      <span className="lx-row-text"><b>{q.project||q.subject||q.sender}</b><small>{q.project?q.subject:q.sender}</small></span>
       <span className="lx-row-file">{q.attachments>0&&<><Paperclip size={13}/>{q.attachments}</>}</span>
       <span className={"lx-status status-"+state}><i/>{t(...intakeStatusText[state])}</span>
-      <time>{q.time}</time><ChevronRight size={15}/></button>;
+      <time dateTime={q.created?new Date(q.created).toISOString():undefined}>{q.time}</time><ChevronRight size={15}/></button>;
   }
   return <div className={"lx-home home-"+d.variant}>
     <div className="lx-page-head"><div>{!d.scenario?.live&&<div className="lx-eyebrow"><span className="lx-line"/>{d.variant==="queue"?t("Demo workspace","演示工作台","示範工作台","Espacio de demostración"):d.variant==="folio"?"PROJECT ARCHIVE":"WORKFLOW CONTROL"}</div>}<h1>{head}</h1><p>{d.variant==="queue"?t("Your inquiries, original sources and quotations in one place.","从待处理的询价开始，逐项核对原文、商品和报价。","從待處理的詢價開始，逐項核對原文、商品與報價。","Revisa tus consultas, sus fuentes y las cotizaciones."):d.variant==="folio"?t("Correspondence, drawings and quotations, filed by client.","按客户整理往来邮件、空间图纸与报价。","依客戶整理往來郵件、空間圖紙與報價。","Correspondencia, planos y cotizaciones por cliente."):t("Follow every inquiry from receipt to the customer reply.","查看询价从收件到回信的进展，找到等待人工处理的环节。","查看詢價從收件到回信的進展，找出等待人工處理的環節。","Sigue cada consulta desde su recepción hasta la respuesta.")}</p></div>

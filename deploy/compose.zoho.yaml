@@ -5,6 +5,7 @@ services:
       QUOTE_IMAP_ADDRESS: ""
       QUOTE_IMAP_PASSWORD_FILE: ""
       QUOTE_ZOHO_ADDRESS: ${QUOTE_ZOHO_ADDRESS:?Set the Zoho China mailbox address}
+      QUOTE_PUBLIC_DEMO_MAILBOX: ${QUOTE_PUBLIC_DEMO_MAILBOX:-}
       QUOTE_ZOHO_APP_PASSWORD_FILE: /run/secrets/zoho_app_password
       QUOTE_AI_PROVIDER: gpt
       QUOTE_DEEPSEEK_API_KEY_FILE: ""
