@@ -146,6 +146,8 @@ def authorize():
 def headers(resp):
     if request.path.startswith("/api/"):
         resp.headers["Cache-Control"] = "no-store"
+    elif live_config.private_mode() and request.endpoint == "frontend" and resp.mimetype == "text/html":
+        resp.headers["Cache-Control"] = "private, no-store"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     return resp
 

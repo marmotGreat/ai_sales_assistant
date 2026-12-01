@@ -1,11 +1,11 @@
 import { useState } from "react";
-import type { Locale, RoomStep, Screen, Variant } from "./model";
+import type { Locale, RoomStep, Screen } from "./model";
 
 export function orderEntry(value: string | null | undefined) {
   if(value==="tasks" || value==="needs" || value==="room" || value==="suppliers") return value;
 }
 export type OrderEntry = NonNullable<ReturnType<typeof orderEntry>>;
-export type Route = { variant: Variant | null; screen: Screen; locale: Locale; id: string; quote: string; pid: string; roomStep: RoomStep; entry?:OrderEntry; mail?:string; compose?:boolean };
+export type Route = { screen: Screen; locale: Locale; id: string; quote: string; pid: string; roomStep: RoomStep; entry?:OrderEntry; mail?:string; compose?:boolean };
 
 export function isModuleHome(route: Route) {
   switch (route.screen) {
@@ -28,8 +28,7 @@ export function routeProjectId(route: Route) {
 }
 
 export function routeSearch(route: Route) {
-  const p = new URLSearchParams();
-  if (route.variant) p.set("view", route.variant); else p.set("compare", "1");
+  const p = new URLSearchParams({view: "queue"});
   if (route.locale !== "en") p.set("lang", route.locale);
   if (route.screen !== "home") {
     p.set("screen", route.screen);
@@ -49,7 +48,7 @@ export function stepDepth(): number {
 }
 
 export function sameStep(a: Route, b: Route) {
-  if (a.variant !== b.variant || a.screen !== b.screen) return false;
+  if (a.screen !== b.screen) return false;
   if (a.screen === "tasks") return a.pid === b.pid && a.mail === b.mail;
   if (a.screen === "quotes") {
     if (!a.quote && !b.quote) return true;

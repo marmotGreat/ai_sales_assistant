@@ -3,7 +3,6 @@ import type { CartRow, FloorPlan, Piece, Room } from "../lib/model";
 
 export type Variant = "queue" | "folio" | "flow";
 export type RoomStep = "setup" | "layout";
-export const variants: Variant[] = ["queue", "folio", "flow"];
 export type Screen = "home" | "dashboard" | "shortages" | "projects" | "project" | "inbox" | "review" | "room" | "catalog" | "suppliers" | "quotes" | "logs" | "tasks" | "needs" | "order" | "options" | "verification";
 export const locales = ["en", "zh-CN", "zh-TW", "es"] as const;
 export type Locale = (typeof locales)[number];
@@ -13,11 +12,6 @@ export function useText() {
   const locale = useContext(LocaleContext);
   return (...labels: Text) => labels[locales.indexOf(locale)];
 }
-export const titles: Record<Variant, Text> = {
-  queue: ["Sales desk", "销售工作台", "銷售工作台", "Mesa de ventas"],
-  folio: ["Project folio", "项目案卷", "專案案卷", "Carpeta de proyectos"],
-  flow: ["Workflow board", "流程看板", "流程看板", "Tablero de flujo"],
-};
 export const labels: Record<Screen, Text> = {
   home: ["Workspace", "工作台", "工作台", "Espacio de trabajo"],
   dashboard:["Dashboard","数据看板","數據看板","Panel de indicadores"],

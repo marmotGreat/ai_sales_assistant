@@ -50,10 +50,11 @@ export function Dashboard(){
       inquiry:inquiryMap.has(m.inquiry)||["queued","extracted","inquiry","revision","review"].includes(m.state)?m.inquiry:undefined,inbox:true};
   }
   const inbound=records.inbound??[];
+  const inbox=d.scenario?.inbox;
   const recentMail=inbound.filter(m=>inWindow(m.processed)&&m.state!=="queued"&&
     (m.state==="extracted"||m.durationMs!=null||m.itemCount!=null));
-  const ready=d.scenario?.live?recentMail.map(m=>mailEntry(m)):stage("ready");
-  const received=d.scenario?.live?inbound.filter(m=>inWindow(m.received)).map(m=>mailEntry(m,m.received)):stage("received");
+  const ready=inbox?recentMail.map(m=>mailEntry(m)):stage("ready");
+  const received=inbox?inbound.filter(m=>inWindow(m.received)).map(m=>mailEntry(m,m.received)):stage("received");
   const parsed=d.workspace.imported.filter(q=>!q.floorPlan&&!q.triage&&!q.id.startsWith("U-M")&&inWindow(q.created));
   const reviews=records.reviews.filter(r=>inWindow(r.stamp)),scored=reviews.filter(r=>r.proposed!==null),correct=scored.filter(r=>r.proposed===r.confirmed);
   const unchanged=t("Accepted as extracted","原值正确","原值正確","Aceptado sin cambios"),corrected=t("Corrected","已纠正","已更正","Corregido"),supplied=t("Entered by operator","人工补全","人工補全","Completado manualmente");
@@ -85,13 +86,13 @@ export function Dashboard(){
     return <button className="lx-metric" data-metric={id} onClick={()=>section(title,entries)}><span>{icon}{title}<ArrowUpRight size={13}/></span><strong>{value}</strong><small>{caption}</small></button>;
   }
   const samples=t("samples","个样本","個樣本","muestras"),local=t("Local","本地","本機","Local"),demo=t("Demo","演示","示範","Demo"),batch=t("Inventory checks completed","已完成库存核验","已完成庫存核驗","Consultas de stock terminadas");
-  const inboxLabel=d.scenario?.live?t("Connected inbox","已接入邮箱","已連接信箱","Buzón conectado"):t("Demo inbox","演示收件","示範收件","Buzón demo");
-  const mailLoading=!!d.scenario?.live&&!loaded;
+  const inboxLabel=inbox?t("Connected inbox","已接入邮箱","已連接信箱","Buzón conectado"):t("Demo inbox","演示收件","示範收件","Buzón demo");
+  const mailLoading=!!inbox&&!loaded;
   const mailCount=(total:number)=>mailLoading?"…":count(total);
-  const emailWork={title:mailTitle,type:d.scenario?.live?t("Background","后台","背景","En segundo plano"):demo,rows:ready};
+  const emailWork={title:mailTitle,type:inbox?t("Background","后台","背景","En segundo plano"):demo,rows:ready};
   const quoteWork={title:t("Quotes prepared","已生成报价","已產生報價","Cotizaciones preparadas"),type:t("Drafts","草稿","草稿","Borradores"),rows:quoteEntries(quotes)};
   const operations=[
-    {title:t("Emails received","已收邮件","已收郵件","Correos recibidos"),type:d.scenario?.live?"163 IMAP":demo,rows:received},
+    {title:t("Emails received","已收邮件","已收郵件","Correos recibidos"),type:inbox?"IMAP":demo,rows:received},
     emailWork,
     {title:t("Manual imports parsed","粘贴与文件导入已解析","貼上與檔案匯入已解析","Importaciones procesadas"),type:local,rows:parsed.map(q=>inquiryEntry(q.id,date(q.created!)))},
     {title:batch,type:local,rows:complete.map(checkEntry)},
@@ -122,7 +123,7 @@ export function Dashboard(){
     {title:t("Awaiting project","待归属询价","待歸屬詢價","Por asignar"),entries:unassigned.map(q=>inquiryEntry(q.id))},
     {title:t("Stock needs attention","库存待确认","庫存待確認","Stock por revisar"),entries:stockIssues},
   ];
-  const sampleNote=d.scenario?.live?d.scenario.inbox?.address:t("Email processing is a demo replay. Imports and inventory checks use local records.","邮件 AI 为演示回放。导入、人工核对与库存核验取自本地记录。","郵件 AI 為示範重播。匯入、人工覆核與庫存核驗取自本機紀錄。","El correo de IA es una demo. Las importaciones, revisiones y consultas de stock usan registros locales.");
+  const sampleNote=inbox?inbox.address:t("Email processing is a demo replay. Imports and inventory checks use local records.","邮件 AI 为演示回放。导入、人工核对与库存核验取自本地记录。","郵件 AI 為示範重播。匯入、人工覆核與庫存核驗取自本機紀錄。","El correo de IA es una demo. Las importaciones, revisiones y consultas de stock usan registros locales.");
   return <div className="lx-dashboard"><header className="lx-db-heading"><div><h1>{t(...labels.dashboard)}</h1><p>{new Intl.DateTimeFormat(d.locale,{year:"numeric",month:"long",day:"numeric",weekday:"long"}).format(now)}</p></div><div className="lx-period" aria-label={t("Reporting period","统计周期","統計週期","Período")}>{[1,7,30].map(n=><button key={n} data-period={n} aria-pressed={n===days} onClick={()=>{setDays(n);show(null)}}>{n===1?t("Today","今天","今天","Hoy"):n+" "+t("days","天","天","días")}</button>)}</div></header>
   {err&&<div role="alert" className="lx-error">{err}<button onClick={()=>setRetry(n=>n+1)}>{t("Retry","重试","重試","Reintentar")}</button></div>}
   <div className="lx-db-metrics">

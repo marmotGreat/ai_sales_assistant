@@ -114,4 +114,5 @@ def sign_out():
     check_origin()
     response = redirect(url_for("workspace_login.sign_in", operator=False), 303)
     response.delete_cookie(COOKIE, secure=True, httponly=True, samesite="Lax", path="/")
+    response.headers["Cache-Control"] = "no-store"
     return response

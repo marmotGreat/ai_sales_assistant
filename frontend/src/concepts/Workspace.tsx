@@ -4,7 +4,7 @@ import { hasGeneratedManualSubject } from "./manualQuotationTitle";
 import { type CartRow, type Catalog, type Product, uid } from "../lib/model";
 import { DeskContext } from "./context";
 import { isModuleHome, isOrderStep, orderEntry, previousStep, routeProjectId, routeSearch, sameStep, stepDepth, type Route } from "./stepHistory";
-import { Gallery, Shell } from "./Shell";
+import { Shell } from "./Shell";
 import { Home } from "./Home";
 import { LoadingState } from "./LoadingState";
 import { TaskList } from "./TaskList";
@@ -24,15 +24,15 @@ import { SupplierSummaryPage } from "./SupplierSummaryPage";
 import { ShortagesPage } from "./ShortagesPage";
 import { migrateSupplierMail, restoreSupplierDeliveries } from "./supplierMail";
 import { useServerRecords, withSharedRecords } from "./useServerRecords";
-import { blankWorkspace, disposition, hasIncomingSource, inquiries, labels, locales, LocaleContext, quoteProjectId, seedUser, tableSku, useText, variants, visible, type CheckBatch, type DemoQuote, type Locale, type RoomStep, type Scenario, type Screen, type SourceFocus, type UserData, type Variant, type WorkspaceData } from "./model";
+import { blankWorkspace, disposition, hasIncomingSource, inquiries, labels, locales, LocaleContext, quoteProjectId, seedUser, tableSku, useText, visible, type CheckBatch, type DemoQuote, type Locale, type RoomStep, type Scenario, type Screen, type SourceFocus, type UserData, type Variant, type WorkspaceData } from "./model";
 import { quoteReply } from "./quoteReply";
 
-const start:Route={variant:"queue",screen:"home",locale:"en",id:"I-2401",quote:"",pid:"P-2401",roomStep:"setup"};
-function routeFromUrl():Route{
-  const p=new URLSearchParams(location.search),v=p.get("view") as Variant,s=p.get("screen") as Screen,l=p.get("lang") as Locale;
+const start:Route={screen:"home",locale:"en",id:"I-2401",quote:"",pid:"P-2401",roomStep:"setup"};
+function routeFromUrl(p:URLSearchParams):Route{
+  const s=p.get("screen") as Screen,l=p.get("lang") as Locale;
   const screen=s==="options"&&location.hash==="#supplier-inquiries"?"verification":s==="review"?"project":s&&Object.hasOwn(labels,s)?s:start.screen;
   const step=p.get("step"),quote=p.get("quote")||"";
-  return {variant:variants.includes(v)?v:p.get("compare")==="1"?null:start.variant,screen,locale:locales.includes(l)?l:start.locale,id:(s==="tasks"?p.get("status"):p.get("id"))||"",pid:p.get("project")||"",quote,roomStep:step==="layout"&&p.get("project")?"layout":"setup",
+  return {screen,locale:locales.includes(l)?l:start.locale,id:(s==="tasks"?p.get("status"):p.get("id"))||"",pid:p.get("project")||"",quote,roomStep:step==="layout"&&p.get("project")?"layout":"setup",
     compose:screen==="quotes"&&!!quote&&history.state?.lxGeneratedQuote===quote,
     mail:screen==="tasks"||screen==="order"?p.get("mail")||undefined:undefined,entry:orderEntry(p.get("entry"))};
 }
@@ -42,12 +42,18 @@ export default function Workspace(){
   const activeRoute=useRef(start);
   useEffect(()=>{
     const read=()=>{
-      const route=routeFromUrl();
+      const params=new URLSearchParams(location.search);
+      const route=routeFromUrl(params);
+      params.delete("compare");
+      params.set("view","queue");
       if(selectedLocale.current && route.locale!==selectedLocale.current){
         route.locale=selectedLocale.current;
-        history.replaceState(history.state,"",location.pathname+routeSearch(route)+location.hash);
+        params.set("lang",route.locale);
       }
-      if(history.state?.lxDeskDepth===undefined)history.replaceState({...history.state,lxDeskDepth:0},"");
+      const search="?"+params.toString();
+      if(search!==location.search || history.state?.lxDeskDepth===undefined){
+        history.replaceState({...history.state,lxDeskDepth:stepDepth()},"",location.pathname+search+location.hash);
+      }
       selectedLocale.current=route.locale;activeRoute.current=route;setR(route);init(true);
     };
     read();addEventListener("popstate",read);return ()=>removeEventListener("popstate",read);
@@ -78,7 +84,7 @@ export default function Workspace(){
     selectedLocale.current=next.locale;activeRoute.current=next;setR(next);
     if(!same)window.scrollTo(0,0);
   }
-  return <LocaleContext.Provider value={r.locale}><div className="studio" lang={r.locale}>{!initialized?<LoadingState className="lx-loading"/>:!r.variant?<Gallery lang={r.locale} setLang={locale=>nav({locale})} enter={(variant,screen="home")=>nav({variant,screen,id:"",pid:"",roomStep:"setup",quote:""})}/>:<Desk key={r.variant} variant={r.variant} r={r} nav={nav}/>}</div></LocaleContext.Provider>
+  return <LocaleContext.Provider value={r.locale}><div className="studio" lang={r.locale}>{initialized?<Desk variant="queue" r={r} nav={nav}/>:<LoadingState className="lx-loading"/>}</div></LocaleContext.Provider>
 }
 function seeded(c:Catalog):UserData{
   const next=seedUser();
@@ -281,7 +287,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
   }
   const intake=<NeedsPage key={(selectedProject?.id||"")+r.id} projectId={selectedProject?.id}
     openLakeside={!scenario?.live&&r.screen==="needs"&&r.id==="lakeside"}/>;
-  return <DeskContext.Provider value={{variant,locale:r.locale,screen:r.screen,moduleHome:isModuleHome(r),orderEntry:filingMail?"tasks":activeOrderEntry,current,list,catalog,scenario,data:displayData,setData,error,reload:()=>{setError("");setRetry(x=>x+1)},focus,setFocus:focusSource,go,back,createQuote,activeQuote:r.quote,openQuote,announce:setToast,workspace:work,project,openProject,openRoom,api,quoteFile,recordSupplierInquiry,refresh,intake:(mode,pid)=>setDialog({mode,pid}),addRows}}><Shell setLang={locale=>nav({locale})} compare={()=>nav({variant:null,screen:"home",quote:""})}>
+return <DeskContext.Provider value={{variant,locale:r.locale,screen:r.screen,moduleHome:isModuleHome(r),orderEntry:filingMail?"tasks":activeOrderEntry,current,list,catalog,scenario,data:displayData,setData,error,reload:()=>{setError("");setRetry(x=>x+1)},focus,setFocus:focusSource,go,back,createQuote,activeQuote:r.quote,openQuote,announce:setToast,workspace:work,project,openProject,openRoom,api,quoteFile,recordSupplierInquiry,refresh,intake:(mode,pid)=>setDialog({mode,pid}),addRows}}><Shell setLang={locale=>nav({locale})}>
     {(records.error||records.conflict)&&<div className="lx-error" role="alert">{records.error||"当前修改与服务器版本冲突。"}
       {records.conflict&&<><button onClick={()=>void records.resolve(false)}>采用服务器版本</button><button onClick={()=>void records.resolve(true)}>保留我的修改</button></>}</div>}
     {!loaded?(error?null:<LoadingState className="lx-loading"/>)
