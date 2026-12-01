@@ -1,4 +1,4 @@
-import { ArrowRight, Bot, Frame, LogOut, Shapes } from "lucide-react";
+import { ArrowRight, Frame, LogOut, Shapes } from "lucide-react";
 import { useState } from "react";
 import { labels, titles, useText, variants, type Locale, type Screen, type Variant } from "./model";
 import { Language } from "./Language";
@@ -8,7 +8,7 @@ import { StepBack } from "./StepBack";
 import { readyMadeRooms } from "../lib/readyMadeRooms";
 import { extent } from "../lib/model";
 
-export function Brand(){return <span className="lx-brand"><Bot aria-hidden="true"/><b>AI<span> Sales Agent</span></b></span>}
+export function Brand(){return <span className="lx-brand"><img src="/nineclaw-logo.webp" alt="NineClaw" width="36" height="36"/><b>AI<span> Sales Agent</span></b></span>}
 export function Drawing({index=0,detail=false,furnished=true}:{index?:number;detail?:boolean;furnished?:boolean}){
   const {catalog}=useDesk();
   const p=readyMadeRooms[index%3], w=p.widthFt*12,h=p.depthFt*12;
@@ -36,7 +36,7 @@ export function Shell({ children, setLang, compare }: {
 
   return <div className={"lx-shell lx-" + d.variant + " lx-page-" + d.screen}>
     <header className="lx-top">
-      <button className="lx-logo-button" aria-label={"AI Sales Agent · " + t(...labels.home)} onClick={() => d.go("home")}><Brand/></button>
+      <button className="lx-logo-button" aria-label={"NineClaw · AI Sales Agent · " + t(...labels.home)} onClick={() => d.go("home")}><Brand/></button>
       <WorkspaceNavigation/>
       <div className="lx-top-tools">
         {d.scenario && !d.scenario.live && <button className="lx-compare-designs" onClick={compare} aria-label={compareLabel} title={compareLabel}><Shapes size={16}/></button>}

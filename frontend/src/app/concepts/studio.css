@@ -38,7 +38,7 @@
 .lx-eyebrow,.lx-hstack,.lx-sync,.lx-top-tools,.lx-artbar>div,.lx-pane-head>span,.lx-checks small,.lx-text-btn,.lx-small-head>span{display:flex;align-items:center;gap:8px}
 .lx-line{height:1px;width:23px;background:currentColor;display:inline-block}
 .lx-brand{display:inline-flex;align-items:center;gap:10px;white-space:nowrap;line-height:1;color:#161616}
-.lx-brand>svg{width:31px;height:31px}.lx-brand b{font:700 24px/1 var(--sans);letter-spacing:-1.7px}.lx-brand b>span{font-weight:440}
+.lx-brand>img{display:block;flex:none}.lx-brand b{font:700 24px/1 var(--sans);letter-spacing:-1.7px}.lx-brand b>span{font-weight:440}
 .studio .lx-logo-button{background:transparent;border:0;padding:0;min-height:0;justify-content:start}
 .studio .lx-logo-button:hover{background:transparent}
 .lx-shell { min-height: 100vh; min-width: 0; }
@@ -316,7 +316,7 @@
 @media(min-width:1700px){.lx-home,.lx-tool-page,.lx-review,.lx-room{padding-top:44px}.lx-mail-row{min-height:62px!important}}
 @media(max-width:1180px){.lx-home,.lx-tool-page,.lx-review,.lx-room{padding:25px 20px 42px}.lx-home-columns{grid-template-columns:minmax(0,1fr) 203px;gap:18px}.lx-editor-grid{grid-template-columns:150px minmax(0,1fr) 165px}.lx-palette,.lx-inspector{padding:11px 8px}.lx-artbar{padding-inline:4px}.lx-card-links{gap:5px}.lx-card-links button{padding-inline:7px}}
 @media(max-width:1000px){.lx-flow :is(.lx-home,.lx-tool-page,.lx-review,.lx-room),.lx-folio :is(.lx-home,.lx-tool-page,.lx-review,.lx-room){padding-inline:20px}.lx-gallery{padding-inline:20px}.lx-gallery .lx-card-links{align-items:stretch;flex-direction:column}.lx-tools-grid{gap:15px}}
-@media(max-width:760px){.lx-brand>svg{width:24px;height:24px}.lx-brand b{font-size:20px}
+@media(max-width:760px){.lx-brand>img{width:28px;height:28px}.lx-brand b{font-size:20px}
   .lx-home,.lx-room,.lx-review,.lx-tool-page,.lx-folio :is(.lx-home,.lx-room,.lx-review,.lx-tool-page),.lx-flow :is(.lx-home,.lx-room,.lx-review,.lx-tool-page){padding:21px 14px 34px}.lx-page-head,.lx-room-head,.lx-review-head{align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:15px}.lx-page-head>button{min-height:28px;padding:4px 8px}.lx-page-head h1,.lx-room-head h1{margin:7px 0}.lx-page-head p{font-size:13px}
   .lx-meters{gap:8px;margin-bottom:20px}.studio .lx-meter{padding:11px 13px;min-height:85px}.lx-meter-label{font-size:12px}.lx-meter-value b{font-size:37px}.lx-meter-value>span{height:24px;width:24px}.lx-meter-value>span svg{width:15px}
   .lx-home-columns,.lx-tools-grid,.lx-log-grid{grid-template-columns:minmax(0,1fr);gap:17px}.lx-home-aside{border-top:1px solid var(--line);padding-top:12px}.lx-home-aside .lx-room-card{max-width:340px}.lx-project-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.lx-kanban{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.lx-lane{padding:6px;min-height:120px}
