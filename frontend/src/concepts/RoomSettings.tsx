@@ -1,6 +1,6 @@
 import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
-import { usd, entranceWidth, fitEntrance, horizontalWall, wallLength, type Entrance, type Room } from "../lib/model";
-import { getRoomTemplate, readyMadeRooms, templateRoom, type ReadyMadeRoom } from "../lib/readyMadeRooms";
+import { entranceWidth, fitEntrance, horizontalWall, wallLength, type Entrance, type Room } from "../lib/model";
+import { getRoomTemplate, readyMadeRooms, presetPriceLabel, templateRoom, type ReadyMadeRoom } from "../lib/readyMadeRooms";
 import { seatsIn } from "../lib/diningFurniture";
 import { useText } from "./model";
 import { useDesk } from "./context";
@@ -47,7 +47,7 @@ type Props = {
 };
 export default function RoomSettings({ formId, room, preview, names, onMode, onResize, onEntrance, onNext }: Props) {
   const t = useText();
-  const { locale } = useDesk();
+  const { locale, catalog } = useDesk();
   const { door, position } = preview ?? fitEntrance(room, room.door, room.position);
   const wallNames: Record<string, string> = {
     top: t("Top wall", "上墙", "上牆", "Pared superior"),
@@ -71,7 +71,7 @@ export default function RoomSettings({ formId, room, preview, names, onMode, onR
         </button>
         {readyMadeRooms.map((p, i) => <button type="button" key={p.id} data-room={p.id} aria-pressed={chosen?.id === p.id}
           onClick={e => { e.currentTarget.form?.reset(); onMode(p); }}>
-          <b>{names[i]}</b><small>{p.widthFt} × {p.depthFt} ft · {seatsIn(templateRoom(p))} {t("seats", "座", "座", "plazas")}</small><small>{usd(p.mockBaseCents)} · Mock data</small>
+          <b>{names[i]}</b><small>{p.widthFt} × {p.depthFt} ft · {seatsIn(templateRoom(p))} {t("seats", "座", "座", "plazas")}</small><small>{presetPriceLabel(p,catalog)} · {t("Standard finishes","标准配置","標準配置","Acabados estándar")}</small>
         </button>)}
       </div>
     </fieldset>

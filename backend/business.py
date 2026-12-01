@@ -6,11 +6,12 @@ import math
 from pathlib import Path
 import re
 import unicodedata
-from product_catalog import load_catalog
+from product_catalog import load_catalog, load_room_materials
 
 DATA = Path(__file__).resolve().parent / "data"
 PRODUCTS = load_catalog()
-BY_ID = {p["id"]: p for p in PRODUCTS}
+ROOM_MATERIALS = load_room_materials()
+BY_ID = {p["id"]: p for p in [*PRODUCTS, *ROOM_MATERIALS]}
 BY_SKU = defaultdict(list)
 FURNITURE = json.loads((DATA.parents[1] / "shared" / "dining-furniture.json").read_text(encoding="utf-8"))
 for product in PRODUCTS:

@@ -1,6 +1,6 @@
 import definitions from "../../../shared/room-presets.json";
-import type { FloorPlan, Piece, Room } from "./model";
-import { furnitureType } from "./diningFurniture";
+import { usd, type Catalog, type FloorPlan, type Piece, type Room } from "./model";
+import { furnitureBill, furnitureType } from "./diningFurniture";
 
 export type RoomTemplate = keyof typeof definitions;
 export const readyMadeRooms = (Object.keys(definitions) as RoomTemplate[]).map(id => ({ id, ...definitions[id] }));
@@ -38,6 +38,24 @@ export function templateFurniture(preset: ReadyMadeRoom): Piece[] {
 
 export function templateItems(preset: ReadyMadeRoom): Piece[] {
   return preset.items.map((item, i) => ({ ...item, key: "preset-" + preset.id + "-" + (i + 1), rotation: 0 }));
+}
+
+export function presetSubtotal(preset: ReadyMadeRoom, catalog: Catalog): number | null {
+  const rows = [...furnitureBill(templateFurniture(preset)), ...preset.items.map(p => ({product:p.product, qty:1}))];
+  if (rows.some(row => !catalog[row.product])) return null;
+  return rows.reduce((sum, row) => sum + catalog[row.product].priceCents * row.qty, 0);
+}
+
+export function presetPriceLabel(preset: ReadyMadeRoom, catalog: Catalog) {
+  const cents=presetSubtotal(preset,catalog);
+  return cents===null ? "—" : usd(cents);
+}
+
+// Compare the same placement fields the room-order API uses for its order identity.
+export function drawingKey({room,items}:FloorPlan) {
+  const placements=(pieces:Piece[])=>pieces.map(p=>[p.key,p.product,p.x,p.y,p.rotation]);
+  return JSON.stringify([room.width,room.depth,room.door,room.position,room.template,room.priceSource,
+    placements(room.furniture??[]),placements(items)]);
 }
 
 // The previous release cached the starter equipment on selection. Only upgrade an exact, unsaved starter.

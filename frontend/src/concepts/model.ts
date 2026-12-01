@@ -105,7 +105,7 @@ export function quoteProjectId(quote: DemoQuote, assignments: WorkspaceData["ass
 export type SavedRoom = {name:string;projectId?:string;room:Room;items:Piece[];when:number};
 export type Buyer = "restaurant" | "contractor" | "group" | "dealer";
 export type OrderLine = CartRow & {key:string;requested:string};
-export type OrderDraft = {buyer:Buyer;cart:OrderLine[];discountOverride?:number;quoteId?:string};
+export type OrderDraft = {buyer:Buyer;cart:OrderLine[];roomMaterialsIncluded?:boolean;discountOverride?:number;quoteId?:string};
 export type SupplierMail = {to:string;subject:string;body:string;sentAt?:number;itemLanguage?:Locale;itemFormat?:"description";subjectFormat?:"short"};
 export type SupplierLine = {product:string;needed:number;onHand:number};
 export type SupplierAnswer = {available:number|null;ship:string;eta:string;evidence:string;reviewed:boolean};

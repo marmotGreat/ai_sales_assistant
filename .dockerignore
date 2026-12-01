@@ -6,6 +6,9 @@
 !backend/requirements.txt
 !backend/data/
 !backend/data/catalog.json
+!backend/templates/
+!backend/templates/workspace_login.html
+!backend/templates/restaurant.webp
 !shared/
 !shared/*.json
 !shared/*.mjs

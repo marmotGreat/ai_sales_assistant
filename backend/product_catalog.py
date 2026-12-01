@@ -56,5 +56,48 @@ def load_catalog(database=None, seed=DATA / "catalog.json"):
         db.close()
 
 
+def load_room_materials(database=None):
+    """Import the separately priced demo finishes without changing any PDF catalog rows."""
+    database = Path(database or os.environ.get("QUOTE_PROTOTYPE_DB") or DATA / "ui-prototypes.sqlite3")
+    database.parent.mkdir(parents=True, exist_ok=True)
+    seed = DATA.parents[1] / "shared" / "room-materials.json"
+    source = seed.read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    db = sqlite3.connect(database, timeout=15)
+    try:
+        db.executescript(SCHEMA + """
+            CREATE TABLE IF NOT EXISTS room_material_options(
+                sku TEXT PRIMARY KEY, family TEXT NOT NULL, position INTEGER NOT NULL,
+                family_names TEXT NOT NULL, finish_names TEXT NOT NULL, swatch TEXT NOT NULL,
+                price_cents INTEGER NOT NULL CHECK(price_cents > 0)
+            );
+        """)
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT sha256 FROM catalog_imports WHERE source=?", (seed.name,)).fetchone() != (digest,):
+                data = json.loads(source)
+                for family, group in data["families"].items():
+                    for position, (code, cents) in enumerate(group["prices"].items()):
+                        finish = data["finishes"][code]
+                        db.execute("""INSERT INTO room_material_options VALUES (?,?,?,?,?,?,?)
+                            ON CONFLICT(sku) DO UPDATE SET position=excluded.position, family_names=excluded.family_names,
+                            finish_names=excluded.finish_names, swatch=excluded.swatch, price_cents=excluded.price_cents""",
+                            (f"{family}-{code}", family, position, json.dumps(group["names"], ensure_ascii=False),
+                             json.dumps(finish["names"], ensure_ascii=False), finish["swatch"], cents))
+                db.execute("INSERT OR REPLACE INTO catalog_imports VALUES (?,?,?)", (seed.name, digest, int(time()*1000)))
+            products = []
+            for sku, family, position, names, finishes, swatch, cents in db.execute(
+                "SELECT sku,family,position,family_names,finish_names,swatch,price_cents FROM room_material_options ORDER BY rowid"
+            ):
+                names, finishes = json.loads(names), json.loads(finishes)
+                products.append({"id": sku, "sku": sku, "name": names[0], "detail": finishes[0],
+                    "category": "Room furnishings", "priceCents": cents, "priceBasis": "demo",
+                    "placeable": False, "widthIn": None, "depthIn": None, "heightIn": None,
+                    "roomMaterial": {"family": family, "position": position, "names": names, "finishes": finishes, "swatch": swatch}})
+            return products
+    finally:
+        db.close()
+
+
 def listing(products):
     return [{k: v for k, v in product.items() if k not in ("printedPage", "pdfPage")} for product in products]

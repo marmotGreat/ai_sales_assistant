@@ -1,10 +1,10 @@
 {
-  "booth-single": {"shape":"booth","widthIn":24,"depthIn":48,"seats":2,"names":["Single booth","单面卡座","單面卡座","Banco sencillo"]},
-  "booth-double": {"shape":"booth","widthIn":42,"depthIn":48,"seats":4,"names":["Double booth","双面卡座","雙面卡座","Banco doble"]},
-  "booth-table": {"shape":"booth-table","widthIn":30,"depthIn":48,"seats":0,"names":["Booth table","卡座餐桌","卡座餐桌","Mesa para bancos"]},
-  "table-two": {"shape":"dining","widthIn":30,"depthIn":62,"seats":2,"names":["Table for two","双人餐桌椅","雙人餐桌椅","Mesa para dos"]},
-  "table-four": {"shape":"dining","widthIn":48,"depthIn":64,"seats":4,"names":["Table for four","四人餐桌椅","四人餐桌椅","Mesa para cuatro"]},
-  "bar-round": {"shape":"round","widthIn":52,"depthIn":52,"seats":3,"names":["Round high-top & stools","三人圆形吧桌","三人圓形吧桌","Mesa alta redonda"]},
-  "bar-four": {"shape":"bar","widthIn":48,"depthIn":66,"seats":4,"names":["High-top & four stools","四人吧桌椅","四人吧桌椅","Mesa alta para cuatro"]},
-  "chair": {"shape":"chair","widthIn":18,"depthIn":18,"seats":1,"names":["Dining chair","独立餐椅","獨立餐椅","Silla de comedor"]}
+  "booth-single": {"shape":"booth","widthIn":24,"depthIn":48,"seats":2,"names":["Single booth","单面卡座","單面卡座","Banco sencillo"],"materials":{"LX-BS-PEB":1}},
+  "booth-double": {"shape":"booth","widthIn":42,"depthIn":48,"seats":4,"names":["Double booth","双面卡座","雙面卡座","Banco doble"],"materials":{"LX-BD-PEB":1}},
+  "booth-table": {"shape":"booth-table","widthIn":30,"depthIn":48,"seats":0,"names":["Booth table","卡座餐桌","卡座餐桌","Mesa para bancos"],"materials":{"LX-TR-SND":1,"LX-BL-GRA":1}},
+  "table-two": {"shape":"dining","widthIn":30,"depthIn":62,"seats":2,"names":["Table for two","双人餐桌椅","雙人餐桌椅","Mesa para dos"],"materials":{"LX-TS-SND":1,"LX-BL-GRA":1,"LX-CH-BCH":2}},
+  "table-four": {"shape":"dining","widthIn":48,"depthIn":64,"seats":4,"names":["Table for four","四人餐桌椅","四人餐桌椅","Mesa para cuatro"],"materials":{"LX-TR-SND":1,"LX-BL-GRA":1,"LX-CH-BCH":4}},
+  "bar-round": {"shape":"round","widthIn":52,"depthIn":52,"seats":3,"names":["Round high-top & stools","三人圆形吧桌","三人圓形吧桌","Mesa alta redonda"],"materials":{"LX-TO-SND":1,"LX-BH-GRA":1,"LX-ST-SLT":3}},
+  "bar-four": {"shape":"bar","widthIn":48,"depthIn":66,"seats":4,"names":["High-top & four stools","四人吧桌椅","四人吧桌椅","Mesa alta para cuatro"],"materials":{"LX-TR-SND":1,"LX-BH-GRA":1,"LX-ST-SLT":4}},
+  "chair": {"shape":"chair","widthIn":18,"depthIn":18,"seats":1,"names":["Dining chair","独立餐椅","獨立餐椅","Silla de comedor"],"materials":{"LX-CH-BCH":1}}
 }

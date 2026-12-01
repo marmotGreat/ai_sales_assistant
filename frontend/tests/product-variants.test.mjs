@@ -9,7 +9,7 @@ const load = jiti(import.meta.url, {
   transform:options=>transform({...options,ts:options.ts||options.filename.endsWith(".tsx")}),
 });
 const {catalogVariants, variantLabel} = load("../src/lib/productVariants.ts");
-const {blankOrder, orderFromLayout, orderFromQuote, rateFor, quoteTotal} = load("../src/concepts/ordering.ts");
+const {blankOrder, carryRoomFinishes, withLayoutMaterials, orderFromLayout, orderFromQuote, rateFor, quoteTotal} = load("../src/concepts/ordering.ts");
 const products = JSON.parse(readFileSync(new URL("../../backend/data/catalog.json",import.meta.url),"utf8"));
 const catalog = Object.fromEntries(products.map(p=>[p.id,p]));
 const choices = id => catalogVariants(catalog[id],catalog);
@@ -58,11 +58,34 @@ test("new families are discovered from the supplied catalog", () => {
 test("new room orders share intake's buyer discount and keep the selected equipment quantities", () => {
   const product="MET-WTH-2430";
   const roomOrder=orderFromLayout({room:{furniture:[{product:"chair"}]},items:[{product},{product}]});
-  assert.deepEqual(roomOrder.cart,[{key:product,requested:product,product,qty:2}]);
+  assert.deepEqual(roomOrder.cart,[{key:"LX-CH-BCH",requested:"LX-CH-BCH",product:"LX-CH-BCH",qty:1},
+    {key:product,requested:product,product,qty:2}]);
   assert.equal(roomOrder.buyer,blankOrder().buyer);
   assert.equal(rateFor(roomOrder),10);
-  assert.equal(quoteTotal([{...roomOrder.cart[0],unit:54400}],rateFor(roomOrder)),97920);
+  assert.equal(quoteTotal([{...roomOrder.cart[1],unit:54400}],rateFor(roomOrder)),97920);
   assert.equal(rateFor({...roomOrder,buyer:"dealer"}),30);
+});
+
+test("all room presets expand to priced materials, and edited rooms retain finishes at their new quantities", () => {
+  const {readyMadeRooms, templateRoom, templateItems, presetSubtotal}=load("../src/lib/readyMadeRooms.ts");
+  const {families}=JSON.parse(readFileSync(new URL("../../shared/room-materials.json",import.meta.url),"utf8"));
+  const materials=Object.entries(families).flatMap(([family,{prices}])=>Object.entries(prices).map(([code,priceCents])=>
+    [family+"-"+code,{roomMaterial:{family},priceCents}]));
+  const all={...catalog,...Object.fromEntries(materials)};
+  for(const preset of readyMadeRooms){
+    const plan={room:templateRoom(preset),items:templateItems(preset)};
+    const draft=orderFromLayout(plan), chairs=draft.cart.find(r=>r.product==="LX-CH-BCH");
+    assert.equal(chairs.qty,preset.tableRows.length*preset.tableColumns.length*4);
+    assert.deepEqual(presetSubtotal(preset,all),draft.cart.reduce((n,r)=>n+all[r.product].priceCents*r.qty,0));
+    const previous={...draft,cart:draft.cart.map(r=>r===chairs?{...r,product:"LX-CH-OAT"}:r)};
+    const more=orderFromLayout({...plan,room:{...plan.room,furniture:[...plan.room.furniture,{product:"chair"}]}});
+    const selected=carryRoomFinishes(more,previous,all).cart.find(r=>r.requested==="LX-CH-BCH");
+    assert.equal(selected.product,"LX-CH-OAT");assert.equal(selected.qty,chairs.qty+1);
+    const old={buyer:"dealer",cart:draft.cart.filter(r=>!all[r.product].roomMaterial)};
+    assert.deepEqual(withLayoutMaterials(old,plan).cart.map(r=>r.key).sort(),draft.cart.map(r=>r.key).sort());
+    assert.equal(withLayoutMaterials({...previous,cart:[]},plan).cart.length,0);
+  }
+  assert.equal(presetSubtotal(readyMadeRooms[0],all),595700);
 });
 
 test("reopening an existing full-price or negotiated quotation retains its saved discount", () => {

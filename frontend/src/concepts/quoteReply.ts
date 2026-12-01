@@ -7,7 +7,10 @@ export function quoteBreakdown(quote: DemoQuote, lang: SourceLang, catalog: Cata
   const lines = quote.rows.map(row => {
     const product = catalog[row.product];
     const netUnit = lineNet(row.unit, 1, quote.discount);
-    return {...row, name:row.name || product?.name || "", description:row.description ?? product?.detail ?? "",
+    const material = product?.roomMaterial, index = ["en","zh-CN","zh-TW","es"].indexOf(lang);
+    const name = material && (!row.name || row.name===product.name) ? material.names[index] : row.name || product?.name || "";
+    const description = material && (!row.description || row.description===product.detail) ? material.finishes[index] : row.description ?? product?.detail ?? "";
+    return {...row, name, description,
       modelId:row.modelId || product?.sku || row.product, category:row.category ?? product?.category ?? "",
       gross:row.unit * row.qty, netUnit, net:netUnit * row.qty};
   });

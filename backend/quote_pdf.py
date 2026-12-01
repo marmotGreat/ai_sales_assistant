@@ -151,8 +151,13 @@ def render_quote(snapshot, *, internal_preview=False):
         category = r["category"]
         categories[category] = categories.get(category, 0) + net
         text = []
+        material = BY_ID.get(r["product"], {}).get("roomMaterial")
         for key in text_keys:
             value = r[key] or "—"
+            if material and key in ("name", "description"):
+                labels = material["names" if key == "name" else "finishes"]
+                if value == labels[0]:
+                    value = labels[language_index]
             if key == "name" and not internal_preview and language_index and value in TITLES:
                 value = TITLES[value][language_index - 1]
             style = cjk_item_style if any("\u3000" <= ch <= "\ufaff" for ch in value) else item_style
@@ -204,6 +209,11 @@ def render_quote(snapshot, *, internal_preview=False):
         ("LINEABOVE", (0,2), (-1,2), .8, INK), ("TOPPADDING", (0,0), (-1,-1), 6),
         ("BOTTOMPADDING", (0,0), (-1,-1), 6), ("TOPPADDING", (0,2), (-1,2), 9),
     ]))
-    story.append(KeepTogether([Spacer(1, 12), totals, Spacer(1, 6), Paragraph(freight, right)]))
+    notes = [Paragraph(freight, right)]
+    if any(r["category"] == "Room furnishings" for r in items):
+        note = ("Furniture finishes use demo prices.", "家具材质采用演示价。", "家具材質採用示範價。",
+                "Los acabados del mobiliario tienen precios de muestra.")[language_index]
+        notes.append(Paragraph(note, right))
+    story.append(KeepTogether([Spacer(1, 12), totals, Spacer(1, 6), *notes]))
     doc.build(story, onFirstPage=frame, onLaterPages=frame)
     return buf.getvalue()

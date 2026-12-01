@@ -1,6 +1,6 @@
 import library from "../../../shared/dining-furniture.json";
 import type { Locale } from "../concepts/model";
-import type { FloorPlan, Piece, Room } from "./model";
+import type { CartRow, FloorPlan, Piece, Room } from "./model";
 
 export type DiningFurniture = (typeof library)[keyof typeof library];
 const byId: ReadonlyMap<string, DiningFurniture> = new Map(Object.entries(library));
@@ -11,6 +11,16 @@ export const furnitureName = (type: DiningFurniture, locale: Locale) => type.nam
 export function seatsIn(room: Room) {
   return (room.furniture ?? []).reduce((sum, piece) => sum + (furnitureType(piece.product)?.seats ?? 0), 0);
 }
+export function furnitureBill(pieces: Pick<Piece, "product">[]): CartRow[] {
+  const counts = new Map<string, number>();
+  for (const piece of pieces) {
+    for (const [sku, qty] of Object.entries(furnitureType(piece.product)?.materials ?? {})) {
+      counts.set(sku, (counts.get(sku) ?? 0) + qty);
+    }
+  }
+  return Array.from(counts, ([product, qty]) => ({product, qty}));
+}
+
 export function planPieces({room, items}: FloorPlan) {
   return [...(room.furniture ?? []), ...items];
 }

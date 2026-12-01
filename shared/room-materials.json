@@ -1,0 +1,30 @@
+{
+  "finishes": {
+    "PEB": {"names":["Pebble easy-clean vinyl","卵石灰易洁人造革","卵石灰易潔人造革","Vinilo lavable gris piedra"],"swatch":"#9a988f"},
+    "MOS": {"names":["Moss textured upholstery","苔绿色纹理包面","苔綠色紋理包面","Tapizado texturado verde musgo"],"swatch":"#63725c"},
+    "COG": {"names":["Cognac channel stitching","干邑棕条纹绗缝","干邑棕條紋絎縫","Acolchado acanalado coñac"],"swatch":"#a26947"},
+    "SND": {"names":["Sand matte laminate","沙色哑光耐火板","沙色霧面耐火板","Laminado mate arena"],"swatch":"#cfc1a9"},
+    "CLY": {"names":["Clay furniture linoleum","陶土色家具亚麻面","陶土色家具亞麻面","Linóleo de mobiliario terracota"],"swatch":"#ae7061"},
+    "ASH": {"names":["Clear-sealed ash wood","透明封漆白蜡木","透明封漆白蠟木","Fresno con acabado transparente"],"swatch":"#ba9b72"},
+    "GRA": {"names":["Graphite steel pedestal","石墨色钢制立柱","石墨色鋼製立柱","Pedestal de acero grafito"],"swatch":"#505454"},
+    "ALU": {"names":["Brushed aluminum pedestal","拉丝铝合金立柱","拉絲鋁合金立柱","Pedestal de aluminio cepillado"],"swatch":"#b8bebf"},
+    "BRZ": {"names":["Bronze-tone cast pedestal","古铜色铸造底座","古銅色鑄造底座","Pedestal fundido color bronce"],"swatch":"#977452"},
+    "BCH": {"names":["Natural beech shell","原色榉木座壳","原色櫸木座殼","Asiento de haya natural"],"swatch":"#c7aa80"},
+    "OAT": {"names":["Oat upholstered seat","燕麦色软包座面","燕麥色軟包座面","Asiento tapizado color avena"],"swatch":"#d6c7b4"},
+    "TEA": {"names":["Teal performance fabric","青绿色耐磨织物","青綠色耐磨織物","Tejido resistente verde azulado"],"swatch":"#437477"},
+    "SLT": {"names":["Slate steel seat","板岩灰钢座面","板岩灰鋼座面","Asiento de acero pizarra"],"swatch":"#737a82"},
+    "CRK": {"names":["Sealed cork seat","封漆软木座面","封漆軟木座面","Asiento de corcho sellado"],"swatch":"#ac875d"},
+    "IND": {"names":["Indigo padded seat","靛蓝色软垫座面","靛藍色軟墊座面","Asiento acolchado índigo"],"swatch":"#535a78"}
+  },
+  "families": {
+    "LX-BS": {"names":["Single booth","单面卡座","單面卡座","Banco sencillo"],"prices":{"PEB":59500,"MOS":67500,"COG":75500}},
+    "LX-BD": {"names":["Double booth","双面卡座","雙面卡座","Banco doble"],"prices":{"PEB":81500,"MOS":93500,"COG":105500}},
+    "LX-TR": {"names":["Rectangular tabletop · 30 × 48 in","长方桌面 · 30 × 48 英寸","長方桌面 · 30 × 48 英吋","Tablero rectangular · 30 × 48 pulg."],"prices":{"SND":15800,"CLY":20300,"ASH":28600}},
+    "LX-TS": {"names":["Square tabletop · 30 × 30 in","方桌面 · 30 × 30 英寸","方桌面 · 30 × 30 英吋","Tablero cuadrado · 30 × 30 pulg."],"prices":{"SND":11200,"CLY":14700,"ASH":20600}},
+    "LX-TO": {"names":["Round tabletop · Ø 30 in","圆桌面 · 直径 30 英寸","圓桌面 · 直徑 30 英吋","Tablero redondo · Ø 30 pulg."],"prices":{"SND":12900,"CLY":17200,"ASH":22800}},
+    "LX-BL": {"names":["Dining-height table base","标准高度桌脚","標準高度桌腳","Base de mesa de comedor"],"prices":{"GRA":8900,"ALU":11800,"BRZ":15200}},
+    "LX-BH": {"names":["Bar-height table base","吧台高度桌脚","吧檯高度桌腳","Base de mesa alta"],"prices":{"GRA":12800,"ALU":16600,"BRZ":20900}},
+    "LX-CH": {"names":["Dining chair","餐椅","餐椅","Silla de comedor"],"prices":{"BCH":8800,"OAT":11400,"TEA":14300}},
+    "LX-ST": {"names":["Bar stool","吧椅","吧椅","Taburete de bar"],"prices":{"SLT":10900,"CRK":13900,"IND":17500}}
+  }
+}

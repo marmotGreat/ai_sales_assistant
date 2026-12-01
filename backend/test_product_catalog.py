@@ -5,7 +5,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from product_catalog import load_catalog
+from product_catalog import load_catalog, load_room_materials
 from server import app, init_db
 
 
@@ -27,6 +27,23 @@ class ProductCatalogTest(unittest.TestCase):
             with closing(sqlite3.connect(database)) as db:
                 self.assertEqual(db.execute("SELECT count(*) FROM catalog_imports").fetchone(), (1,))
                 self.assertEqual(db.execute("SELECT qty FROM inventory").fetchone(), (19,))
+
+    def test_room_finishes_are_separate_persistent_options_with_distinct_unit_prices(self):
+        with tempfile.TemporaryDirectory() as folder:
+            database = Path(folder) / "workspace.sqlite3"
+            equipment = load_catalog(database)
+            materials = load_room_materials(database)
+            families = {p["roomMaterial"]["family"] for p in materials}
+            self.assertEqual((len(families), len(materials)), (9, 27))
+            self.assertFalse({p["id"] for p in equipment} & {p["id"] for p in materials})
+            for family in families:
+                options = [p for p in materials if p["roomMaterial"]["family"] == family]
+                self.assertEqual(len({p["priceCents"] for p in options}), len(options))
+                self.assertTrue(all(len(p["roomMaterial"]["finishes"]) == 4 for p in options))
+            with closing(sqlite3.connect(database)) as db, db:
+                db.execute("UPDATE room_material_options SET price_cents=11500 WHERE sku='LX-CH-OAT'")
+            reloaded = {p["id"]: p for p in load_room_materials(database)}
+            self.assertEqual(reloaded["LX-CH-OAT"]["priceCents"], 11500)
 
     def test_product_lists_expose_the_same_equipment_without_document_metadata(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(app.config, DBPATH=str(Path(folder) / "accounts.sqlite3")):

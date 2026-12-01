@@ -1,10 +1,13 @@
-import { inSource, type Locale, type Text } from "../concepts/model";
+import { inSource, locales, type Locale, type Text } from "../concepts/model";
 import { usd, type Catalog, type Product } from "./model";
 
 // These three catalog series are material grades of the same plain work table.
 const workTable = /^MET-(WT|WTH|WTE)-\d+$/;
 
 export function catalogVariants(product: Product, catalog: Catalog): Product[] {
+  const material=product.roomMaterial;
+  if(material) return Object.values(catalog).filter(p=>p.roomMaterial?.family===material.family)
+    .sort((a,b)=>a.roomMaterial!.position-b.roomMaterial!.position);
   const plainWorkTable = workTable.test(product.sku);
   return Object.values(catalog).filter(candidate =>
     candidate.category === product.category &&
@@ -20,12 +23,13 @@ const materials: Record<string, Text> = {
 };
 
 export function variantSpecification(product: Product, locale: Locale): string {
+  if(product.roomMaterial) return product.roomMaterial.finishes[locales.indexOf(locale)];
   const grade = product.sku.match(workTable)?.[1]
     ?? (product.sku.startsWith("MET-WTHB-") ? "WTH" : product.sku === "MET-UBS-118" ? "sink" : "");
   const material = materials[grade];
   return [product.detail, material && inSource(locale, ...material)].filter(Boolean).join(" · ");
 }
 
-export function variantLabel(product: Product, locale: Locale): string {
-  return [product.sku, usd(product.priceCents), variantSpecification(product, locale)].filter(Boolean).join(" · ");
+export function variantLabel(product: Product, locale: Locale, price:number|null=product.priceCents): string {
+  return [product.sku, price===null?"—":usd(price), variantSpecification(product, locale)].filter(Boolean).join(" · ");
 }

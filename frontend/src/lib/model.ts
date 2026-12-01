@@ -15,6 +15,7 @@ export type Product = {
   heightIn: number | null;
   placeable: boolean;
   seats?: number | null;
+  roomMaterial?: {family:string; position:number; names:string[]; finishes:string[]; swatch:string};
 };
 export type CartRow = { product: string; qty: number };
 export type Piece = {
@@ -30,7 +31,6 @@ export type Room = {
   door: string;
   position: number;
   template?: RoomTemplate;
-  pricingPreset?: RoomTemplate;
   priceSource?: "pdf";
   furniture?: Piece[];
 };

@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "r
 import { Check, ChevronsLeft, ChevronsRight, FileSpreadsheet, Frame, Mail, Plus, ScanLine } from "lucide-react";
 import { usd } from "../lib/model";
 import { useDesk } from "./context";
-import { disposition, langNames, useText, type CheckBatch, type Inquiry, type SourceFocus } from "./model";
+import { disposition, langNames, locales, useText, type CheckBatch, type Inquiry, type SourceFocus } from "./model";
 import { Buyers, Cart, OrderFooter, OrderSteps } from "./OrderParts";
 import { ProjectLink } from "./ProjectPicker";
 import { catalogDescription, productName } from "../lib/productText";
@@ -231,22 +231,29 @@ export function SalesOrder({q}:{q:Inquiry}){
 export function SalesOptions({q}:{q:Inquiry}){
   const d=useDesk(),t=useText(),{draft,update,updateQty,remove}=useOrder(q.id);
   const layout=q.floorPlan;
+  const hasFinishes=draft.cart.some(row=>d.catalog[row.product]?.roomMaterial);
+  const unitPrice=(id:string)=>layout?.room.priceSource==="pdf" ? d.catalog[id]?.priceCents??null
+    : d.workspace.stock[id]?.unit??d.catalog[id]?.priceCents??null;
   function choose(key:string,id:string){
     update(old=>({...old,cart:old.cart.map(r=>r.key===key?{...r,product:id}:r)}));
   }
   return <div className="so-workflow"><OrderSteps step={2} inquiry={q.id} canChoose={!!draft.cart.length}/>
     <div className="so-page"><OrderTitle q={q}/><div className="so-options-grid"><div>
     <Buyers draft={draft} onChange={buyer=>update(old=>({...old,buyer,discountOverride:undefined}))}/>
-    <section className="so-panel so-materials"><header><h2>{t("Materials & specifications","选配材质","選配材質","Materiales y especificaciones")}</h2></header>
+    <section className="so-panel so-materials"><header><h2>{t("Materials & specifications","选配材质","選配材質","Materiales y especificaciones")}</h2>
+      {hasFinishes&&<small>{t("Furniture · demo prices","家具材质 · 演示价","家具材質 · 示範價","Mobiliario · precios de muestra")}</small>}</header>
     {draft.cart.map(row=>{const p=d.catalog[row.product];if(!p)return null;
-      return <article key={row.key}><div><strong>{productName(p,d.locale)}</strong><small>{p.sku}</small></div>
-        <MaterialChoice product={p} lineKey={row.key} onChange={id=>choose(row.key,id)}/></article>
+      const material=p.roomMaterial, lang=locales.indexOf(d.locale), unit=unitPrice(p.id);
+      return <article key={row.key} data-finish-family={material?.family}>
+        <div><strong>{material?material.names[lang]:productName(p,d.locale)}</strong><small>{p.sku}</small></div>
+        {material&&<p>{material.finishes[lang]}{unit!==null && " · "+row.qty+" × "+usd(unit)+" = "+usd(row.qty*unit)}</p>}
+        <MaterialChoice product={p} lineKey={row.key} priceFor={layout?unitPrice:undefined} onChange={id=>choose(row.key,id)}/></article>
     })}{!draft.cart.length&&(layout
       ? <button type="button" data-restore-room-items onClick={()=>update(old=>({...old,cart:orderFromLayout(layout).cart}))}>
-          {t("Restore equipment from layout","从布局恢复设备清单","從配置還原設備清單","Recuperar equipos del plano")}</button>
+          {t("Restore items from layout","从布局恢复商品清单","從配置還原商品清單","Recuperar artículos del plano")}</button>
       : <p>{t("Add products in Your order to choose a configuration.","先在订单录入页选择商品，再选配材质。","請先在訂單輸入頁選擇商品，再選配材質。","Añade productos en Tu pedido para elegir una configuración.")}</p>)}</section>
     </div>
-    <Cart draft={draft} updateQty={updateQty} remove={remove}/></div></div>
+    <Cart draft={draft} prices={layout && layout.room.priceSource!=="pdf"?unitPrice:undefined} updateQty={updateQty} remove={remove}/></div></div>
     <OrderFooter next={t("Next: confirm stock","下一步：库存确认","下一步：庫存確認","Siguiente: confirmar stock")} disabled={!draft.cart.length}
       onNext={()=>d.go("verification",q.id)}/></div>
 }

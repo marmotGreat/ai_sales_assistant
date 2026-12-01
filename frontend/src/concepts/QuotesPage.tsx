@@ -41,6 +41,7 @@ function Invoice({quote}:{quote:DemoQuote}){
       <div><dt>{quote.buyer&&t(...buyerTypes[quote.buyer].label)+" · "}{t("Discount","折扣","折扣","Descuento")} {quote.discount}%</dt><dd>{usd(quote.total-subtotal)}</dd></div>
     </dl>
     <div className="lx-invoice-total"><span>{t("Merchandise total","商品合计","商品合計","Total de productos")} (USD)</span><strong>{usd(quote.total)}</strong></div>
+    {lines.some(row=>catalog[row.product]?.roomMaterial)&&<small>{t("Furniture finishes use demo prices.","家具材质采用演示价。","家具材質採用示範價。","Los acabados del mobiliario tienen precios de muestra.")} </small>}
     <small>{t("Freight quoted separately.","运费另计。","運費另計。","El flete se cotiza por separado.")}</small></article>;
 }
 

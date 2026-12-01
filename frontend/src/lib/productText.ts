@@ -35,16 +35,18 @@ const uses: Record<string, Copy> = {
 
 // Titles are keyed by the original price-book heading, shared by related sizes.
 const titles: Record<string, string[]> = productTitles;
-export function productName(p: Pick<Product, "name">, locale: Locale) {
+export function productName(p: Pick<Product, "name"|"roomMaterial">, locale: Locale) {
+  if(p.roomMaterial) return [p.roomMaterial.names[index[locale]], p.roomMaterial.finishes[index[locale]]].join(" · ");
   const label = titles[p.name];
   return locale === "en" || !label ? p.name : label[index[locale] - 1];
 }
 export function productUse(p: Product, locale: Locale) {
+  if(p.roomMaterial) return p.roomMaterial.finishes[index[locale]];
   const label = titles[p.name];
   return (label && uses[label[3]]?.[index[locale]]) || p.detail;
 }
 export function catalogDescription(p: Product, locale: Locale) {
-  return [productName(p, locale), p.detail].filter(Boolean).join(" · ");
+  return p.roomMaterial ? productName(p, locale) : [productName(p, locale), p.detail].filter(Boolean).join(" · ");
 }
 export function modelOptionLabel(p: Product, locale: Locale) {
   return [p.id, categoryName(p.category, locale), catalogDescription(p, locale)].join(" · ");
@@ -62,5 +64,6 @@ export function productKeywords(p: Product) {
   const label=titles[p.name];
   return [p.id,p.sku,p.name,p.category,p.detail,p.sku.replaceAll("-",""),p.widthIn+"x"+p.depthIn,
     ...(["en","zh-CN","zh-TW","es"] as Locale[]).map(lang=>seatingLabel(p,lang)),...(categoryText[p.category]??[]),
+    ...(p.roomMaterial ? [...p.roomMaterial.names,...p.roomMaterial.finishes] : []),
     ...(label ? [...label.slice(0,3),...(uses[label[3]] ?? [])] : [])].join(" ");
 }

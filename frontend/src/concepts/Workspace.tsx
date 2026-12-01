@@ -119,8 +119,8 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
       const version=mailVersion(s);
       if(mailboxRevision.current!==version){await refresh();mailboxRevision.current=version}
     }catch{if(active)setError("sync");}if(active)timeout=window.setTimeout(sync,1800);}
-    async function boot(){try{const resp=await fetch("/api/ui-demo?catalog=1");if(!resp.ok)throw Error("No catalog");const raw=await resp.json() as {products:Product[]};
-      const cs=Object.fromEntries(raw.products.map(p=>[p.id,p]));if(!active)return;
+    async function boot(){try{const resp=await fetch("/api/ui-demo?catalog=1");if(!resp.ok)throw Error("No catalog");const raw=await resp.json() as {products:Product[];roomMaterials?:Product[]};
+      const cs=Object.fromEntries([...raw.products,...(raw.roomMaterials??[])].map(p=>[p.id,p]));if(!active)return;
       const s=await fetchScenario();if(!active)return;token=s.token;tokenRef.current=token;localStorage.setItem(tokenKey,token);
       const ws=await api<WorkspaceData>("workspace");if(!active)return;
       let cached:UserData|null=null;try{cached=JSON.parse(localStorage.getItem("lx-records-"+token)||"null");}catch{}

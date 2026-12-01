@@ -14,7 +14,7 @@ import time
 import unicodedata
 
 from flask import abort
-from business import BY_ID, DATA, PRODUCTS, Invalid, integer, validate_layout
+from business import BY_ID, DATA, FURNITURE, PRODUCTS, ROOM_MATERIALS, Invalid, integer, validate_layout
 from prototype_intake import read_sources
 
 
@@ -87,6 +87,10 @@ def db():
                     setup.execute("ALTER TABLE imap_state ADD COLUMN classification_error TEXT NOT NULL DEFAULT ''")
                 # Backfill only original, untouched demo rows in existing workspaces.
                 with setup:
+                    # Older workspaces gain the new SKUs with unconfirmed stock. Preserve operator entries.
+                    setup.executemany("INSERT OR IGNORE INTO inventory(scope,product,unit,qty,eta,changed) "
+                                      "SELECT scope,?,?,NULL,'',started FROM spaces",
+                                      [(p["id"], p["priceCents"]) for p in ROOM_MATERIALS])
                     setup.executemany("""
                         UPDATE inventory SET qty=?, changed=?
                         WHERE product=? AND qty IS NULL AND changed=(
@@ -124,7 +128,7 @@ def start_space(scope, *, connection=None, demo=True):
             con.execute("INSERT INTO assignments VALUES(?,?,?)",(scope,f"I-{number}",key))
         stock = INITIAL_STOCK if demo else CONFIRMED_STOCK
         con.executemany("INSERT INTO inventory VALUES(?,?,?,?,?,?)",(
-            (scope,p["id"],p["priceCents"],stock.get(p["id"]),"",stamp) for p in PRODUCTS))
+            (scope,p["id"],p["priceCents"],stock.get(p["id"]),"",stamp) for p in [*PRODUCTS, *ROOM_MATERIALS]))
     return stamp
 
 
@@ -247,8 +251,10 @@ def room_order(scope, payload):
         raise Invalid("Choose a project and a supported language.")
     floor_plan = validate_layout(payload.get("room"), payload.get("items"), room_limits=(96, 1800))
     counts = Counter(piece["product"] for piece in floor_plan["items"])
+    for piece in floor_plan["room"].get("furniture", []):
+        counts.update(FURNITURE[piece["product"]]["materials"])
     if not counts:
-        raise Invalid("Place at least one catalog item in the room.")
+        raise Invalid("Place at least one item in the room.")
     # Reopening an unchanged drawing or retrying a lost response resumes the same order.
     digest = hashlib.sha256(dump([project, floor_plan]).encode("utf-8")).hexdigest()
     ident = "U-R" + digest[:24]
@@ -262,7 +268,7 @@ def room_order(scope, payload):
         lines = "\n".join(f"{sku} × {qty}" for sku, qty in counts.items())
         data = {"id": ident, "project": name, "client": name, "projectId": project, "floorPlan": floor_plan,
                 "sender": "Alex Morgan", "owner": "Alex Morgan", "initials": name[:2].upper(), "lang": lang,
-                "subject": subject, "qty": len(floor_plan["items"]), "attachments": 0, "created": stamp,
+                "subject": subject, "qty": sum(counts.values()), "attachments": 0, "created": stamp,
                 "time": time.strftime("%H:%M"), "docs": [{"kind": "text", "name": labels[lang], "lang": lang, "text": lines}]}
         con.execute("INSERT INTO intakes VALUES(?,?,?)", (scope, ident, dump(data)))
         con.execute("INSERT INTO assignments VALUES(?,?,?)", (scope, ident, project))

@@ -44,7 +44,7 @@ function StockItem({row}:{row:CheckRow}) {
     <header><div>{product&&<small>{categoryName(product.category,d.locale)}</small>}
       <h4>{product?productName(product,d.locale):row.product}</h4></div>
       <span className="lx-stock-state"><Icon size={14} aria-hidden="true"/>{t(...checkStatus[row.status])}</span></header>
-    {product&&product.detail&&product.detail!==use&&<p className="lx-stock-description">{product.detail}</p>}
+    {product&&!product.roomMaterial&&product.detail&&product.detail!==use&&<p className="lx-stock-description">{product.detail}</p>}
     {product&&<p className="lx-stock-description">{use}{product.widthIn&&product.depthIn?" · "+product.widthIn+" × "+product.depthIn+" in":""}</p>}
     <div className="lx-stock-model">Model ID <b>{product?.sku??row.product}</b></div>
     <dl className="lx-stock-values">

@@ -1,4 +1,5 @@
 import { combined, lineNet, type CartRow, type Catalog, type FloorPlan } from "../lib/model";
+import { furnitureBill } from "../lib/diningFurniture";
 import { useDesk, type Desk } from "./context";
 import type { Buyer, DemoQuote, Inquiry, OrderDraft, OrderLine, Text } from "./model";
 import { demands, sources, type Demand } from "./sources";
@@ -39,9 +40,24 @@ export function priceDraft(quote:DemoQuote,order:OrderDraft,catalog:Catalog):Dem
     total:quoteTotal(rows,discount),verification:undefined,needsCheck:true};
 }
 export function orderFromLayout(plan:FloorPlan):OrderDraft {
-  const cart=combined({cart:[],items:plan.items}).map(row=>({...row,key:row.product,requested:row.product}));
-  return {...blankOrder(),cart};
+  const cart=combined({cart:furnitureBill(plan.room.furniture??[]),items:plan.items}).map(row=>({...row,key:row.product,requested:row.product}));
+  return {...blankOrder(),cart,roomMaterialsIncluded:true};
 }
+export function carryRoomFinishes(order:OrderDraft, previous:OrderDraft, catalog:Catalog):OrderDraft {
+  const choices=new Map(previous.cart.map(row=>[row.requested,row.product]));
+  return {...order,buyer:previous.buyer,discountOverride:previous.discountOverride,cart:order.cart.map(row=>{
+    const finish=choices.get(row.requested), family=catalog[row.requested]?.roomMaterial?.family;
+    return finish && family && catalog[finish]?.roomMaterial?.family===family ? {...row,product:finish} : row;
+  })};
+}
+
+export function withLayoutMaterials(order:OrderDraft, layout:FloorPlan):OrderDraft {
+  if(order.roomMaterialsIncluded) return order;
+  const existing=new Set(order.cart.map(r=>r.requested));
+  const missing=furnitureBill(layout.room.furniture??[]).filter(r=>!existing.has(r.product));
+  return {...order,roomMaterialsIncluded:true,cart:[...order.cart,...missing.map(r=>({...r,key:r.product,requested:r.product}))]};
+}
+
 function keepActiveRows(order:OrderDraft, edits:Record<string,unknown>|undefined):OrderDraft {
   if (!edits) return order;
   const cart=order.cart.filter(line=>edits["row:"+line.key]!==false);
@@ -52,10 +68,14 @@ export function useOrder(inquiry:string){
   const quote=d.data.quotes.find(v=>v.parent===inquiry);
   const layout=d.list.find(q=>q.id===inquiry)?.floorPlan;
   const edits=d.workspace.edits[inquiry];
-  const draft=keepActiveRows(d.data.orders?.[inquiry]??(quote?orderFromQuote(quote):layout?orderFromLayout(layout):blankOrder()),edits);
+  function currentOrder(saved?:OrderDraft) {
+    const order=saved??(quote?orderFromQuote(quote):layout?orderFromLayout(layout):blankOrder());
+    return keepActiveRows(layout ? withLayoutMaterials(order,layout) : order, edits);
+  }
+  const draft=currentOrder(d.data.orders?.[inquiry]);
   function update(change:(current:OrderDraft)=>OrderDraft){
     d.setData(prev=>{
-      const order=change(keepActiveRows(prev.orders?.[inquiry]??draft,edits));
+      const order=change(currentOrder(prev.orders?.[inquiry]));
       const quotes=order.quoteId?prev.quotes.map(q=>q.id===order.quoteId&&q.parent===inquiry&&!q.sent?priceDraft(q,order,d.catalog):q):prev.quotes;
       return {...prev,orders:{...prev.orders,[inquiry]:order},quotes};
     });
