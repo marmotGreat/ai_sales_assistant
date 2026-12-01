@@ -131,6 +131,9 @@ export function disposition(q:Inquiry, scenario:Scenario|null, data:UserData):St
   return "pending";
 }
 export type IntakeStatus = "pending" | "processed";
+export function identifiedInquiryCount(counts: Record<string, number>): number {
+  return (counts.extracted ?? 0) + (counts.inquiry ?? 0) + (counts.revision ?? 0);
+}
 export const intakeStatusText: Record<IntakeStatus, Text> = {
   pending: ["Pending", "待处理", "待處理", "Pendiente"],
   processed: ["Processed", "已处理", "已處理", "Procesada"],

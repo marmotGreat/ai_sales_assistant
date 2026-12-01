@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, ChevronDown, ClipboardPaste, FilePlus2, FileSpreadsheet, FolderOpen, FolderPlus, Frame, Inbox, Mail, Paperclip, Plus, Search, Upload, X } from "lucide-react";
 import { useDesk } from "./context";
-import { labels, useText } from "./model";
+import { identifiedInquiryCount, labels, useText } from "./model";
 import { Drawing } from "./Shell";
 import { Review } from "./Review";
 import { fileBytes as asBytes } from "./sources";
@@ -64,12 +64,12 @@ export function InboxPage(){
   const inbox=d.scenario?.inbox;
   async function syncInbox(){
     setBusy(true);setErr("");
-    try{await d.api("sync-inbox",{});d.announce(t("Checking for mail…","正在同步 163 来信…","正在同步 163 來信…","Consultando correo…"))}
+    try{await d.api("sync-inbox",{});d.announce(t("Checking for mail…","正在同步收件箱…","正在同步收件匣…","Consultando correo…"))}
     catch(e){setErr((e as Error).message)}finally{setBusy(false)}
   }
   return <div className="lx-tool-page"><div className="lx-page-head"><div><div className="lx-eyebrow"><Mail size={14}/>{inbox?inbox.address:t("Demo mailbox","演示邮箱","示範信箱","Buzón de demostración")}</div><h1>{t("Incoming mail","待归属来信","待歸屬來信","Correo por asignar")}</h1><p>{t("Choose the project for each incoming inquiry.","选择每封询价邮件要归入的项目。","選擇每封詢價郵件的歸屬專案。","Elige un proyecto para cada consulta recibida.")}</p></div>
-    {inbox&&<button disabled={busy||inbox.busy} onClick={()=>void syncInbox()}>{inbox.busy?t("Syncing…","同步中…","同步中…","Sincronizando…"):t("Sync inbox","同步 163 来信","同步 163 來信","Sincronizar correo")}</button>}</div>
-    {inbox&&<><p>{t("Inbox total","收件箱总数","收件匣總數","Total del buzón")} {inbox.total??"—"} · {t("Unread","未读","未讀","Sin leer")} {inbox.unseen??"—"} · {t("Inquiries identified","已识别询价","已辨識詢價","Consultas identificadas")} {(inbox.counts.inquiry??0)+(inbox.counts.revision??0)} · {t("Awaiting classification","待识别","待辨識","Pendientes")} {inbox.counts.queued??0}</p>
+    {inbox&&<button disabled={busy||inbox.busy} onClick={()=>void syncInbox()}>{inbox.busy?t("Syncing…","同步中…","同步中…","Sincronizando…"):t("Sync inbox","同步收件箱","同步收件匣","Sincronizar correo")}</button>}</div>
+    {inbox&&<><p>{t("Inbox total","收件箱总数","收件匣總數","Total del buzón")} {inbox.total??"—"} · {t("Unread","未读","未讀","Sin leer")} {inbox.unseen??"—"} · {t("Inquiries identified","已识别询价","已辨識詢價","Consultas identificadas")} {identifiedInquiryCount(inbox.counts)} · {t("Awaiting classification","待识别","待辨識","Pendientes")} {inbox.counts.queued??0}</p>
       <small className="lx-muted">{t("Automatic check","自动收件","自動收件","Comprobación automática")} · {inbox.intervalSeconds} {t("sec","秒","秒","s")}{!!inbox.checked&&" · "+t("Last checked","上次检查","上次檢查","Última comprobación")+" "+new Date(inbox.checked).toLocaleTimeString(d.locale,{hour12:false})}</small>
       <LiveInbox/></>}
     {inbox&&(inbox.error||err)&&<p role="alert" className="lx-form-error">{inbox.error||err}</p>}

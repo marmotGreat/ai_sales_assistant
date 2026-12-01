@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { intakeInquiries, intakeStatus, seedUser } from "../src/concepts/model.ts";
+import { identifiedInquiryCount, intakeInquiries, intakeStatus, seedUser } from "../src/concepts/model.ts";
 import { previousStep, routeSearch, sameStep } from "../src/concepts/stepHistory.ts";
 
 const inquiry = { id: "mail-1", projectId: "project-1" };
 const quote = { id: "Q-1", parent: inquiry.id, created: 10 };
 const reply = { mail: { byInquiry: { [inquiry.id]: { stamp: 20 } } } };
+
+test("the inbox counts extracted inquiries alongside older inquiry states", () => {
+  assert.equal(identifiedInquiryCount({ extracted: 2 }), 2);
+  assert.equal(identifiedInquiryCount({ inquiry: 3, revision: 1 }), 4);
+  assert.equal(identifiedInquiryCount({ extracted: 2, inquiry: 3, revision: 1, queued: 4, reply: 1, supplier: 1 }), 6);
+  assert.equal(identifiedInquiryCount({}), 0);
+});
 
 test("choosing a project returns to the same unfiled email when dismissed", () => {
   const review = {variant:"queue", screen:"order", locale:"en", id:"mail-1", pid:"", quote:"", entry:"tasks"};
