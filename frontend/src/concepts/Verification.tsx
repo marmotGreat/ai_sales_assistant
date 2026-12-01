@@ -62,8 +62,8 @@ function StockItem({row}:{row:CheckRow}) {
     <dl className="lx-stock-dates">
       <div><dt>{t("Stock updated","库存更新","庫存更新","Stock actualizado")}</dt><dd>{row.changed?fmt(row.changed):unknown}</dd></div>
       <div><dt>{t("Checked","核验时间","核驗時間","Verificado")}</dt><dd>{row.checked?fmt(row.checked):"…"}</dd></div>
-      {((low&&!prior?.answer.eta)||row.eta)&&<div><dt>{t("Expected arrival","预计到货","預計到貨","Llegada prevista")}</dt>
-        <dd data-stock-eta>{row.eta||t("Awaiting confirmation","待确认","待確認","Por confirmar")}</dd></div>}
+      {row.eta&&<div><dt>{t("Expected arrival","预计到货","預計到貨","Llegada prevista")}</dt>
+        <dd data-stock-eta>{row.eta}</dd></div>}
     </dl>
   </article>;
 }
