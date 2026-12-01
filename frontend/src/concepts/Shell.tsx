@@ -4,6 +4,7 @@ import { labels, useText, type Locale } from "./model";
 import { Language } from "./Language";
 import { useDesk } from "./context";
 import { WorkspaceNavigation } from "./WorkspaceNavigation";
+import { DemoVideo } from "./DemoVideo";
 import { StepBack } from "./StepBack";
 import { readyMadeRooms } from "../lib/readyMadeRooms";
 import { extent } from "../lib/model";
@@ -58,27 +59,28 @@ function AccountMenu() {
   </details>;
 }
 
-export function Shell({ children, setLang }: {
-  children: React.ReactNode; setLang: (lang: Locale) => void;
+export function Shell({ children, setLang, videoOpen, openVideo }: {
+  children: React.ReactNode; setLang: (lang: Locale) => void; videoOpen: boolean; openVideo: () => void;
 }) {
   const d = useDesk(), t = useText();
 
-  return <div className={"lx-shell lx-" + d.variant + " lx-page-" + d.screen}>
+  return <div className={"lx-shell lx-" + d.variant + " lx-page-" + (videoOpen ? "video" : d.screen)}>
     <header className="lx-top">
       <div className="lx-top-start">
         <button className="lx-logo-button" aria-label={"NineClaw · AI Sales Agent · " + t(...labels.home)} onClick={() => d.go("home")}><Brand/></button>
       </div>
-      <WorkspaceNavigation/>
+      <WorkspaceNavigation videoOpen={videoOpen} openVideo={openVideo}/>
       <div className="lx-top-tools">
         <Language value={d.locale} onChange={setLang}/>
         <AccountMenu key={d.screen}/>
       </div>
     </header>
-    {d.error && <div role="alert" className="lx-error">{t("The local service is unavailable.", "本地服务暂时不可用。", "本機服務暫時無法使用。", "El servicio local no está disponible.")}
+    {!videoOpen && d.error && <div role="alert" className="lx-error">{t("The local service is unavailable.", "本地服务暂时不可用。", "本機服務暫時無法使用。", "El servicio local no está disponible.")}
       <button onClick={d.reload}>{t("Reconnect", "重新连接", "重新連線", "Reconectar")}</button></div>}
-    <main className="lx-main">
+    <main className="lx-main" hidden={videoOpen}>
       {["dashboard","shortages","inbox","catalog","logs"].includes(d.screen)&&<StepBack className="lx-back lx-workspace-back"/>}
       {children}
     </main>
+    {videoOpen && <DemoVideo onBack={d.back}/>}
   </div>;
 }

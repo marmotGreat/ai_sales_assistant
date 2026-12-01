@@ -112,6 +112,20 @@
 }
 .lx-main{margin:0 auto;max-width:1820px}
 .lx-page-quotes .lx-main{max-width:none}
+.lx-page-video { display: flex; flex-direction: column; min-height: 100dvh; }
+.lx-demo-main { flex: 1; display: flex; flex-direction: column; width: min(100%, 1200px); box-sizing: border-box; margin-inline: auto; padding: clamp(18px, 3vw, 40px) clamp(16px, 4vw, 40px); }
+.lx-demo-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.lx-demo-heading h1 { font-size: clamp(26px, 3vw, 40px); }
+.studio .lx-demo-heading h1:focus { outline: none; }
+.lx-demo-heading button { flex: none; min-height: 40px; }
+.lx-demo-stage { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding-block: 18px; }
+.lx-demo-player { position: relative; max-width: 100%; overflow: hidden; border-radius: 10px; background: #171717; }
+.lx-demo-player video { display: block; width: auto; height: auto; max-width: 100%; max-height: max(180px, calc(100svh - 200px)); object-fit: contain; }
+.studio .lx-demo-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: clamp(52px, 6vw, 72px); aspect-ratio: 1; padding: 0; border: 1px solid #ffffff94; border-radius: 50%; color: #fff; background: #171717eb; }
+.studio .lx-demo-play:hover:not(:disabled) { background: #000; border-color: #fff; }
+.studio .lx-demo-play:focus-visible { outline: 3px solid #fff; }
+.lx-demo-play svg { margin-inline-start: 3px; }
+.lx-demo-error { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 12px; color: white; background: #171717e8; }
 .lx-workspace-back{margin:14px clamp(16px,3vw,48px) 0}
 .lx-home,.lx-tool-page,.lx-review,.lx-room{padding:35px clamp(22px,3.2vw,56px) 55px}
 .lx-folio :is(.lx-home,.lx-tool-page,.lx-review,.lx-room),.lx-flow :is(.lx-home,.lx-tool-page,.lx-review,.lx-room){padding-left:clamp(22px,5vw,84px);padding-right:clamp(22px,5vw,84px)}

@@ -5,7 +5,7 @@ export function orderEntry(value: string | null | undefined) {
   if(value==="tasks" || value==="needs" || value==="room" || value==="suppliers") return value;
 }
 export type OrderEntry = NonNullable<ReturnType<typeof orderEntry>>;
-export type Route = { screen: Screen; locale: Locale; id: string; quote: string; pid: string; roomStep: RoomStep; entry?:OrderEntry; mail?:string; compose?:boolean };
+export type Route = { screen: Screen; locale: Locale; id: string; quote: string; pid: string; roomStep: RoomStep; entry?:OrderEntry; mail?:string; compose?:boolean; video?:boolean };
 
 export function isModuleHome(route: Route) {
   switch (route.screen) {
@@ -39,6 +39,7 @@ export function routeSearch(route: Route) {
   if ((route.screen === "tasks" || route.screen === "order") && route.mail) p.set("mail",route.mail);
   if (isOrderStep(route) && route.entry) p.set("entry",route.entry);
   if (route.screen === "room") p.set("step", route.roomStep);
+  if (route.video) p.set("demo", "video");
   return "?" + p.toString();
 }
 
@@ -48,7 +49,7 @@ export function stepDepth(): number {
 }
 
 export function sameStep(a: Route, b: Route) {
-  if (a.screen !== b.screen) return false;
+  if (a.screen !== b.screen || !!a.video !== !!b.video) return false;
   if (a.screen === "tasks") return a.pid === b.pid && a.mail === b.mail;
   if (a.screen === "quotes") {
     if (!a.quote && !b.quote) return true;
@@ -60,6 +61,7 @@ export function sameStep(a: Route, b: Route) {
 
 // A bookmarked step has no preceding workspace entry. Follow its workflow one level at a time.
 export function previousStep(r: Route, hasFloorPlan: boolean): Partial<Route> {
+  if (r.video) return { video: false };
   if (r.screen === "tasks" && r.mail) return {screen:"tasks", mail:undefined};
   if (r.screen === "order" && r.mail) return {screen:"order", mail:undefined};
   if (r.screen === "room" && r.roomStep === "layout") return { roomStep: "setup" };

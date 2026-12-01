@@ -33,7 +33,7 @@ function routeFromUrl(p:URLSearchParams):Route{
   const screen=s==="options"&&location.hash==="#supplier-inquiries"?"verification":s==="review"?"project":s&&Object.hasOwn(labels,s)?s:start.screen;
   const step=p.get("step"),quote=p.get("quote")||"";
   return {screen,locale:locales.includes(l)?l:start.locale,id:(s==="tasks"?p.get("status"):p.get("id"))||"",pid:p.get("project")||"",quote,roomStep:step==="layout"&&p.get("project")?"layout":"setup",
-    compose:screen==="quotes"&&!!quote&&history.state?.lxGeneratedQuote===quote,
+    video:p.get("demo")==="video",compose:screen==="quotes"&&!!quote&&history.state?.lxGeneratedQuote===quote,
     mail:screen==="tasks"||screen==="order"?p.get("mail")||undefined:undefined,entry:orderEntry(p.get("entry"))};
 }
 export default function Workspace(){
@@ -64,6 +64,7 @@ export default function Workspace(){
     // A request may finish after the user has already gone back to another step.
     if(!sameStep(r,from))return;
     const next={...from,...values};
+    if (values.screen && values.video === undefined) next.video = false;
     next.compose=next.screen==="quotes"&&!!next.quote&&(values.compose??(from.quote===next.quote&&!!from.compose));
     const search=routeSearch(next),same=sameStep(from,next);
     if(location.search!==search||location.hash||!!from.compose!==next.compose){
@@ -211,7 +212,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
     nav({screen:"quotes",quote,pid,id:"",compose:false});
   }
   function go(screen:Screen,id?:string,source?:SourceFocus){const q=list.find(q=>q.id===id);
-    if(screen==="home"&&r.screen==="home")return;
+    if(screen==="home"&&r.screen==="home"&&!r.video)return;
     if(screen==="room"){openRoom("setup",selectedProject?.id);return;}
     if(screen==="options" && q && !q.projectId){
       const canFile=reviewingUnfiled && r.id===q.id && canChooseOptions;
@@ -267,7 +268,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
   const choosingProject=r.screen==="order"&&!!linked&&r.mail===linked.id;
   const filingMail=choosingProject&&unfiled&&canChooseOptions?linked:undefined;
   useEffect(()=>{
-    if(!loaded)return;
+    if(!loaded||r.video)return;
     if(review){
       navigate({screen:"order",id:review.id,pid:review.projectId||"",entry:"tasks",mail:undefined,quote:""},true);
     }else if(choosingProject&&linked&&(linked.projectId||!canChooseOptions)){
@@ -275,7 +276,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
     }else if(r.screen==="tasks"&&r.mail){
       navigate({mail:undefined},true);
     }
-  },[loaded,review,linked,choosingProject,canChooseOptions,r.screen,r.mail,navigate]);
+  },[loaded,review,linked,choosingProject,canChooseOptions,r.screen,r.mail,r.video,navigate]);
   function closeFiling(){
     if(stepDepth()>0){history.back();return}
     nav({screen:"order",id:r.id,pid:"",entry:"tasks",quote:""},true);
@@ -287,7 +288,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
   }
   const intake=<NeedsPage key={(selectedProject?.id||"")+r.id} projectId={selectedProject?.id}
     openLakeside={!scenario?.live&&r.screen==="needs"&&r.id==="lakeside"}/>;
-return <DeskContext.Provider value={{variant,locale:r.locale,screen:r.screen,moduleHome:isModuleHome(r),orderEntry:filingMail?"tasks":activeOrderEntry,current,list,catalog,scenario,data:displayData,setData,error,reload:()=>{setError("");setRetry(x=>x+1)},focus,setFocus:focusSource,go,back,createQuote,activeQuote:r.quote,openQuote,announce:setToast,workspace:work,project,openProject,openRoom,api,quoteFile,recordSupplierInquiry,refresh,intake:(mode,pid)=>setDialog({mode,pid}),addRows}}><Shell setLang={locale=>nav({locale})}>
+return <DeskContext.Provider value={{variant,locale:r.locale,screen:r.screen,moduleHome:isModuleHome(r),orderEntry:filingMail?"tasks":activeOrderEntry,current,list,catalog,scenario,data:displayData,setData,error,reload:()=>{setError("");setRetry(x=>x+1)},focus,setFocus:focusSource,go,back,createQuote,activeQuote:r.quote,openQuote,announce:setToast,workspace:work,project,openProject,openRoom,api,quoteFile,recordSupplierInquiry,refresh,intake:(mode,pid)=>setDialog({mode,pid}),addRows}}><Shell setLang={locale=>nav({locale})} videoOpen={!!r.video} openVideo={()=>navigate({video:true})}>
     {(records.error||records.conflict)&&<div className="lx-error" role="alert">{records.error||"当前修改与服务器版本冲突。"}
       {records.conflict&&<><button onClick={()=>void records.resolve(false)}>采用服务器版本</button><button onClick={()=>void records.resolve(true)}>保留我的修改</button></>}</div>}
     {!loaded?(error?null:<LoadingState className="lx-loading"/>)

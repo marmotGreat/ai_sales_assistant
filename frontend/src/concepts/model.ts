@@ -7,6 +7,7 @@ export type Screen = "home" | "dashboard" | "shortages" | "projects" | "project"
 export const locales = ["en", "zh-CN", "zh-TW", "es"] as const;
 export type Locale = (typeof locales)[number];
 export type Text = readonly [string, string, string, string];
+export const demoVideoLabel: Text = ["Demo Video", "演示视频", "示範影片", "Video de demostración"];
 export const LocaleContext = createContext<Locale>("en");
 export function useText() {
   const locale = useContext(LocaleContext);

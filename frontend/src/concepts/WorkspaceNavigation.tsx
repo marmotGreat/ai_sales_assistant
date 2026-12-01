@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useDesk } from "./context";
-import { labels, useText, type Screen } from "./model";
+import { demoVideoLabel, labels, useText, type Screen } from "./model";
 
-const destinations = ["home", "projects", "tasks", "room", "needs", "suppliers", "quotes", "dashboard", "logs"] as const;
+const destinations = ["home", "projects", "tasks", "room", "needs", "suppliers", "quotes", "dashboard", "logs", "video"] as const;
 
 function sectionFor(screen: Screen): typeof destinations[number] {
   switch (screen) {
@@ -23,12 +23,13 @@ function sectionFor(screen: Screen): typeof destinations[number] {
   }
 }
 
-export function WorkspaceNavigation() {
+export function WorkspaceNavigation({ videoOpen, openVideo }: { videoOpen: boolean; openVideo: () => void }) {
   const d = useDesk(), t = useText();
   const navRef = useRef<HTMLElement>(null);
-  const active = d.screen === "quotes" && d.orderEntry === "needs"
+  const section = d.screen === "quotes" && d.orderEntry === "needs"
     ? "quotes"
     : d.orderEntry ?? (d.screen === "options" && d.current?.floorPlan ? "room" : sectionFor(d.screen));
+  const active = videoOpen ? "video" : section;
 
   useEffect(() => {
     const nav = navRef.current;
@@ -48,8 +49,8 @@ export function WorkspaceNavigation() {
   return <nav ref={navRef} className="lx-workspace-nav" aria-label={t("Main navigation", "主导航", "主導覽", "Navegación principal")}>
     {destinations.map(screen => <button key={screen} type="button" className="lx-nav-item"
       aria-current={screen === active ? "page" : undefined}
-      {...{ [`data-open-${screen}`]: true }} onClick={() => d.go(screen)}>
-      {t(...labels[screen])}
+      {...{ [`data-open-${screen}`]: true }} onClick={() => screen === "video" ? openVideo() : d.go(screen)}>
+      {t(...(screen === "video" ? demoVideoLabel : labels[screen]))}
     </button>)}
   </nav>;
 }
