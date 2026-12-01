@@ -58,6 +58,7 @@ function StockItem({row}:{row:CheckRow}) {
     {supplier&&<div className="lx-stock-supplier"><span>{t("Supplier","供应商","供應商","Proveedor")}</span><b>{supplier.name}</b></div>}
     {prior&&<p data-supplier-availability><strong>{prior.name}</strong>
       {prior.answer.available!==null&&<> · {t("Available","可供","可供","Disponibles")} {prior.answer.available}</>}
+      {prior.answer.availableOn&&<> · {t("Expected availability","预计有货","預計有貨","Disponibilidad prevista")} {prior.answer.availableOn}</>}
       {prior.answer.eta&&<> · {t("Estimated arrival","预计到货","預計到貨","Entrega estimada")} {prior.answer.eta}</>}</p>}
     <dl className="lx-stock-dates">
       <div><dt>{t("Stock updated","库存更新","庫存更新","Stock actualizado")}</dt><dd>{row.changed?fmt(row.changed):unknown}</dd></div>

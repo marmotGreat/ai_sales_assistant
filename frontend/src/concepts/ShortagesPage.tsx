@@ -47,14 +47,14 @@ function ShortageTable({rows,closed}:{rows:ShortageRow[];closed:boolean}) {
       t("Inquiry status","询货状态","詢貨狀態","Estado"),t("Source","来源","來源","Origen")].map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
     <tbody>{rows.map(r=>{
       const orders=[...r.orders.values()], answered=r.stage==="replied";
-      const previous=!closed&&!answered?latestSupplierAvailability(d.data.supplierThreads??{},r.product,r.manufacturer?.id):undefined;
+      const previous=!closed?latestSupplierAvailability(d.data.supplierThreads??{},r.product,r.manufacturer?.id):undefined;
       const openOrder=(p:string,i:string)=>d.openProject(p,d.variant==="queue"?(closed?"order":"verification"):"project",i);
       const gaps=orders.map(o=>o.needed-o.onHand);
       const gapRange=Math.min(...gaps)===Math.max(...gaps)?String(gaps[0]):Math.min(...gaps)+"–"+Math.max(...gaps);
       return <tr key={r.key} data-shortage-row={r.product} data-shortage-stage={r.stage}><th scope="row">{r.product}</th>
         <td>{r.manufacturer?.name??missing}{r.manufacturer&&<small>{r.manufacturer.id}{r.tentative?" · "+missing:""}</small>}</td>
         <td>{orders.length===1?gaps[0]:<details><summary>{gapRange} <small>{orders.length} {t("orders","笔订单","筆訂單","pedidos")}</small></summary>{orders.map(o=><button type="button" key={o.inquiry} onClick={()=>openOrder(o.project,o.inquiry)}>{o.inquiry} · {o.needed-o.onHand}<ArrowUpRight size={11}/></button>)}</details>}</td>
-        <td>{r.available??previous?.answer.available??(answered?missing:"—")}</td><td>{r.ship||(answered?missing:"—")}</td><td>{r.eta||previous?.answer.eta||(answered?missing:"—")}{previous&&<small>{previous.name}</small>}</td>
+        <td>{r.available??previous?.answer.available??(answered?missing:"—")}</td><td>{r.ship||(answered?missing:"—")}</td><td>{r.eta||previous?.answer.eta||(answered?missing:"—")}{previous?.answer.availableOn&&<small>{t("Expected availability","预计有货","預計有貨","Disponibilidad prevista")} {previous.answer.availableOn}</small>}{previous&&<small>{previous.name}</small>}</td>
         <td><span className={"lx-shortage-state "+r.stage}>{r.unmatched?t("Reply needs matching","已收信 · 待核对型号","已收信 · 待核對型號","Respuesta por asociar"):t(...filters[r.stage])}</span>{r.updated>0&&<small>{dateInShanghai(r.updated,d.locale,{hour:"2-digit",minute:"2-digit",hour12:false})}</small>}</td>
         <td>{r.threadId&&<button type="button" data-shortage-source onClick={()=>d.go("suppliers",r.threadId)}>{answered?t("View reply","查看回信","查看回信","Ver respuesta"):t("View inquiry","查看询货","查看詢貨","Ver consulta")}<ArrowUpRight size={12}/></button>}
           {closed&&orders.length===1&&!r.threadId&&<button type="button" onClick={()=>openOrder(orders[0].project,orders[0].inquiry)}>{t("Source order","来源订单","來源訂單","Pedido")}<ArrowUpRight size={12}/></button>}

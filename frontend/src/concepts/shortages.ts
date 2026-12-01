@@ -75,20 +75,32 @@ export function shortageRows(checks:ShortageCheck[],threads:Record<string,Suppli
 
 export function supplierInquiryGroups(checks:ShortageCheck[],threads:Record<string,SupplierThread>,workspace:WorkspaceData,today:number) {
   const active=checks.filter(c=>businessDay(c.checked)===today);
-  // The register groups by supplier and model across orders. A draft is covered only by mail for this order.
-  const mailByOrder=new Map(active.map(c=>[orderKey(c.project,c.inquiry),{} as Record<string,SupplierThread>]));
-  for(const [id,thread] of Object.entries(threads)){
-    const mail=mailByOrder.get(orderKey(thread.project,thread.inquiry));
-    if(mail)mail[id]=thread;
+  type Prior = {threadId:string;product:string;manufacturer?:Manufacturer;updated:number;replied:boolean;available:number|null;eta:string;availableOn:string};
+  const history=new Map<string,Prior>();
+  for(const [threadId,thread] of Object.entries(threads)){
+    if(!thread.delivery || !thread.sentAt)continue;
+    for(const {product} of thread.lines){
+      const key=JSON.stringify([thread.manufacturer?.id??orderKey(thread.project,thread.inquiry),product]);
+      const record:Prior={threadId,product,manufacturer:thread.manufacturer,updated:thread.sentAt,replied:false,available:null,eta:"",availableOn:""};
+      for(const reply of thread.replies){
+        const answer=reply.answers[product];
+        if(!answer)continue;
+        record.updated=Math.max(record.updated,reply.receivedAt);
+        record.replied=true;
+        record.available=answer.available??record.available;
+        record.eta=answer.eta||record.eta;
+        record.availableOn=answer.availableOn||record.availableOn;
+      }
+      const old=history.get(key);
+      if(!old || (record.replied&&!old.replied) || (record.replied===old.replied&&record.updated>=old.updated))history.set(key,record);
+    }
   }
-  const sentByOrder=new Map(Array.from(mailByOrder,([key,mail])=>[key,shortageRows([],mail,workspace,today)]));
-  const covered:ShortageRow[]=[], unassigned:SupplierLine[]=[], pending:SupplierLine[]=[];
+  const covered:Prior[]=[], unassigned:SupplierLine[]=[], pending:SupplierLine[]=[];
   const suppliers=new Map((workspace.manufacturers??[]).map(m=>[m.id,m]));
   const groups=new Map<string,SupplierLine[]>();
   for(const c of active){
     const supplier=suppliers.get(workspace.productManufacturers?.[c.product]??"");
-    const prior=sentByOrder.get(orderKey(c.project,c.inquiry))?.find(r=>r.day===today&&r.product===c.product&&r.stage!=="unasked"
-      &&(!supplier||!r.manufacturer||r.manufacturer.id===supplier.id));
+    const prior=history.get(JSON.stringify([supplier?.id??orderKey(c.project,c.inquiry),c.product]));
     if(prior){covered.push(prior);continue;}
     const line={product:c.product,needed:c.needed,onHand:c.onHand};
     pending.push(line);

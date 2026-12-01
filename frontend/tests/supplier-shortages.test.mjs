@@ -48,10 +48,17 @@ test("a sent inquiry covers its supplier and keeps the historical recipient afte
   assert.equal(receipt.manufacturer.id,"A");
 });
 
-test("a reply to another inquiry does not remove its models from this inquiry's draft",()=>{
+test("previously requested models stay out of subsequent drafts even across days",()=>{
   const earlier={manufacturer:manufacturers[0],project:"P",inquiry:"previous",sentAt:day-1000,
     delivery:"smtp",lines:checks.slice(1),replies:[{id:"reply",receivedAt:now-1000,answers:{}}]};
   const result=group(["A","A","A"],{earlier});
-  assert.deepEqual(result.groups.get("A").map(l=>l.product),skus);
-  assert.equal(result.covered.length,0);
+  assert.deepEqual(result.groups.get("A").map(l=>l.product),skus.slice(0,1));
+  assert.deepEqual(result.covered.map(r=>r.product),skus.slice(1));
+  assert.ok(result.covered.every(r=>!r.replied));
+  earlier.replies[0].answers[skus[1]]={available:12,eta:"12月8日",ship:""};
+  const reused=group(["A","A","A"],{earlier});
+  assert.equal(reused.covered[0].eta,"12月8日");
+  assert.equal(reused.covered[0].available,12);
+  assert.equal(reused.covered[1].replied,false);
+  assert.equal(group(["A","A","B"],{earlier}).groups.get("B")[0].product,skus[2]);
 });

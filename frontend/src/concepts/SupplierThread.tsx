@@ -67,7 +67,7 @@ export function SupplierThreadCard({thread,update,initiallyOpen=true}: {thread:S
         const status=linked?(a.reviewed?t("Reviewed","已核对","已核對","Revisado"):t("Replied","已回复","已回覆","Respondido")):t("Awaiting reply","待回复","待回覆","Sin respuesta");
         const product=d.catalog[l.product];
         return <tr key={l.product} data-supplier-result={l.product} data-reply-state={linked?(a.reviewed?"confirmed":"review"):"waiting"}><th scope="row">{product?.sku||l.product}{product&&<small>{catalogDescription(product,d.locale)}</small>}</th><td>{gap}</td>
-          <td>{a.available??(linked?pending:"—")}{remaining>0&&<small>{t(remaining+" still needed","还差 "+remaining+" 件","還差 "+remaining+" 件","Faltan "+remaining)}</small>}</td><td>{a.ship||(linked?pending:"—")}</td><td>{a.eta||(linked?pending:"—")}</td>
+          <td>{a.available??(linked?pending:"—")}{remaining>0&&<small>{t(remaining+" still needed","还差 "+remaining+" 件","還差 "+remaining+" 件","Faltan "+remaining)}</small>}</td><td>{a.ship||(linked?pending:"—")}</td><td>{a.eta||(linked?pending:"—")}{a.availableOn&&<small>{t("Expected availability","预计有货","預計有貨","Disponibilidad prevista")} {a.availableOn}</small>}</td>
           <td>{thread.replies.length?<button type="button" className="lx-supplier-review-link" title={t("Review or link a reply","核对或关联回信","核對或關聯回信","Revisar o asociar una respuesta")}
             onClick={()=>setReview(l.product)}>{status}</button>:status}</td></tr>;
       })}</tbody></table></div>

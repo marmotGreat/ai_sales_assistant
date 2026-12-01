@@ -45,9 +45,9 @@ export function SupplierInquiry({project,inquiry,job,rows,ready,onStockChanged}:
         {drafts.map(group=><ManufacturerDraft key={group.scope} {...draftProps} {...group}/>)}
       </section>
     </>}
-    {!!covered.length&&<div className="lx-covered-shortages">{covered.map(r=><div key={r.key} data-covered-shortage={r.product}><b>{d.catalog[r.product]?.sku||r.product}</b>
+    {!!covered.length&&<div className="lx-covered-shortages">{covered.map(r=><div key={r.product} data-covered-shortage={r.product}><b>{d.catalog[r.product]?.sku||r.product}</b>
       {d.catalog[r.product]&&<span>{catalogDescription(d.catalog[r.product],d.locale)}</span>}
-      <span>{r.manufacturer&&r.manufacturer.name+" · "}{r.stage==="replied"?t("Using today's reply","沿用今日答复","沿用今日答覆","Respuesta de hoy"):r.unmatched?t("Reply needs matching","已收信 · 待核对型号","已收信 · 待核對型號","Respuesta por asociar"):t("Already asked today · awaiting reply","今日已询 · 待回复","今日已詢 · 待回覆","Ya consultado · pendiente")}{r.available!==null&&" · "+t("Available ","可供 ","可供 ","Disponibles ")+r.available}{r.eta&&" · "+t("ETA ","到货 ","到貨 ","Entrega ")+r.eta}</span>
+      <span>{r.manufacturer&&r.manufacturer.name+" · "}{r.replied?t("Supplier replied","供应商已回复","供應商已回覆","Proveedor respondió"):t("Already asked · awaiting details","已询货 · 待供应商确认","已詢貨 · 待供應商確認","Ya consultado · pendiente")}{r.available!==null&&" · "+t("Available ","可供 ","可供 ","Disponibles ")+r.available}{r.availableOn&&" · "+t("Expected availability ","预计有货 ","預計有貨 ","Disponibilidad prevista ")+r.availableOn}{r.replied&&!r.availableOn&&!r.eta&&" · "+t("Arrival pending","到货时间待确认","到貨時間待確認","Entrega por confirmar")}{r.eta&&" · "+t("ETA ","到货 ","到貨 ","Entrega ")+r.eta}</span>
       <button type="button" onClick={()=>d.go("suppliers",r.threadId)}>{t("View email","查看往来","查看往來","Ver correo")}</button></div>)}</div>}
     {threads.map(([id,thread])=><details key={id} className="lx-supplier-original" data-supplier-thread={thread.to}>
       <summary>{t("Sent email","已发邮件","已寄郵件","Correo enviado")} · {thread.to} · {thread.subject}</summary><p>{thread.body}</p></details>)}
@@ -160,7 +160,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
       const thread:SupplierThread={to:mail.to.trim(),subject:mail.subject.trim(),body:mail.body,delivery:"simulated",
         manufacturer,project,inquiry,lines:selected.map(line=>({...line})),sentAt,messageId,replies:[]};
       const changed=await d.recordSupplierInquiry(prev=>{
-        const receipts=restoreSupplierDeliveries(prev,current.supplierDeliveries);
+        const receipts=restoreSupplierDeliveries(prev,current.supplierDeliveries,d.catalog);
         const latest=supplierInquiryGroups(checks,receipts.supplierThreads??{},current,today).groups.get(manufacturer.id)??[];
         if(selected.some(line=>!latest.some(r=>r.product===line.product)))return prev;
         const exclusions={...prev.supplierExclusions},drafts={...prev.supplierMail};

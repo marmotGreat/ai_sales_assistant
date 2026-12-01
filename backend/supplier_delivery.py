@@ -302,15 +302,15 @@ def send(scope, data):
         stamp = store.timestamp()
         day = business_day(stamp)
         selected = {l["product"] for l in lines}
-        for row in con.execute("""SELECT state,payload FROM supplier_deliveries WHERE scope=? AND day=?
-                AND project=? AND inquiry=? AND (manufacturer=? OR manufacturer='')""",(scope,day,project,inquiry,manufacturer_id)):
+        for row in con.execute("""SELECT state,payload FROM supplier_deliveries WHERE scope=? AND
+                (manufacturer=? OR (manufacturer='' AND project=? AND inquiry=?))""",(scope,manufacturer_id,project,inquiry)):
             old = json.loads(row["payload"])
             if selected.isdisjoint(l["product"] for l in old["lines"]):
                 continue
             if row["state"] == "sent" and all(old.get(k) == delivery.get(k) for k in ("project","inquiry","from","to","subject","body","lines","manufacturer")):
                 return old
             if row["state"] == "sent":
-                abort(409, description="本单所选型号今天已有询货，请查看厂家往来邮件。")
+                abort(409, description="所选型号已向该供应商询货，请刷新并查看已有回信。")
             abort(409, description="这封询货正在发送或等待核实服务器回执，请查看发送状态。")
         con.execute("INSERT INTO supplier_deliveries VALUES(?,?,?,?,?,?,?,?,?)",
                     (scope,mid,day,manufacturer_id,project,inquiry,stamp,"sending",store.dump(delivery)))

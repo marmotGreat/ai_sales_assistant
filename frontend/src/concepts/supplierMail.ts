@@ -7,7 +7,7 @@ import { businessDay } from "./shortages";
 export const lineKey = (line: SupplierLine) => JSON.stringify([line.product, line.needed, line.onHand]);
 export const dailyDraftKey = (day:number,key:string) => JSON.stringify([day,key]);
 
-export function restoreSupplierDeliveries(data:UserData, receipts:Record<string,SupplierThread> = {}):UserData {
+export function restoreSupplierDeliveries(data:UserData, receipts:Record<string,SupplierThread> = {}, catalog:Catalog={}):UserData {
   const updates:Record<string,SupplierThread>={};
   for(const [id,receipt] of Object.entries(receipts)){
     const saved=data.supplierThreads?.[id];
@@ -15,19 +15,19 @@ export function restoreSupplierDeliveries(data:UserData, receipts:Record<string,
     for(const incoming of receipt.replies){
       const savedReply=next.replies.find(r=>r.id===incoming.id);
       if(savedReply){
-        const parsed=extractSupplierAnswers(incoming.body,receipt.lines);
+        const parsed=extractSupplierAnswers(incoming.body,receipt.lines,catalog);
         let answers=savedReply.answers;
         for(const [product,fields] of Object.entries(parsed)){
           const old=answers[product];
           if(old?.reviewed)continue;
-          if(!old || (old.available===null && fields.available!==null) || (!old.ship && fields.ship) || (!old.eta && fields.eta)){
-            answers={...answers,[product]:{...fields,available:old?.available??fields.available,ship:old?.ship||fields.ship,eta:old?.eta||fields.eta}};
+          if(!old || (old.available===null && fields.available!==null) || (!old.availableOn && fields.availableOn) || (!old.ship && fields.ship) || (!old.eta && fields.eta)){
+            answers={...answers,[product]:{...fields,availableOn:old?.availableOn||fields.availableOn,available:old?.available??fields.available,ship:old?.ship||fields.ship,eta:old?.eta||fields.eta}};
           }
         }
         if(answers!==savedReply.answers)next={...next,replies:next.replies.map(r=>r===savedReply?{...r,answers}:r)};
         continue;
       }
-      next=appendSupplierReply(next,{...incoming,answers:Object.keys(incoming.answers).length?incoming.answers:extractSupplierAnswers(incoming.body,receipt.lines)});
+      next=appendSupplierReply(next,{...incoming,answers:Object.keys(incoming.answers).length?incoming.answers:extractSupplierAnswers(incoming.body,receipt.lines,catalog)});
     }
     if(next!==saved)updates[id]=next;
   }
@@ -179,6 +179,7 @@ function readAnswer(excerpt: string): SupplierAnswer {
     for (const match of excerpt.matchAll(pattern)) quantities.add(Number(match[1]));
   }
   for (const match of excerpt.matchAll(/(?:有|库存|庫存)\s*(\d{1,7})\s*(?:件|台|个|個|套|把|张|張)/g)) quantities.add(Number(match[1]));
+  for(const match of excerpt.matchAll(/有[货貨][，,：:\s]*(\d{1,7})\s*(?:件|台|个|個|套|把|张|張)/g)) quantities.add(Number(match[1]));
   const noStock = /(?:无货|無貨|无现货|無現貨|out of stock|sin existencias)/i.test(excerpt);
   if (noStock) quantities.add(0);
   const date = String.raw`(\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?|\d{1,2}\s*月\s*\d{1,2}\s*[日号號]?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?)(?!\d)`;
@@ -192,27 +193,35 @@ function readAnswer(excerpt: string): SupplierAnswer {
   };
   return {
     available: quantities.size===1 ? [...quantities][0] : null,
+    availableOn: dateAfter("补货日期|補貨日期|back in stock","有货|有貨|可供货|可供貨"),
     ship: dateAfter("最早(?:发货|發貨|出貨)(?:日期|日)?|(?:发货|發貨|出貨)(?:日期|日)?|(?:earliest )?ship(?:ping)?(?: date)?|(?:primer )?env[ií]o","发货|發貨|出貨"),
     eta: dateAfter("预计到货(?:日期|日)?|預計到貨(?:日期|日)?|到[货貨](?:日期|日)?|ETA|(?:estimated )?delivery(?: date)?|arriv(?:es?|al)(?: date)?|entrega(?: estimada)?","到货|到貨|送达|送達"),
     evidence: excerpt, reviewed: false,
   };
 }
 
-export function extractSupplierAnswers(body: string, lines: SupplierLine[]) {
+export function extractSupplierAnswers(body: string, lines: SupplierLine[], catalog:Catalog={}) {
   const models = new Map<string, string | null>();
   for (const {product} of lines) {
     const id = product.toUpperCase(), sku = id.replace(/#\d+$/, "");
     if (id !== sku) models.set(id, product);
     models.set(sku, models.has(sku) ? null : product);
   }
+  const normalize=(s:string)=>s.normalize("NFKC").toLowerCase().replace(/[“”]/g,'"').replace(/\s+/g," ").trim();
+  const descriptions=lines.flatMap(({product})=>catalog[product]?locales.map(locale=>({product,label:normalize(catalogDescription(catalog[product],locale))})):[]);
   const blocks = new Map<string, string[]>();
   let product = "";
   for (const raw of body.split(/\r?\n/)) {
     const line = raw.trim();
     if (/^-+\s*(?:original message|forwarded message|原始邮件|原始郵件)|^On .+wrote:|^El .+escribió:|^在.+(?:写道|寫道)[:：]|^(?:发件人|寄件者|From)\s*[:：]/i.test(line)) break;
     if (!line || line.startsWith(">")) { product = ""; continue; }
-    const tokens = [...new Set((line.match(/\b[A-Z][A-Z0-9&]*-(?=[A-Z0-9#-]*\d)[A-Z0-9]+(?:[-#][A-Z0-9]+)*\b/gi) ?? []).map(s => s.toUpperCase()))];
-    if (tokens.length) product = tokens.length === 1 ? models.get(tokens[0]) ?? "" : "";
+    const normalized=normalize(line);
+    const matches=descriptions.filter(d=>d.label && (normalized===d.label || normalized.startsWith(d.label+" ")));
+    const described=new Set(matches.map(d=>d.product));
+    const remainder=matches.length?normalized.slice(Math.max(...matches.map(m=>m.label.length))):line;
+    const tokens = [...new Set((remainder.match(/\b[A-Z][A-Z0-9&]*-(?=[A-Z0-9#-]*\d)[A-Z0-9]+(?:[-#][A-Z0-9]+)*\b/gi) ?? []).map(s => s.toUpperCase()))];
+    if(described.size) product=described.size===1 && !tokens.length?[...described][0]:"";
+    else if (tokens.length) product = tokens.length === 1 ? models.get(tokens[0]) ?? "" : "";
     else if (!/^(?:[-*•]\s*)?(?:可供|可提供|现货|現貨|最早发货|最早發貨|最早出貨|发货|發貨|出貨|预计到货|預計到貨|到货|到貨|available\b|(?:earliest )?ship(?:ment|ping)?\b|ETA\b|(?:estimated )?delivery\b|disponibles?\b|(?:primer )?env[ií]o\b|entrega\b)/i.test(line)) product = "";
     if (!product) continue;
     const paragraphs = blocks.get(product) ?? [];
@@ -222,7 +231,7 @@ export function extractSupplierAnswers(body: string, lines: SupplierLine[]) {
   const answers:Record<string,SupplierAnswer>={};
   for(const [id,text] of blocks){
     const answer=readAnswer(text.join("\n"));
-    if(answer.available!==null || answer.eta || answer.ship)answers[id]=answer;
+    if(answer.available!==null || answer.eta || answer.ship || answer.availableOn)answers[id]=answer;
   }
   return answers;
 }
@@ -236,6 +245,7 @@ export function supplierResult(thread: SupplierThread, product: string) {
     if (!answer) return;
     latest = index;
     if (answer.available !== null) { result.available = answer.available; sources.available = index; }
+    if (answer.availableOn)result.availableOn=answer.availableOn;
     if (answer.ship) { result.ship = answer.ship; sources.ship = index; }
     if (answer.eta) { result.eta = answer.eta; sources.eta = index; }
     result.evidence = answer.evidence;
@@ -251,7 +261,7 @@ export function latestSupplierAvailability(threads:Record<string,SupplierThread>
     if(manufacturer && thread.manufacturer?.id!==manufacturer)continue;
     for(const reply of thread.replies){
       const answer=reply.answers[product];
-      if(!answer || (answer.available===null && !answer.eta))continue;
+      if(!answer || (answer.available===null && !answer.eta && !answer.availableOn))continue;
       if(!newest || reply.receivedAt>newest.stamp)newest={stamp:reply.receivedAt,answer,name:thread.manufacturer?.name||thread.to};
     }
   }

@@ -105,11 +105,12 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
     (await request(action,payload,suffix)).json(),[request]);
   const quoteFile=useCallback(async(payload:Record<string,unknown>)=>(await request("quote-file",payload)).blob(),[request]);
   const {boot:loadRecords,...records}=useServerRecords(data,setData,api,scenario?.recordsVersion);
+  const catalogForMail=useRef<Catalog>({});
   const mailboxRevision=useRef<string>();
   const mailVersion=(s:Scenario)=>[s.mail?.revision,JSON.stringify(s.inbox?.counts||{})].join("/");
   const refresh=useCallback(async()=>{
     const next=await api<WorkspaceData>("workspace");
-    setWork(next);setData(prev=>restoreSupplierDeliveries(prev,next.supplierDeliveries));
+    setWork(next);setData(prev=>restoreSupplierDeliveries(prev,next.supplierDeliveries,catalogForMail.current));
   },[api]);
   useEffect(()=>{let active=true;let timeout:number;let token=localStorage.getItem(tokenKey)||localStorage.getItem("lx-project-session-v2-"+variant)||"";
     async function fetchScenario(){let resp=token?await fetch("/api/ui-demo?token="+encodeURIComponent(token),{cache:"no-store"}):null;
@@ -127,7 +128,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
       const initial=s.live?await loadRecords(token):cached?migrateSupplierMail(cached):seeded(cs);
       if(!active)return;
       mailboxRevision.current=mailVersion(s);
-      setCatalog(cs);setData(restoreSupplierDeliveries(initial,ws.supplierDeliveries));setWork(ws);setScenario(s);setLoaded(true);setError("");timeout=window.setTimeout(sync,1800);
+      catalogForMail.current=cs;setCatalog(cs);setData(restoreSupplierDeliveries(initial,ws.supplierDeliveries,cs));setWork(ws);setScenario(s);setLoaded(true);setError("");timeout=window.setTimeout(sync,1800);
     }catch{if(active)setError("boot");}}
     void boot();return ()=>{active=false;clearTimeout(timeout)};},[variant,retry,api,tokenKey,loadRecords,refresh]);
   useEffect(()=>{if(loaded&&scenario&&!scenario.live&&syncedData.current!==data){localStorage.setItem(dataKey,JSON.stringify(data));syncedData.current=data;}},[dataKey,data,loaded,scenario?.live]);

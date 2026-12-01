@@ -142,3 +142,13 @@ test("a direct reply fills one model and can inform a later shortage without exp
   assert.equal(latestSupplierAvailability(threads,model,"B"),undefined);
   assert.equal(latestSupplierAvailability(threads,shelf),undefined);
 });
+
+test("supplier availability by full description is distinct from delivery to the buyer",()=>{
+  const model="MET-WS-1424", lines=[shortage(model,30),shortage("MET-HS-1512BS",20)];
+  const body="壁挂置物架 · "+catalog[model].detail+" 预计2026年12月10日有货，300个";
+  const answers=extractSupplierAnswers(body,lines,catalog);
+  assert.equal(answers[model].availableOn,"2026年12月10日");
+  assert.equal(answers[model].available,300);
+  assert.equal(answers[model].eta,"");
+  assert.equal(answers["MET-HS-1512BS"],undefined);
+});
