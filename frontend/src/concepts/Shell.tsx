@@ -1,4 +1,5 @@
 import { LogOut } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { labels, useText, type Locale } from "./model";
 import { Language } from "./Language";
 import { useDesk } from "./context";
@@ -25,25 +26,52 @@ export function Drawing({index=0,detail=false,furnished=true}:{index?:number;det
   </svg>
 }
 export { Language };
+function AccountMenu() {
+  const t = useText();
+  const menu = useRef<HTMLDetailsElement>(null);
+  const account = t("Account menu", "账户菜单", "帳戶選單", "Menú de cuenta");
+
+  useEffect(() => {
+    function dismissOutside(event: PointerEvent) {
+      const panel = menu.current;
+      if (panel?.open && event.target instanceof Node && !panel.contains(event.target)) panel.open = false;
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    return () => document.removeEventListener("pointerdown", dismissOutside);
+  }, []);
+
+  return <details className="lx-account-menu" ref={menu}
+    onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+    }}
+    onKeyDown={event => {
+      if (event.key === "Escape" && event.currentTarget.open) {
+        event.stopPropagation();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }
+    }}>
+    <summary className="lx-mini-avatar" aria-label={account} title={account}>SA</summary>
+    <form className="lx-account-popover" method="post" action="/logout">
+      <button type="submit"><LogOut size={16} aria-hidden="true"/>{t("Sign out", "退出登录", "登出", "Cerrar sesión")}</button>
+    </form>
+  </details>;
+}
+
 export function Shell({ children, setLang }: {
   children: React.ReactNode; setLang: (lang: Locale) => void;
 }) {
   const d = useDesk(), t = useText();
-  const signOut = t("Sign out", "退出登录", "登出", "Cerrar sesión");
-  const identity = t("Sales", "销售", "銷售", "Ventas");
 
   return <div className={"lx-shell lx-" + d.variant + " lx-page-" + d.screen}>
     <header className="lx-top">
       <div className="lx-top-start">
-        <form method="post" action="/logout">
-          <button className="lx-sign-out" type="submit"><LogOut size={16} aria-hidden="true"/>{signOut}</button>
-        </form>
         <button className="lx-logo-button" aria-label={"NineClaw · AI Sales Agent · " + t(...labels.home)} onClick={() => d.go("home")}><Brand/></button>
       </div>
       <WorkspaceNavigation/>
       <div className="lx-top-tools">
         <Language value={d.locale} onChange={setLang}/>
-        <span className="lx-mini-avatar" role="img" title={identity} aria-label={identity}>SA</span>
+        <AccountMenu key={d.screen}/>
       </div>
     </header>
     {d.error && <div role="alert" className="lx-error">{t("The local service is unavailable.", "本地服务暂时不可用。", "本機服務暫時無法使用。", "El servicio local no está disponible.")}

@@ -61,15 +61,26 @@
   color: var(--ink); font-weight: 650; box-shadow: inset 0 -2px 0 currentColor;
 }
 .studio .lx-workspace-nav .lx-nav-item:focus-visible { outline-offset: -3px; }
-.lx-top-start { display: flex; align-items: center; gap: clamp(8px, 1.15vw, 18px); min-width: 0; }
-.lx-top-start form { flex: none; margin: 0; }
+.lx-top-start { display: flex; align-items: center; min-width: 0; }
 .lx-top-start .lx-logo-button, .lx-top-start .lx-brand { min-width: 0; }
 .lx-top-start .lx-brand b { overflow: hidden; text-overflow: ellipsis; }
-.studio .lx-sign-out { min-height: 36px; gap: 6px; padding: 6px 9px; white-space: nowrap; }
 .lx-top-tools { justify-self: end; gap: 12px; white-space: nowrap; }
+.lx-account-menu { position: relative; flex: none; }
 .lx-mini-avatar {
-  display: grid; place-items: center; width: 29px; height: 29px; border-radius: 50%;
-  background: #242423; color: white; font: 500 11px var(--mono);
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  background: #242423; color: white; font: 500 12px var(--mono); list-style: none; cursor: pointer;
+}
+.lx-mini-avatar::-webkit-details-marker { display: none; }
+.lx-mini-avatar:hover, .lx-account-menu[open] > summary { background: #41413e; }
+.studio .lx-account-popover {
+  position: absolute; z-index: 10; inset-inline-end: 0; top: calc(100% + 6px);
+  min-width: 148px; margin: 0; padding: 4px; background: white;
+  border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 6px 18px #0002;
+}
+.studio .lx-account-popover button { justify-content: flex-start; min-height: 38px; border: 0; }
+@media (pointer: coarse) {
+  .lx-mini-avatar { width: 44px; height: 44px; }
+  .studio .lx-account-popover button { min-height: 44px; }
 }
 .lx-language { display: flex; align-items: center; gap: 5px; color: #383836; }
 .lx-language-picker { position: relative; width: calc(4em + 28px); font-size: 12px; }
@@ -95,9 +106,6 @@
   .lx-top-tools { grid-column: 2; grid-row: 1; }
   .lx-workspace-nav { grid-column: 1/-1; grid-row: 2; gap: 5px; }
   .studio .lx-workspace-nav .lx-nav-item { min-height: 37px; font-size: 13px; padding-inline: 8px; }
-}
-@media (max-width: 460px) {
-  .lx-top-tools .lx-mini-avatar { display: none; }
 }
 @media (max-width: 380px) {
   .lx-top-start .lx-brand b { display: none; }
