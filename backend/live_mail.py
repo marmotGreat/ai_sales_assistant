@@ -167,7 +167,7 @@ def collect(scope, box, on_arrival=None):
     return len(uids) > BATCH
 
 
-def link_existing(con, scope, message):
+def link_existing(con, scope, message, *, supplier_only=False):
     parents = list(reversed(threads.headers(message["reply_to"]))) or list(reversed(message["refs"]))
     for parent in parents:
         linked = con.execute("""SELECT id,payload FROM supplier_deliveries WHERE scope=? AND state='sent' AND id=?
@@ -183,6 +183,8 @@ def link_existing(con, scope, message):
                 con.execute("UPDATE supplier_deliveries SET payload=? WHERE scope=? AND id=?", (store.dump(delivery),scope,linked["id"]))
                 store.event(con,scope,delivery["inquiry"],"supplierReply",parent,message["subject"],message["sender"])
             return "supplier", linked["id"]
+        if supplier_only:
+            continue
         customer = con.execute("""SELECT p.inquiry,r.sender FROM mail_items p JOIN mail_items r ON r.scope=p.scope AND
             r.inquiry=p.inquiry AND r.kind='original' WHERE p.scope=? AND p.mid=?""", (scope,parent)).fetchone()
         if customer and customer["sender"].casefold() == message["sender"].casefold():
@@ -196,6 +198,16 @@ def link_existing(con, scope, message):
 def extract_one(scope, address, row):
     message = json.loads(row["content"])
     key = (scope,address,message["mid"])
+    if message.get("reply_to") or message.get("refs"):
+        with store.db() as con:
+            con.execute("BEGIN IMMEDIATE")
+            queued = con.execute("SELECT 1 FROM imap_mail WHERE scope=? AND account=? AND mid=? AND state='queued' AND inquiry=''", key).fetchone()
+            if queued:
+                supplier = link_existing(con, scope, message, supplier_only=True)
+                if supplier:
+                    con.execute("UPDATE imap_mail SET state='supplier',inquiry=?,decision=? WHERE scope=? AND account=? AND mid=?",
+                                (supplier[1], store.dump({"mode":"supplier-reply","processed":store.timestamp()}), *key))
+                    return
     now = store.timestamp()
     lease = now+120000
     with store.db() as con:

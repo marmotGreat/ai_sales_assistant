@@ -5,6 +5,7 @@ import { useDesk, type Desk } from "./context";
 import { useText, type CheckBatch, type CheckRow, type Text } from "./model";
 import { productName, productUse, categoryName } from "../lib/productText";
 import { dateInShanghai } from "./shortages";
+import { latestSupplierAvailability } from "./supplierMail";
 import { SupplierInquiry } from "./SupplierInquiry";
 import { consolidate } from "./ordering";
 
@@ -38,6 +39,7 @@ function StockItem({row}:{row:CheckRow}) {
   const unknown=pending?"…":t("Unknown","未知","未知","Desconocido");
   const use=product&&productUse(product,d.locale);
   const low=row.status==="short"||row.status==="out";
+  const prior=low?latestSupplierAvailability(d.data.supplierThreads??{},row.product,supplier?.id):undefined;
   const Icon=low?TriangleAlert:pending?CircleDashed:row.status==="available"?Check:CircleHelp;
   const fmt=(stamp:number)=>dateInShanghai(stamp,d.locale,{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
   return <article className="lx-stock-card" data-checked-product={row.product} data-stock-status={row.status}>
@@ -54,10 +56,13 @@ function StockItem({row}:{row:CheckRow}) {
       <div><dt>{t("Unit price","单价","單價","Precio unitario")}</dt><dd>{row.unit==null?unknown:usd(row.unit)}</dd></div>
     </dl>
     {supplier&&<div className="lx-stock-supplier"><span>{t("Supplier","供应商","供應商","Proveedor")}</span><b>{supplier.name}</b></div>}
+    {prior&&<p data-supplier-availability><strong>{prior.name}</strong>
+      {prior.answer.available!==null&&<> · {t("Available","可供","可供","Disponibles")} {prior.answer.available}</>}
+      {prior.answer.eta&&<> · {t("Estimated arrival","预计到货","預計到貨","Entrega estimada")} {prior.answer.eta}</>}</p>}
     <dl className="lx-stock-dates">
       <div><dt>{t("Stock updated","库存更新","庫存更新","Stock actualizado")}</dt><dd>{row.changed?fmt(row.changed):unknown}</dd></div>
       <div><dt>{t("Checked","核验时间","核驗時間","Verificado")}</dt><dd>{row.checked?fmt(row.checked):"…"}</dd></div>
-      {(low||row.eta)&&<div><dt>{t("Expected arrival","预计到货","預計到貨","Llegada prevista")}</dt>
+      {((low&&!prior?.answer.eta)||row.eta)&&<div><dt>{t("Expected arrival","预计到货","預計到貨","Llegada prevista")}</dt>
         <dd data-stock-eta>{row.eta||t("Awaiting confirmation","待确认","待確認","Por confirmar")}</dd></div>}
     </dl>
   </article>;

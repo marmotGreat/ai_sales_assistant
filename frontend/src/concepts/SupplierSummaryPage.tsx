@@ -89,7 +89,7 @@ export function SupplierSummaryPage({example,matching,message}:{example:boolean;
           entries.length+" inquiries · "+answered+"/"+total+" lines answered", entries.length+" 封询货 · 已回复 "+answered+"/"+total+" 项",
           entries.length+" 封詢貨 · 已回覆 "+answered+"/"+total+" 項",entries.length+" consultas · "+answered+"/"+total+" líneas respondidas")}</span></header>
           {entries.map(([id,s],i)=><div key={id}><div className="lx-supply-origin">{d.workspace.projects.find(p=>p.id===s.project)?.name??s.project}
-            <button type="button" onClick={()=>d.go("review",s.inquiry)}>{t("Open source order","打开原订单","開啟原訂單","Abrir pedido")}<ArrowUpRight size={12}/></button></div>
+</div>
             <StoredSupplierThread key={opened===id?"selected":"normal"} mailId={id} initiallyOpen={i===0||opened===id}/></div>)}
         </section>;
       })}

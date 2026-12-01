@@ -433,7 +433,8 @@ class Workbench(unittest.TestCase):
             con.execute("INSERT INTO supplier_deliveries VALUES(?,?,?,?,?,?,?,?,?)",
                         (self.scope,mid,1,manufacturer,project,ident,store.timestamp(),"sent",store.dump(mail)))
         live_mail.collect(self.scope,Inbox({12:message("<supplier-reply@example.test>",sku1+" available 3","factory@example.test",mid)}))
-        with patch("mail_intent.classify_deepseek",side_effect=AssertionError):self.extract()
+        with patch("mail_extraction.extract",side_effect=AssertionError("Supplier mail must bypass inquiry extraction")):
+            self.extract()
         delivery=store.workspace(self.scope)["supplierDeliveries"][mid]
         self.assertEqual(1,len(delivery["replies"]))
         self.assertEqual("factory@example.test",delivery["replies"][0]["sender"])

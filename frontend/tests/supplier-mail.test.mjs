@@ -128,3 +128,17 @@ test("long names stay within 60 Unicode characters, with space for the item coun
   assert.equal(Array.from(single).length,60);
   assert.ok(single.endsWith("…"));
 });
+
+test("a direct reply fills one model and can inform a later shortage without expiry", () => {
+  const {latestSupplierAvailability}=jiti(import.meta.url)("../src/concepts/supplierMail.ts");
+  const model="MET-HS-1512BS", shelf="MET-WS-1424";
+  const lines=[shortage(model,20),shortage(shelf,30)];
+  const answers=extractSupplierAnswers(model+" 有 12 件，预计 12 月 8 日到货。\n> "+shelf+" available 30",lines);
+  assert.equal(answers[model].available,12);
+  assert.equal(answers[model].eta,"12 月 8 日");
+  assert.equal(answers[shelf],undefined);
+  const threads={one:{manufacturer:{id:"A",name:"Supplier A"},replies:[{receivedAt:1,answers}]}};
+  assert.deepEqual(latestSupplierAvailability(threads,model,"A").answer,answers[model]);
+  assert.equal(latestSupplierAvailability(threads,model,"B"),undefined);
+  assert.equal(latestSupplierAvailability(threads,shelf),undefined);
+});

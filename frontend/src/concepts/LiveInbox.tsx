@@ -21,7 +21,7 @@ export function LiveInbox(){
       .catch(e=>{if(active)setError(e.message)});
     return ()=>{active=false};
   },[d.api,selected,retry]);
-  const names:Record<string,string>={queued:t("Awaiting AI","待识别","待辨識","Pendiente"),inquiry:t("Inquiry","询价","詢價","Consulta"),
+  const names:Record<string,string>={queued:t("Awaiting AI","待识别","待辨識","Pendiente"),inquiry:t("Quote inquiry","报价咨询","報價諮詢","Consulta de cotización"),extracted:t("Quote inquiry","报价咨询","報價諮詢","Consulta de cotización"),
     revision:t("Revised inquiry","修改询价","修改詢價","Revisión"),review:t("Review","待核对","待核對","Revisar"),other:t("Other","其他邮件","其他郵件","Otro"),
     supplier:t("Manufacturer reply","厂家回复","廠家回覆","Respuesta del fabricante"),reply:t("Customer reply","客户回复","客戶回覆","Respuesta del cliente")};
   return <section className="lx-live-inbox"><h2>{t("Synced messages","已同步来信","已同步來信","Correo sincronizado")}</h2>
@@ -30,8 +30,8 @@ export function LiveInbox(){
     </tr></thead><tbody>{page.messages.map(m=>{
       const opensInquiry=!!m.inquiry&&["queued","extracted","inquiry","revision","review"].includes(m.state);
       return <tr key={m.id}><td>{m.sender}</td>
-        <td><button type="button" aria-expanded={opensInquiry?undefined:selected===m.id} onClick={()=>opensInquiry?d.go("review",m.inquiry):select(selected===m.id?0:m.id)}>{m.subject||"—"}</button></td>
-        <td>{new Date(m.received).toLocaleString(d.locale)}</td><td>{m.durationMs!=null ? <>{t("Extracted","已提取","已擷取","Procesado")} · {m.itemCount} {t("items","项","項","artículos")} · {m.durationMs} ms</> : names[m.state]}</td></tr>;
+        <td><button type="button" aria-expanded={opensInquiry?undefined:selected===m.id} onClick={()=>m.state==="supplier"&&m.inquiry?d.go("suppliers",m.inquiry):opensInquiry?d.go("review",m.inquiry):select(selected===m.id?0:m.id)}>{m.subject||"—"}</button></td>
+        <td>{new Date(m.received).toLocaleString(d.locale)}</td><td>{m.durationMs!=null ? <>{names[m.state]} · {m.itemCount} {t("items","项","項","artículos")} · {m.durationMs} ms</> : names[m.state]}</td></tr>;
     })}</tbody></table></div>}
     {!page.messages.length&&<p>{t("No messages synced yet.","暂无已同步来信。","暫無已同步來信。","Todavía no hay correo sincronizado.")}</p>}
     {original&&<article><b>{page.messages.find(m=>m.id===selected)?.subject}</b><pre>{original.body}</pre>{!!original.extracted?.length&&<ul>{original.extracted.map((line,i)=><li key={i}>{line.label}{line.qty!=null&&" × "+line.qty}</li>)}</ul>}{original.evidence&&<small>{t("AI evidence","识别依据","辨識依據","Evidencia")} · {original.evidence}</small>}</article>}

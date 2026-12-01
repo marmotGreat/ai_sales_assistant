@@ -13,7 +13,20 @@ export function restoreSupplierDeliveries(data:UserData, receipts:Record<string,
     const saved=data.supplierThreads?.[id];
     let next=saved??{...receipt,replies:[]};
     for(const incoming of receipt.replies){
-      if(next.replies.some(r=>r.id===incoming.id))continue;
+      const savedReply=next.replies.find(r=>r.id===incoming.id);
+      if(savedReply){
+        const parsed=extractSupplierAnswers(incoming.body,receipt.lines);
+        let answers=savedReply.answers;
+        for(const [product,fields] of Object.entries(parsed)){
+          const old=answers[product];
+          if(old?.reviewed)continue;
+          if(!old || (old.available===null && fields.available!==null) || (!old.ship && fields.ship) || (!old.eta && fields.eta)){
+            answers={...answers,[product]:{...fields,available:old?.available??fields.available,ship:old?.ship||fields.ship,eta:old?.eta||fields.eta}};
+          }
+        }
+        if(answers!==savedReply.answers)next={...next,replies:next.replies.map(r=>r===savedReply?{...r,answers}:r)};
+        continue;
+      }
       next=appendSupplierReply(next,{...incoming,answers:Object.keys(incoming.answers).length?incoming.answers:extractSupplierAnswers(incoming.body,receipt.lines)});
     }
     if(next!==saved)updates[id]=next;
@@ -165,17 +178,22 @@ function readAnswer(excerpt: string): SupplierAnswer {
   ]) {
     for (const match of excerpt.matchAll(pattern)) quantities.add(Number(match[1]));
   }
+  for (const match of excerpt.matchAll(/(?:有|库存|庫存)\s*(\d{1,7})\s*(?:件|台|个|個|套|把|张|張)/g)) quantities.add(Number(match[1]));
   const noStock = /(?:无货|無貨|无现货|無現貨|out of stock|sin existencias)/i.test(excerpt);
   if (noStock) quantities.add(0);
-  const date = "(\\d{4}[-/.年]\\d{1,2}[-/.月]\\d{1,2}日?)(?!\\d)";
-  const dateAfter = (words: string) => {
-    const values = new Set(Array.from(excerpt.matchAll(new RegExp("(?:" + words + ")[\\s:：=]*(?:is|on|el|为|為|是)?\\s*" + date,"gi")), match=>match[1]));
+  const date = String.raw`(\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?|\d{1,2}\s*月\s*\d{1,2}\s*[日号號]?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?)(?!\d)`;
+  const dateAfter = (words: string, suffix: string) => {
+    const values = new Set<string>();
+    for(const pattern of [new RegExp("(?:" + words + ")[\\s:：=]*(?:is|on|el|为|為|是)?\\s*" + date,"gi"),
+      new RegExp(date+"\\s*(?:"+suffix+")","gi")]){
+      for(const match of excerpt.matchAll(pattern)) values.add(match[1].trim());
+    }
     return values.size===1 ? [...values][0] : "";
   };
   return {
     available: quantities.size===1 ? [...quantities][0] : null,
-    ship: dateAfter("最早(?:发货|發貨|出貨)(?:日期|日)?|(?:发货|發貨|出貨)(?:日期|日)?|(?:earliest )?ship(?:ping)?(?: date)?|(?:primer )?env[ií]o"),
-    eta: dateAfter("预计到货(?:日期|日)?|預計到貨(?:日期|日)?|到[货貨](?:日期|日)?|ETA|(?:estimated )?delivery(?: date)?|entrega(?: estimada)?"),
+    ship: dateAfter("最早(?:发货|發貨|出貨)(?:日期|日)?|(?:发货|發貨|出貨)(?:日期|日)?|(?:earliest )?ship(?:ping)?(?: date)?|(?:primer )?env[ií]o","发货|發貨|出貨"),
+    eta: dateAfter("预计到货(?:日期|日)?|預計到貨(?:日期|日)?|到[货貨](?:日期|日)?|ETA|(?:estimated )?delivery(?: date)?|arriv(?:es?|al)(?: date)?|entrega(?: estimada)?","到货|到貨|送达|送達"),
     evidence: excerpt, reviewed: false,
   };
 }
@@ -193,7 +211,7 @@ export function extractSupplierAnswers(body: string, lines: SupplierLine[]) {
     const line = raw.trim();
     if (/^-+\s*(?:original message|forwarded message|原始邮件|原始郵件)|^On .+wrote:|^El .+escribió:|^在.+(?:写道|寫道)[:：]|^(?:发件人|寄件者|From)\s*[:：]/i.test(line)) break;
     if (!line || line.startsWith(">")) { product = ""; continue; }
-    const tokens = [...new Set((line.match(/\b[A-Z]{2,}-(?=[A-Z0-9#-]*\d)[A-Z0-9]+(?:[-#][A-Z0-9]+)*\b/gi) ?? []).map(s => s.toUpperCase()))];
+    const tokens = [...new Set((line.match(/\b[A-Z][A-Z0-9&]*-(?=[A-Z0-9#-]*\d)[A-Z0-9]+(?:[-#][A-Z0-9]+)*\b/gi) ?? []).map(s => s.toUpperCase()))];
     if (tokens.length) product = tokens.length === 1 ? models.get(tokens[0]) ?? "" : "";
     else if (!/^(?:[-*•]\s*)?(?:可供|可提供|现货|現貨|最早发货|最早發貨|最早出貨|发货|發貨|出貨|预计到货|預計到貨|到货|到貨|available\b|(?:earliest )?ship(?:ment|ping)?\b|ETA\b|(?:estimated )?delivery\b|disponibles?\b|(?:primer )?env[ií]o\b|entrega\b)/i.test(line)) product = "";
     if (!product) continue;
@@ -201,7 +219,12 @@ export function extractSupplierAnswers(body: string, lines: SupplierLine[]) {
     paragraphs.push(line);
     blocks.set(product, paragraphs);
   }
-  return Object.fromEntries([...blocks].map(([id, text]) => [id, readAnswer(text.join("\n"))]));
+  const answers:Record<string,SupplierAnswer>={};
+  for(const [id,text] of blocks){
+    const answer=readAnswer(text.join("\n"));
+    if(answer.available!==null || answer.eta || answer.ship)answers[id]=answer;
+  }
+  return answers;
 }
 
 export function supplierResult(thread: SupplierThread, product: string) {
@@ -220,6 +243,19 @@ export function supplierResult(thread: SupplierThread, product: string) {
   const relevant = [...new Set([latest, ...Object.values(sources)].filter(i => i >= 0))];
   result.reviewed = relevant.length > 0 && relevant.every(i => thread.replies[i].answers[product].reviewed);
   return { ...result, latest };
+}
+
+export function latestSupplierAvailability(threads:Record<string,SupplierThread>,product:string,manufacturer?:string) {
+  let newest: {stamp:number;answer:SupplierAnswer;name:string}|undefined;
+  for(const thread of Object.values(threads)){
+    if(manufacturer && thread.manufacturer?.id!==manufacturer)continue;
+    for(const reply of thread.replies){
+      const answer=reply.answers[product];
+      if(!answer || (answer.available===null && !answer.eta))continue;
+      if(!newest || reply.receivedAt>newest.stamp)newest={stamp:reply.receivedAt,answer,name:thread.manufacturer?.name||thread.to};
+    }
+  }
+  return newest;
 }
 
 export function answeredCount(thread: SupplierThread) {

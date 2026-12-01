@@ -51,7 +51,7 @@ export function SupplierThreadCard({thread,update,initiallyOpen=true}: {thread:S
   const count=answeredCount(thread), total=thread.lines.length, pending=t("Pending","待确认","待確認","Por confirmar");
   const state = !thread.replies.length ? t("Awaiting reply","待厂家回信","待廠家回信","Esperando respuesta")
     : count<total ? (count ? t("Partial reply","部分回复","部分回覆","Respuesta parcial") : t("Needs matching","待关联型号","待關聯型號","Pendiente de asociar"))
-    : thread.lines.every(l=>supplierResult(thread,l.product).reviewed) ? t("Reviewed","已核对","已核對","Revisada") : t("Awaiting review","待核对","待核對","Por revisar");
+    : thread.lines.every(l=>supplierResult(thread,l.product).reviewed) ? t("Reviewed","已核对","已核對","Revisada") : t("Supplier replied","供应商已回复","供應商已回覆","Proveedor respondió");
   return <article className="lx-supplier-mail lx-supplier-thread" data-supplier-thread={thread.to}>
     <button type="button" className="lx-supplier-summary" aria-expanded={open} aria-controls={bodyId} onClick={()=>setOpen(!open)}>
       <Mail size={16}/><strong>{thread.subject}</strong><span>{state} · {count}/{total}</span><ChevronDown size={15}/></button>
@@ -64,7 +64,7 @@ export function SupplierThreadCard({thread,update,initiallyOpen=true}: {thread:S
       </tr></thead><tbody>{thread.lines.map(l=>{
         const a=supplierResult(thread,l.product), linked=a.latest>=0;
         const gap=l.needed-l.onHand, remaining=a.available===null?0:Math.max(0,gap-a.available);
-        const status=linked?(a.reviewed?t("Reviewed","已核对","已核對","Revisado"):t("Review","待核对","待核對","Por revisar")):t("Awaiting reply","待回复","待回覆","Sin respuesta");
+        const status=linked?(a.reviewed?t("Reviewed","已核对","已核對","Revisado"):t("Replied","已回复","已回覆","Respondido")):t("Awaiting reply","待回复","待回覆","Sin respuesta");
         const product=d.catalog[l.product];
         return <tr key={l.product} data-supplier-result={l.product} data-reply-state={linked?(a.reviewed?"confirmed":"review"):"waiting"}><th scope="row">{product?.sku||l.product}{product&&<small>{catalogDescription(product,d.locale)}</small>}</th><td>{gap}</td>
           <td>{a.available??(linked?pending:"—")}{remaining>0&&<small>{t(remaining+" still needed","还差 "+remaining+" 件","還差 "+remaining+" 件","Faltan "+remaining)}</small>}</td><td>{a.ship||(linked?pending:"—")}</td><td>{a.eta||(linked?pending:"—")}</td>
