@@ -203,13 +203,18 @@ class Workbench(unittest.TestCase):
     def test_zoho_preview_is_english_and_scoped_to_sample_inquiries(self):
         with patch.dict(os.environ, {"QUOTE_MAIL_PROVIDER":"zoho-cn", "QUOTE_ZOHO_ADDRESS":ADDRESS}), patch("ui_demo.run_jobs"):
             for path in ("/", "/login?lang=zh-CN", "/operator-login?lang=zh-TW"):
-                page = self.client.get(path, headers={"Accept-Language":"zh-CN,zh;q=0.9"},
-                                       follow_redirects=True).get_data(as_text=True)
+                response = self.client.get(path, headers={"Accept-Language":"zh-CN,zh;q=0.9"},
+                                           follow_redirects=True)
+                self.assertEqual(response.headers["Referrer-Policy"], "same-origin")
+                page = response.get_data(as_text=True)
                 self.assertIn('<html lang="en"', page)
                 self.assertNotIn('type="password"', page)
                 self.assertNotRegex(page, r"[\u3400-\u9fff]")
-            self.assertEqual("/concepts/?view=queue&lang=en",
-                self.client.post("/login",data={"account":"demo@rematlanta.com"}).location)
+            form = {"account":"demo@rematlanta.com"}
+            for origin in ("null", "https://other.example"):
+                self.assertEqual(403, self.client.post("/login", data=form, headers={"Origin":origin}).status_code)
+            response = self.client.post("/login", data=form, base_url="https://localhost", headers={"Origin":"https://localhost"})
+            self.assertEqual("/concepts/?view=queue&lang=en", response.location)
             sample = self.client.post("/api/ui-demo",json={}).get_json()
             self.assertFalse(sample.get("live"))
             self.assertNotIn("inbox", sample)

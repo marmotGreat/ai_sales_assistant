@@ -91,14 +91,15 @@ def sign_in(operator):
             response.set_cookie(COOKIE, session_signer(password).dumps(ACCOUNT if operator else viewer), max_age=LIFETIME,
                                 secure=True, httponly=True, samesite="Lax", path="/")
             response.headers["Cache-Control"] = "no-store"
-            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Referrer-Policy"] = "same-origin"
             return response
         error = True
     response = make_response(render_template("workspace_login.html", account=ACCOUNT, target=target,
                                              error=error, samples=samples, operator=operator), 401 if error else 200)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "no-referrer"
+    # Browsers need the same-origin policy to retain Origin on this form POST.
+    response.headers["Referrer-Policy"] = "same-origin"
     return response
 
 
