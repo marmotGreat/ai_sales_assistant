@@ -17,7 +17,6 @@ import desk_records
 import live_config
 import live_mail
 import customer_delivery
-import email_approvals
 
 
 demo = Blueprint("ui_demo", __name__)
@@ -97,7 +96,10 @@ def design_scenario():
             scope = shared_scope
         if action in ("sync-inbox","mailbox-messages","mailbox-message","desk-records","draft-supplier","resolve-customer-send",
                       "email-approvals","submit-email","approve-email","discard-email") and not (live or shared_scope):abort(403)
-        if request.method=="GET" and action=="email-approvals":return jsonify(items=email_approvals.pending(scope))
+        # Older open tabs can still poll or submit to the retired approval queue.
+        if request.method=="GET" and action=="email-approvals":return jsonify(items=[])
+        if request.method=="POST" and action in ("submit-email","approve-email","discard-email"):
+            abort(410, description="This draft workflow has closed. Refresh the workspace to compose a new email.")
         if request.method=="GET" and action=="mailbox-messages":return jsonify(live_mail.messages(scope,request.args.get("before")))
         if request.method=="GET" and action=="mailbox-message":return jsonify(live_mail.original(scope,request.args.get("id")))
         if request.method=="GET" and action=="desk-records":
@@ -134,8 +136,6 @@ def design_scenario():
         if request.method!="POST": abort(405)
         payload=request.get_json()
         if not isinstance(payload,dict): abort(400)
-        if action=="submit-email":return jsonify(email_approvals.submit(scope,payload))
-        if action in ("approve-email","discard-email"):return jsonify(email_approvals.resolve(scope,payload,send=action=="approve-email"))
         if action=="sync-inbox":
             live_mail.start(scope)
             return jsonify(accepted=True),202

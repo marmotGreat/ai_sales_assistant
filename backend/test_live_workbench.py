@@ -273,7 +273,7 @@ class Workbench(unittest.TestCase):
                 self.assertNotIn("inbox", self.client.get("/api/ui-demo",query_string={"token":session["token"]}).get_json())
                 self.assertEqual([],workspace()["imported"])
 
-    def test_shared_workspace_can_edit_and_send_previously_saved_drafts(self):
+    def test_public_workspace_discards_old_approvals_and_rejects_stale_tabs(self):
         settings={"QUOTE_MAIL_PROVIDER":"zoho-cn","QUOTE_ZOHO_ADDRESS":ADDRESS,"QUOTE_PUBLIC_DEMO_MAILBOX":ADDRESS}
         with patch.dict(os.environ,settings),patch("ui_demo.run_jobs"),patch.dict("ui_demo._sessions",clear=True):
             self.client.post("/login",data={"account":"demo@rematlanta.com"})
@@ -292,22 +292,31 @@ class Workbench(unittest.TestCase):
             self.assertEqual(200,post("desk-records",edit).status_code)
             employee=self.client.get("/api/ui-demo?action=desk-records",headers=self.headers).get_json()
             self.assertEqual("en",employee["records"]["quoteReplies"]["Q-test"]["language"])
-            draft={"kind":"question","draft":{"requestId":"ask-demo-451","to":"buyer@example.test",
-                   "inquiry":"I-2401","body":"Could you confirm the quantity?"}}
-            with patch("customer_delivery.send",return_value={"stamp":1}) as smtp:
-                first=post("submit-email",draft).get_json()
-                self.assertEqual(first,post("submit-email",draft).get_json())
-                initial,=pending(self.headers)
-                self.assertEqual(draft["draft"]["body"],initial["body"])
-                draft["draft"]["body"]="Please confirm the dimensions."
-                post("submit-email",draft)
-                self.assertEqual(409,post("approve-email",initial).status_code)
-                updated,=pending(self.headers)
-                smtp.assert_not_called()
-                self.assertEqual(200,post("approve-email",updated).status_code)
-                smtp.assert_called_once_with(self.scope,draft["draft"],"question")
-                self.assertEqual([],pending(public))
-                self.assertEqual(409,post("approve-email",updated).status_code)
+            with store.db() as con:
+                con.execute("""CREATE TABLE email_approvals(scope TEXT,id TEXT,revision TEXT,created INTEGER,
+                    lease INTEGER,payload TEXT,PRIMARY KEY(scope,id))""")
+                for kind in ("question","quote","supplier"):
+                    payload=store.dump({"draft":{"inquiry":"I-2401"},"preview":{"subject":kind}})
+                    con.execute("INSERT INTO email_approvals VALUES(?,?, 'v1',1,0,?)",(self.scope,kind,payload))
+                con.execute("INSERT INTO email_approvals VALUES('other-scope','question','v1',1,0,?)",(payload,))
+                con.execute("INSERT INTO email_approvals VALUES(?, 'sending','v1',1,?,?)",
+                            (self.scope, store.timestamp()+180000, payload))
+            with patch("customer_delivery.send") as customer, patch("supplier_delivery.send") as supplier:
+                for _ in range(2):
+                    store._ready.discard(os.environ["QUOTE_PROTOTYPE_DB"])
+                    with store.db() as con:
+                        self.assertEqual(3,con.execute("SELECT count(*) FROM events WHERE scope=? AND label='emailDraftDiscarded'",
+                                                      (self.scope,)).fetchone()[0])
+                        self.assertEqual({(self.scope,"sending"),("other-scope","question")},
+                                         {tuple(r) for r in con.execute("SELECT scope,id FROM email_approvals")})
+                for headers in (public,self.headers):
+                    self.assertEqual([],pending(headers))
+                    for action in ("submit-email","approve-email","discard-email"):
+                        self.assertEqual(410,post(action,{"id":"quote","revision":"v1"},headers).status_code)
+                customer.assert_not_called()
+                supplier.assert_not_called()
+                with store.db() as con:
+                    self.assertEqual("en",desk_records.snapshot(con,self.scope)["records"]["quoteReplies"]["Q-test"]["language"])
 
     def test_demo_account_sends_customer_questions_supplier_inquiries_and_quote_pdfs_directly(self):
         from contextlib import nullcontext
@@ -335,9 +344,6 @@ class Workbench(unittest.TestCase):
                     ("quote","record-outgoing",{"to":"buyer@example.test","quote":quote})]
             for index,(kind,action,fields) in enumerate(drafts):
                 data=dict(inquiry=ident,project=project,job=job["id"],body="Direct delivery",**fields)
-                response=self.client.post("/api/ui-demo?action=submit-email",json={"kind":kind,"draft":data},headers=public)
-                self.assertEqual(response.status_code,200,response.get_data(as_text=True))
-                self.assertEqual(index,smtp.send_message.call_count)
                 response=self.client.post("/api/ui-demo?action="+action,json=data,headers=public)
                 self.assertEqual(response.status_code,200,response.get_data(as_text=True))
                 sent=smtp.send_message.call_args.args[0]

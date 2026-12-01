@@ -21,6 +21,7 @@ const actions: Partial<Record<EventEntry["action"], Text>> = {
   message: ["Recorded a message to the customer", "记录发给客户的邮件", "記錄寄給客戶的郵件", "Registró un correo al cliente"],
   draft: ["Saved quotation", "保存报价单", "儲存報價單", "Guardó la cotización"],
   send: ["Sent quotation reply", "发送报价回信", "寄出報價回信", "Envió la respuesta con cotización"],
+  emailDraftDiscarded: ["Discarded email draft", "邮件草稿已作废", "郵件草稿已作廢", "Borrador de correo descartado"],
   layout: ["Saved room layout", "保存房间布局", "儲存房間配置", "Guardó el plano"],
   stock: ["Updated price and stock", "修改售价与库存", "修改售價與庫存", "Actualizó precio y existencias"],
   manufacturer: ["Updated product manufacturer", "登记商品厂家", "登記商品廠家", "Actualizó el fabricante"],
@@ -64,6 +65,7 @@ function activityRows(d:Desk, t:ReturnType<typeof useText>):Activity[] {
       if(!label || !Number.isFinite(e.when))return;
       const ai=e.action==="aiClassify"||e.action==="aiExtract"||e.action==="aiDraft";
       let actor=e.actor;
+      if(actor==="System") actor=t("System","系统","系統","Sistema");
       if(actor==="Recognition") actor=t("Inquiry recognition","询价识别","詢價辨識","Reconocimiento de consultas");
       if(actor==="Operator" || (d.scenario?.live&&actor==="Alex Morgan"))
         actor=d.scenario?.live?t("Workspace user","工作台用户","工作台使用者","Usuario del espacio"):"Alex Morgan";

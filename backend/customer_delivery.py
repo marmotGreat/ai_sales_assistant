@@ -23,7 +23,6 @@ def finish(con, scope, key, envelope, raw):
              quote_id=m["snapshot"]["id"] if m["snapshot"] else "",snapshot=m["snapshot"])
     store.event(con,scope,m["inquiry"],"send" if m["snapshot"] else "message",m["parent"],m["subject"],m["sender"])
     con.execute("DELETE FROM customer_outbox WHERE scope=? AND id=?",(scope,key))
-    store.clear_sent_draft(con, scope, m["kind"], m["inquiry"], key)
     return mail.view(con.execute("SELECT * FROM mail_items WHERE scope=? AND mid=?",(scope,m["mid"])).fetchone())
 
 

@@ -51,8 +51,6 @@ CREATE TABLE IF NOT EXISTS private_mailboxes(address TEXT PRIMARY KEY, scope TEX
 CREATE TABLE IF NOT EXISTS demo_baselines(scope TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS desk_records(scope TEXT PRIMARY KEY, version INTEGER NOT NULL, payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS private_senders(scope TEXT PRIMARY KEY, address TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS email_approvals(scope TEXT NOT NULL,id TEXT NOT NULL,revision TEXT NOT NULL,
-    created INTEGER NOT NULL,lease INTEGER NOT NULL DEFAULT 0,payload TEXT NOT NULL,PRIMARY KEY(scope,id));
 CREATE TABLE IF NOT EXISTS customer_outbox(scope TEXT, id TEXT, inquiry TEXT NOT NULL, started INTEGER NOT NULL,
     state TEXT NOT NULL, envelope TEXT NOT NULL, mime BLOB NOT NULL, PRIMARY KEY(scope,id));
 CREATE TABLE IF NOT EXISTS imap_state(scope TEXT, account TEXT, epoch TEXT NOT NULL, cursor INTEGER NOT NULL,
@@ -73,12 +71,21 @@ def dump(value):
     return json.dumps(value,ensure_ascii=False,separators=(",",":"))
 
 
-def email_draft_id(kind, inquiry, key):
-    return hashlib.sha256(dump([kind, inquiry, key]).encode()).hexdigest()
-
-
-def clear_sent_draft(con, scope, kind, inquiry, key):
-    con.execute("DELETE FROM email_approvals WHERE scope=? AND id=?", (scope, email_draft_id(kind, inquiry, key)))
+def discard_legacy_approvals(con):
+    from live_config import publishes_demo_mailbox
+    if not publishes_demo_mailbox():
+        return
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='email_approvals'").fetchone():
+        return
+    mailbox = con.execute("SELECT scope FROM private_mailboxes WHERE address=? COLLATE NOCASE",
+                          (active_provider().address,)).fetchone()
+    if mailbox:
+        scope, now = mailbox[0], timestamp()
+        con.execute("""INSERT INTO events(scope,inquiry,label,stamp,actor,old,new)
+            SELECT scope,json_extract(payload,'$.draft.inquiry'),'emailDraftDiscarded',?,'System','',
+                   json_extract(payload,'$.preview.subject')
+            FROM email_approvals WHERE scope=? AND lease<=?""", (now, scope, now))
+        con.execute("DELETE FROM email_approvals WHERE scope=? AND lease<=?", (scope, now))
 
 
 @contextmanager
@@ -115,6 +122,7 @@ def db():
                         AND scope IN (SELECT scope FROM private_mailboxes)
                         AND changed=(SELECT started FROM spaces WHERE spaces.scope=inventory.scope)
                     """, DEMO_STOCK.items())
+                    discard_legacy_approvals(setup)
             finally:
                 setup.close()
             _ready.add(path)

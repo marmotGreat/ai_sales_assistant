@@ -287,9 +287,6 @@ def finish(con, scope, mid, delivery):
     con.execute("UPDATE supplier_deliveries SET state='sent',payload=? WHERE scope=? AND id=?", (store.dump(delivery),scope,mid))
     models = ", ".join(l["product"]+" × "+str(l["needed"]-l["onHand"]) for l in delivery["lines"])
     store.event(con,scope,delivery["inquiry"],"supplierSent",models,delivery["to"]+" · "+delivery["subject"],delivery["from"])
-    if delivery.get("manufacturer"):
-        key = [delivery["manufacturer"]["id"], sorted(line["product"] for line in delivery["lines"])]
-        store.clear_sent_draft(con, scope, "supplier", delivery["inquiry"], key)
     return delivery
 
 
