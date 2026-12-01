@@ -119,8 +119,8 @@
 .studio .lx-demo-heading h1:focus { outline: none; }
 .lx-demo-heading button { flex: none; min-height: 40px; }
 .lx-demo-stage { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding-block: 18px; }
-.lx-demo-player { position: relative; max-width: 100%; overflow: hidden; border-radius: 10px; background: #171717; }
-.lx-demo-player video { display: block; width: auto; height: auto; max-width: 100%; max-height: max(180px, calc(100svh - 200px)); object-fit: contain; }
+.lx-demo-player { position: relative; width: 100%; max-width: calc(max(180px, 100svh - 200px) * 1324 / 720); aspect-ratio: 1324 / 720; overflow: hidden; border-radius: 10px; background: #171717; }
+.lx-demo-player video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
 .studio .lx-demo-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: clamp(52px, 6vw, 72px); aspect-ratio: 1; padding: 0; border: 1px solid #ffffff94; border-radius: 50%; color: #fff; background: #171717eb; }
 .studio .lx-demo-play:hover:not(:disabled) { background: #000; border-color: #fff; }
 .studio .lx-demo-play:focus-visible { outline: 3px solid #fff; }

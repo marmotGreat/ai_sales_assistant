@@ -19,11 +19,14 @@ def verify(browser, origin):
         previous_url = page.url
         entry = page.locator("nav [data-open-logs] + [data-open-video]")
         expect(entry).to_have_text("演示视频")
+        # Reserve the player space even when a slow or unavailable cover cannot size it.
+        page.route("**/media/sales-demo.jpg", lambda route: route.abort(), times=1)
         entry.click()
         video = page.locator("main video")
         back = page.get_by_role("button", name="返回上一页")
         expect(entry).to_have_attribute("aria-current", "page")
         expect(page.get_by_role("heading", name="演示视频", level=1)).to_be_visible()
+        expect(video).to_be_visible()
         expect(draft).to_be_hidden()
         for width, height in ((1440, 900), (390, 844), (320, 568), (844, 390)):
             page.set_viewport_size({"width": width, "height": height})
