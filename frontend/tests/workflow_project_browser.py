@@ -18,7 +18,9 @@ def verify_workflows(browser, origin):
         picker = page.locator("dialog[data-project-picker]")
         email = page.locator('[data-needs-text="email"]')
         next_button = page.locator("[data-order-next]")
+        back_button = page.locator("[data-step-back]")
         email.fill("Please quote 2 MET-WTH-2430 tables.")
+        expect(back_button).to_have_count(0)
         next_button.click()
         expect(picker).to_be_visible()
         expect(picker.locator("select")).to_have_value("")
@@ -34,18 +36,30 @@ def verify_workflows(browser, origin):
         layout = page.locator(".lx-editor-grid")
         expect(layout).to_be_visible()
         assert query(page.url, "project") == "P-2402"
+        expect(back_button).to_have_count(0)
 
         page.go_back()
         expect(page.locator('[data-room="diner"]')).to_have_attribute("aria-pressed", "true")
+        expect(back_button).to_have_count(0)
         page.locator('[data-room-step="2"]').click()
         expect(layout).to_be_visible()
         expect(picker).to_have_count(0)
         assert query(page.url, "project") == "P-2402"
 
+        page.locator("[data-room-quote]").click()
+        expect(page.locator('[data-room-step="3"]')).to_have_attribute("aria-current", "step")
+        expect(back_button).to_have_count(0)
+        next_button.click()
+        expect(page.locator('[data-room-step="4"]')).to_have_attribute("aria-current", "step")
+        expect(back_button).to_have_count(0)
+        page.locator('[data-room-step="2"]').click()
+        expect(layout).to_be_visible()
+
         page.locator("nav [data-open-home]").click()
         page.reload()
         page.locator("nav [data-open-needs]").click()
         expect(page.locator("[data-current-project]")).to_have_attribute("data-current-project", "P-2402")
+        expect(back_button).to_have_count(0)
         email.fill("Please quote 2 MET-WTH-2430 tables.")
         pattern = "**/api/ui-demo?action=import"
         page.route(pattern, lambda route: route.fulfill(status=503, json={"error": "Try again"}), times=1)
@@ -58,10 +72,12 @@ def verify_workflows(browser, origin):
             next_button.evaluate("button => { button.click(); button.click(); }")
         assert saved.value.ok and saved.value.json()["project"] == "P-2402"
         expect(page.locator(".so-recognition")).to_be_visible()
+        expect(back_button).to_have_count(0)
         assert len(imports) == 1 and imports[0]["project"] == "P-2402"
 
         page.locator("nav [data-open-projects]").click()
         page.locator('[data-project-id="P-2401"]').click()
+        expect(back_button).to_be_visible()
         page.locator("[data-project-overview]").get_by_role("button", name="Room Studio").click()
         page.locator(".lx-start-layout").click()
         expect(layout).to_be_visible()

@@ -16,7 +16,6 @@ import { productName, productUse, seatingLabel } from "../lib/productText";
 import { PlacedItemList } from "./PlacedItemList";
 import { carryRoomFinishes, orderFromLayout } from "./ordering";
 import { MaterialChoice } from "./MaterialChoice";
-import { StepBack } from "./StepBack";
 import { labels, presetIndex, useText, type Inquiry, type RoomStep } from "./model";
 
 type Plan=FloorPlan;
@@ -324,7 +323,6 @@ export function RoomStudio({phase,source,projectId}:{phase:RoomStep;source?:Inqu
     <div className="lx-room-nav">
       <RoomSteps current={setup?1:2} actions={setup?{2:()=>{const form=document.getElementById(formId);if(form instanceof HTMLFormElement)form.requestSubmit()}}:
         {1:()=>showPhase("setup"),3:canQuote&&!quoting?()=>void quote():undefined}}/>
-      <StepBack room/>
     </div>
     {setup ? <div className="lx-setup-grid">
       <RoomSettings formId={formId} room={room} preview={entrancePreview} names={names}

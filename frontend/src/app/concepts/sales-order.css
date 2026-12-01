@@ -208,6 +208,7 @@
 .studio .so-qty input{width:7ch!important;padding:3px;font-size:13px;text-align:center;font-variant-numeric:tabular-nums;-moz-appearance:textfield}.so-qty input::-webkit-inner-spin-button{appearance:none}
 .so-cart-lines{max-height:clamp(150px,calc(100dvh - 375px),560px);overflow-y:auto}
 .so-footer{position:sticky;bottom:0;z-index:4;background:#fff;border-top:1px solid var(--line);padding:12px clamp(18px,3vw,46px)}
+.so-footer [data-order-next]{margin-inline-start:auto}
 .studio .so-footer button{padding:10px 17px;font-size:14px;min-height:41px}
 .so-materials article{padding:12px 0;border-bottom:1px solid var(--line)}.so-materials article:last-child{border:0}.so-materials article p{margin-top:6px}
 .so-materials label,.so-file-under label,.so-field{display:grid;gap:5px;margin:9px 0;font-size:13px}

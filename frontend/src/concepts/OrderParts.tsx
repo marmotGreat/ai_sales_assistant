@@ -32,9 +32,9 @@ export function OrderSteps({step,inquiry,projectId,canChoose=false,onQuote}:{ste
     <nav className="so-steps" data-order-steps aria-label={t("Order steps","订单步骤","訂單步驟","Pasos del pedido")}>{steps.map(({name,select},i)=><button key={i} type="button" data-order-step={i+1} aria-current={step===i+1?"step":undefined} disabled={i+1===step||!select} onClick={select}><i>{i+1<step?<Check size={14}/>:i+1}</i><span>{name}</span></button>)}</nav>
   </>;
 }
-export function OrderFooter({next,disabled,busy,busyLabel,onNext}:{next:string;disabled?:boolean;busy?:boolean;busyLabel?:string;onNext:()=>void}){
+export function OrderFooter({next,disabled,busy,busyLabel,onNext,showBack=true}:{next:string;disabled?:boolean;busy?:boolean;busyLabel?:string;onNext:()=>void;showBack?:boolean}){
   const t=useText();
-  return <footer className="so-footer"><StepBack/>
+  return <footer className="so-footer">{showBack && <StepBack/>}
     <button data-order-next className="lx-dark" aria-busy={!!busy} disabled={disabled||busy} onClick={onNext}>{busy?<LoadingState>{busyLabel||t("Working…","处理中…","處理中…","Procesando…")}</LoadingState>:<>{next}<ArrowRight size={16}/></>}</button></footer>
 }
 export function Buyers({draft,onChange}:{draft:OrderDraft;onChange:(b:Buyer)=>void}){
