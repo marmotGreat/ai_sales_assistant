@@ -73,6 +73,14 @@ def dump(value):
     return json.dumps(value,ensure_ascii=False,separators=(",",":"))
 
 
+def email_draft_id(kind, inquiry, key):
+    return hashlib.sha256(dump([kind, inquiry, key]).encode()).hexdigest()
+
+
+def clear_sent_draft(con, scope, kind, inquiry, key):
+    con.execute("DELETE FROM email_approvals WHERE scope=? AND id=?", (scope, email_draft_id(kind, inquiry, key)))
+
+
 @contextmanager
 def db():
     path=os.environ.get("QUOTE_PROTOTYPE_DB",str(DATA/"ui-prototypes.sqlite3"))

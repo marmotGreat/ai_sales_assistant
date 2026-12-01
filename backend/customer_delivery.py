@@ -23,6 +23,7 @@ def finish(con, scope, key, envelope, raw):
              quote_id=m["snapshot"]["id"] if m["snapshot"] else "",snapshot=m["snapshot"])
     store.event(con,scope,m["inquiry"],"send" if m["snapshot"] else "message",m["parent"],m["subject"],m["sender"])
     con.execute("DELETE FROM customer_outbox WHERE scope=? AND id=?",(scope,key))
+    store.clear_sent_draft(con, scope, m["kind"], m["inquiry"], key)
     return mail.view(con.execute("SELECT * FROM mail_items WHERE scope=? AND mid=?",(scope,m["mid"])).fetchone())
 
 
@@ -59,6 +60,7 @@ def send(scope,p,kind):
         else:
             to=smtp.address(p.get("to") or (parent["sender"] if parent["direction"]=="in" else root["sender"]))
         stamp=store.timestamp()
+        smtp.check_demo_send_rate(con, scope, stamp)
         snapshot=None
         if kind=="quote":
             snapshot=mail.quote_snapshot(con,scope,root,p["quote"],p.get("job"))

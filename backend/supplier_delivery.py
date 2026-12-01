@@ -35,6 +35,7 @@ class Mailbox:
 _accounts = {}
 _lock = Lock()
 DAY = 86_400_000
+DEMO_SENDS_PER_HOUR = 30
 SHARED = Path(__file__).resolve().parents[1] / "shared"
 TITLES = json.loads((SHARED / "product-titles.json").read_text(encoding="utf-8"))
 SUBJECT_FORMAT = json.loads((SHARED / "supplier-subject.json").read_text(encoding="utf-8"))
@@ -83,6 +84,20 @@ def sending_account(scope, expected=None):
     if expected is not None and (not isinstance(expected,str) or expected.strip().casefold()!=box.address.casefold()):
         abort(409, description="发件邮箱已变更，请刷新草稿后发送。")
     return box
+
+
+def check_demo_send_rate(con, scope, now):
+    if not live_config.shared_demo_view():
+        return
+    # Both send paths hold a write transaction while reserving the next delivery.
+    count, = con.execute("""
+        SELECT (SELECT count(*) FROM mail_items WHERE scope=:scope AND direction='out'
+                    AND method='SMTP' AND stamp>:since)
+             + (SELECT count(*) FROM customer_outbox WHERE scope=:scope AND started>:since)
+             + (SELECT count(*) FROM supplier_deliveries WHERE scope=:scope AND started>:since)
+    """, {"scope":scope, "since":now - 3_600_000}).fetchone()
+    if count >= DEMO_SENDS_PER_HOUR:
+        abort(429, description="The demo mailbox reached its hourly sending limit. Please try again later.")
 
 
 def product_name(product, language):
@@ -272,6 +287,9 @@ def finish(con, scope, mid, delivery):
     con.execute("UPDATE supplier_deliveries SET state='sent',payload=? WHERE scope=? AND id=?", (store.dump(delivery),scope,mid))
     models = ", ".join(l["product"]+" × "+str(l["needed"]-l["onHand"]) for l in delivery["lines"])
     store.event(con,scope,delivery["inquiry"],"supplierSent",models,delivery["to"]+" · "+delivery["subject"],delivery["from"])
+    if delivery.get("manufacturer"):
+        key = [delivery["manufacturer"]["id"], sorted(line["product"] for line in delivery["lines"])]
+        store.clear_sent_draft(con, scope, "supplier", delivery["inquiry"], key)
     return delivery
 
 
@@ -313,6 +331,7 @@ def send(scope, data):
             if row["state"] == "sent":
                 abort(409, description="所选型号已向该供应商询货，请刷新并查看已有回信。")
             abort(409, description="这封询货正在发送或等待核实服务器回执，请查看发送状态。")
+        check_demo_send_rate(con, scope, stamp)
         con.execute("INSERT INTO supplier_deliveries VALUES(?,?,?,?,?,?,?,?,?)",
                     (scope,mid,day,manufacturer_id,project,inquiry,stamp,"sending",store.dump(delivery)))
     transferring = False

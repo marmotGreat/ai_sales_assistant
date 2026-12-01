@@ -1,5 +1,4 @@
-"""Shared email drafts awaiting an explicit employee send decision."""
-import hashlib
+"""Saved email drafts that can be sent or discarded from the workspace."""
 import json
 import re
 import secrets
@@ -50,13 +49,13 @@ def submit(scope, request):
             if not isinstance(key,str) or not re.fullmatch(r"[a-zA-Z0-9-]{3,100}",key):
                 raise Invalid("Invalid message identifier.")
         preview.update(subject=subject,to=to)
-        ident = hashlib.sha256(store.dump([kind,inquiry,key]).encode()).hexdigest()
+        ident = store.email_draft_id(kind, inquiry, key)
         encoded = store.dump(dict(preview=preview,draft=data))
         existing = con.execute("SELECT * FROM email_approvals WHERE scope=? AND id=?",(scope,ident)).fetchone()
         if existing and existing["payload"] == encoded:
             return {"id":ident}
         if existing and existing["lease"] > store.timestamp():
-            abort(409,description="An employee is processing this draft.")
+            abort(409,description="This draft is already being sent.")
         version = secrets.token_hex(16)
         con.execute("""INSERT INTO email_approvals(scope,id,revision,created,payload) VALUES(?,?,?,?,?)
             ON CONFLICT(scope,id) DO UPDATE SET revision=excluded.revision,created=excluded.created,lease=0,payload=excluded.payload""",
@@ -80,7 +79,7 @@ def resolve(scope, request, *, send):
         data=record["draft"]
         if not send:
             con.execute("DELETE FROM email_approvals WHERE scope=? AND id=?", (scope,ident))
-            store.event(con,scope,data["inquiry"],"emailDeclined","",record["preview"]["subject"],"Employee")
+            store.event(con,scope,data["inquiry"],"emailDraftDiscarded","",record["preview"]["subject"],"Operator")
             return {"ok":True}
         if record["preview"]["kind"]=="quote":
             for line in store.check_snapshot(con,scope,data["job"])["rows"]:
@@ -114,5 +113,4 @@ def resolve(scope, request, *, send):
                              version=snapshot["version"], rows=snapshot["rows"], total=snapshot["total"],
                              discount=snapshot["discount"], buyer=snapshot.get("buyer"))
                 con.execute("UPDATE desk_records SET version=version+1,payload=? WHERE scope=?",(store.dump(saved["records"]),scope))
-        store.event(con,scope,data["inquiry"],"emailApproved","",record["preview"]["subject"],"Employee")
     return {"ok":True}

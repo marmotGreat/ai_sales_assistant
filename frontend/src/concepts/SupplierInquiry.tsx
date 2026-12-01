@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ChevronDown, Mail, Send } from "lucide-react";
 import { useDesk } from "./context";
 import { labels, locales, langNames, useText, type Locale, type CheckRow, type Manufacturer, type SupplierLine, type SupplierThread, type WorkspaceData } from "./model";
-import { submitForApproval, awaitingApproval } from "./EmailApprovals";
 import { dailyDraftKey, mailKey, proposal, replaceSupplierItems, restoreSupplierDeliveries, supplierItems, switchSupplierLanguage, upgradeSupplierDraft } from "./supplierMail";
 import { SenderAddress } from "./SenderAddress";
 import { businessDay, supplierInquiryGroups, type ShortageCheck } from "./shortages";
@@ -164,10 +163,6 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
       if(companyDelivery){
         const draftPayload={project,inquiry,job,manufacturer:manufacturer.id,lines:selected,
           from:sender,to:mail.to.trim(),subject:mail.subject,body:mail.body};
-        if(d.scenario?.sharedDemo){
-          await d.api("submit-email",{kind:"supplier",draft:draftPayload});
-          d.announce(t(...awaitingApproval));return;
-        }
         const receipt=await d.api<SupplierThread>("send-supplier",draftPayload);
         d.setData(prev=>restoreSupplierDeliveries(prev,{[receipt.messageId!]:receipt}));
         await d.refresh();
@@ -224,7 +219,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
         <label><span>{t("Message","正文","內文","Mensaje")}</span><textarea required rows={6} maxLength={60000} data-supplier-body disabled={disabled} value={mail.body} onChange={e=>edit("body",e.target.value)}/></label>
         <div className="lx-supplier-actions lx-simulate-actions">{error&&<p role="alert" className="lx-form-error">{error}</p>}
           <button type="submit" className="lx-dark" data-send-supplier aria-busy={busy} disabled={disabled||senderUnavailable}>
-            <Send size={14}/>{d.scenario?.sharedDemo?t(...submitForApproval):companyDelivery?(busy?t("Sending…","正在发送…","正在寄送…","Enviando…"):t("Send email","发送邮件","寄送郵件","Enviar correo"))
+            <Send size={14}/>{companyDelivery?(busy?t("Sending…","正在发送…","正在寄送…","Enviando…"):t("Send email","发送邮件","寄送郵件","Enviar correo"))
               :busy?t("Simulating…","正在模拟发送…","正在模擬寄送…","Simulando…"):t("Send email (simulated)","发送邮件（模拟）","寄送郵件（模擬）","Enviar correo (simulado)")}</button>
         </div>
       </form>}

@@ -50,16 +50,20 @@ def operator_login():
         g.sample_viewer = role == "sample"
         if request.endpoint == "frontend" and request.method in ("GET", "HEAD"):
             return None
+        if shared_demo_view() and request.endpoint in ("session_info", "mail_examples", "preview_mail_intent"):
+            return None
         if request.endpoint == "ui_demo.design_scenario":
             action = request.args.get("action")
             if shared_demo_view():
                 writes = {None, "project", "assign", "import", "parse", "room-order", "recognized",
                           "correct-result", "review-fields", "apply-answer", "evidence", "stock", "check",
                           "assign-manufacturer", "link-message", "desk-records", "sync-inbox", "draft-supplier",
-                          "read-supplier-eml", "receive-eml", "quote-file", "submit-email"}
-                if request.method=="GET" or (request.method=="POST" and action in writes):
+                          "read-supplier-eml", "receive-eml", "quote-file", "submit-email",
+                          "ask-customer", "record-outgoing", "send-supplier", "approve-email", "discard-email",
+                          "resolve-customer-send", "resolve-supplier-send"}
+                if request.method == "GET" or (request.method == "POST" and action in writes):
                     return None
-                abort(403, description="This operation requires employee sign-in.")
+                abort(403, description="This action is unavailable in this workspace.")
             reads = {None, "workspace", "desk-records", "metrics", "shortages", "check",
                      "conversation", "unlinked", "mailbox-messages", "mailbox-message"}
             if request.method == "GET" and action in reads:
@@ -68,7 +72,7 @@ def operator_login():
                 return None  # Open the current workspace session.
             if request.method == "POST" and action == "quote-file":
                 return None  # Download or preview a quotation.
-        abort(403, description="This operation requires employee sign-in.")
+        abort(403, description="This action is unavailable in this preview.")
     if request.method in ("GET", "HEAD") and request.path in ("/", "/index.html", "/concepts", "/concepts/"):
         target = request.full_path.rstrip("?")
         return redirect(url_for("workspace_login.sign_in", operator=False, next=target) if target.startswith("/concepts") else url_for("workspace_login.sign_in", operator=False))
