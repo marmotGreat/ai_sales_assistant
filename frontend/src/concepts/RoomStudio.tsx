@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronRight, CircleAlert, Copy, CornerDownLeft, Crosshair, FolderOpen, Frame, Grid2X2, History, Layers, Magnet, Maximize, Minimize, Minus, Plus, Redo2, RotateCw, Save, SlidersHorizontal, Trash2, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, CircleAlert, Copy, CornerDownLeft, Crosshair, FolderOpen, Frame, Grid2X2, History, Layers, Magnet, Maximize, Minimize, Minus, Plus, Redo2, RotateCw, Ruler, Save, SlidersHorizontal, Trash2, Undo2, X } from "lucide-react";
 import { Board } from "../components/Planner";
 import { FurnitureSymbol } from "../components/PlanSymbol";
 import { furnitureBill, furnitureName, furnitureType, furnitureTypes, planPieces, seatsIn, withPlanPieces } from "../lib/diningFurniture";
@@ -45,7 +45,7 @@ function initialPlan(key: string, projectId: string, saved?: Plan, source?: Plan
   if (legacy) {
     // Previous versions cached the untouched furnished example on first visit.
     const untouched = sample && getRoomTemplate(legacy.room)?.id === sample.id &&
-      !legacy.items.length && legacy.room.door === "bottom" && legacy.room.position === 0.5;
+      legacy.room.furniture === undefined && !legacy.items.length && legacy.room.door === "bottom" && legacy.room.position === 0.5;
     if (!untouched || saved) return editablePlan(legacy);
   }
   if (saved) return editablePlan({ room: saved.room, items: saved.items });
@@ -66,6 +66,8 @@ export function RoomStudio({phase,source,projectId}:{phase:RoomStep;source?:Inqu
   const canQuote=items.length>0 && matched.length===plan.items.length && materials.every(row=>c[row.product]?.roomMaterial);
   const seats=seatsIn(room);
   const [sel,setSel]=useState(""),[snap,setSnap]=useState(true),[zoom,setZoom]=useState(100);
+  const [measuring,setMeasuring]=useState(false);
+  const measureHint=t("Select two points to measure","选择两点测量距离","選擇兩點測量距離","Marca dos puntos para medir");
   const [side,setSide]=useState<"furniture"|"library"|"layers">("furniture"),[panel,setPanel]=useState<"none"|"saved"|"save"|"project">("none"),[name,setName]=useState(project),[full,setFull]=useState(false);
   const [scale,setScale]=useState(0),[quoting,setQuoting]=useState(false),[quoteError,setQuoteError]=useState("");
   const submitting=useRef(false),mounted=useRef(true);
@@ -74,7 +76,7 @@ export function RoomStudio({phase,source,projectId}:{phase:RoomStep;source?:Inqu
   const [modeRevision, setModeRevision] = useState(0);
   const createdProject=useRef<{name:string;id:string}>();
   useEffect(() => {
-    setEntrancePreview(null); setFull(false); setPanel("none");
+    setEntrancePreview(null); setFull(false); setPanel("none"); setMeasuring(false);
   }, [phase]);
   const setup = phase === "setup";
   const formId = useId();
@@ -108,7 +110,7 @@ export function RoomStudio({phase,source,projectId}:{phase:RoomStep;source?:Inqu
   function clearCanvas(){
     if (!items.length && !preset) return;
     edit(withPlanPieces({...room,template:undefined},[]));
-    setSel("");setQuoteError("");
+    setSel("");setQuoteError("");setMeasuring(false);
   }
   function showPhase(next: RoomStep) {
     d.openRoom(next,projectId,source?.id);
@@ -147,7 +149,7 @@ export function RoomStudio({phase,source,projectId}:{phase:RoomStep;source?:Inqu
         room.depth !== next.room.depth || room.door !== next.room.door || room.position !== next.room.position) {
       edit(next);
     }
-    setEntrancePreview(null); setSel(""); setQuoteError(""); setZoom(100);
+    setEntrancePreview(null); setSel(""); setQuoteError(""); setZoom(100); setMeasuring(false);
     setSide("furniture");
     setModeRevision(revision => revision + 1);
 
@@ -240,7 +242,8 @@ export function RoomStudio({phase,source,projectId}:{phase:RoomStep;source?:Inqu
     }}>
       <div className="lx-sheet-space" style={{ width: Math.max(100, zoom) + "%", height: Math.max(100, zoom) + "%" }}>
         <div className="lx-sheet" style={{ width: Math.min(100, zoom) + "%", height: Math.min(100, zoom) + "%" }}>
-          {ready && <Board c={c} room={room} items={plan.items} locale={d.locale} sel={sel} snap={snap} onSelect={selectPiece} onScaleChange={setScale}
+          {ready && <Board studioCanvas c={c} room={room} items={plan.items} locale={d.locale} sel={sel} snap={snap} onSelect={selectPiece} onScaleChange={setScale}
+            ruler={!setup && measuring ? {hint:measureHint,close:()=>setMeasuring(false)} : undefined}
             onMove={setup ? undefined : (key, x, y) => change(key, { x, y })}
             onEntranceChange={setEntrance} onEntrancePreview={setup ? setEntrancePreview : undefined}
             boardLabels={{ entrance: t("Entrance","入口","入口","Entrada"), plan: title,
@@ -250,8 +253,11 @@ export function RoomStudio({phase,source,projectId}:{phase:RoomStep;source?:Inqu
       </div>
     </div>
     <div className="lx-artfoot">
-      <span><Grid2X2 size={13}/>{t("1 ft grid", "每格 1 ft", "每格 1 ft", "Cuadrícula de 1 ft")}
-        {scale>0&&<span className="lx-room-ruler" data-room-ruler><i style={{width:(scale*60>120?12:60)*scale}}/>{scale*60>120?"1":"5"} ft</span>}</span>
+      <span><Grid2X2 size={13}/>{t("6 in grid", "每小格 6 英寸", "每小格 6 英吋", "Cuadrícula de 6 pulg.")}
+        {scale>0&&<span className="lx-room-ruler" data-room-ruler><i style={{width:(scale*60>120?12:60)*scale}}/>{scale*60>120?"1":"5"} ft</span>}
+        {!setup && <button type="button" data-room-measure aria-pressed={measuring} title={measureHint} onClick={()=>setMeasuring(!measuring)}>
+          <Ruler size={14}/>{measuring ? measureHint : t("Measure","量尺","量尺","Medir")}
+        </button>}</span>
       {setup && ready && items.length > 0 && <button type="button" data-room-preview-total onClick={() => {
         const form=document.getElementById(formId);
         if(form instanceof HTMLFormElement)form.requestSubmit();
@@ -280,6 +286,7 @@ export function RoomStudio({phase,source,projectId}:{phase:RoomStep;source?:Inqu
       {product ? <MaterialChoice product={product} lineKey={chosen.key} onCanvas onChange={id=>change(chosen.key,{product:id})}/>
       : <label className="lx-replace-model">{t("Replace model","替换型号","替換型號","Cambiar modelo")}
         <select data-room-replace value={chosen.product} onChange={e=>change(chosen.key,{product:e.target.value})}>
+          {furnishing && "presetOnly" in furnishing && <option value={chosen.product}>{furnitureName(furnishing,d.locale)}</option>}
           {furnitureTypes.map(([id,f])=><option key={id} value={id}>{furnitureName(f,d.locale)}</option>)}
         </select>
       </label>}

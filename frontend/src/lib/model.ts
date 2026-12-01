@@ -259,6 +259,29 @@ export function pieceExtent(piece: Pick<Piece, "product" | "rotation">, catalog:
   const product=furnitureType(piece.product) ?? catalog[piece.product];
   return product ? extent(product,piece.rotation) : {w:0,h:0};
 }
+// A ray perpendicular to the operator's edge stops at the first footprint or wall.
+export function worktableClearance(table: Piece, pieces: Piece[], room: Room, catalog: Catalog) {
+  const {w,h}=pieceExtent(table,catalog);
+  const horizontal=table.rotation % 180 !== 0;
+  const forward=table.rotation === 0 || table.rotation === 270;
+  const center=horizontal ? table.y+h/2 : table.x+w/2;
+  const edge=horizontal ? table.x+(forward ? w : 0) : table.y+(forward ? h : 0);
+  let stop=forward ? (horizontal ? room.width : room.depth) : 0;
+  for (const piece of pieces) {
+    if (piece.key===table.key) continue;
+    const size=pieceExtent(piece,catalog);
+    const across=horizontal ? piece.y : piece.x, span=horizontal ? size.h : size.w;
+    if (!span || center < across || center > across+span) continue;
+    const near=horizontal ? piece.x : piece.y, far=near+(horizontal ? size.w : size.h);
+    if (near<edge && far>edge) return null;
+    if (forward && near>=edge) stop=Math.min(stop,near);
+    if (!forward && far<=edge) stop=Math.max(stop,far);
+  }
+  if (stop===edge) return null;
+  const point=(v:number)=>horizontal ? {x:v,y:center} : {x:center,y:v};
+  return {start:point(edge),end:point(stop)};
+}
+
 export function clampPiece(piece: Piece, room: Room, catalog: Catalog): Piece {
   const { w, h } = pieceExtent(piece, catalog);
   return {
@@ -318,11 +341,17 @@ export function roomChecks(d: Draft, c: Catalog) {
     for (const b of rects.slice(i + 1)) {
       if (hits(a, b))
         issues.push(a.label + " 与 " + b.label + " 重叠");
-      else if (hits(a, b, 18) && !(a.product.startsWith("booth-") && b.product.startsWith("booth-") &&
-        (a.x + a.w === b.x || b.x + b.w === a.x || a.y + a.h === b.y || b.y + b.h === a.y)))
+      else if (hits(a, b, 18)) {
+        const beside = a.x + a.w === b.x || b.x + b.w === a.x;
+        const above = a.y + a.h === b.y || b.y + b.h === a.y;
+        if (a.product.startsWith("booth-") && b.product.startsWith("booth-") && (beside || above)) continue;
+        // Four-tops have chairs on their long sides. Flush, aligned ends form one communal table.
+        if (a.product === "table-four" && b.product === a.product && a.rotation % 180 === b.rotation % 180 &&
+          (a.rotation % 180 === 0 ? beside && a.y === b.y : above && a.x === b.x)) continue;
         issues.push(
           a.label + " 与 " + b.label + " 间距不足 18 英寸",
         );
+      }
     }
   }
   if (!rects.length || rects.some((a) => hits(a, door))) return issues;

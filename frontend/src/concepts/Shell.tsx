@@ -6,6 +6,7 @@ import { useDesk } from "./context";
 import { WorkspaceNavigation } from "./WorkspaceNavigation";
 import { StepBack } from "./StepBack";
 import { readyMadeRooms } from "../lib/readyMadeRooms";
+import { extent } from "../lib/model";
 
 export function Brand(){return <span className="lx-brand"><Bot aria-hidden="true"/><b>AI<span> Sales Agent</span></b></span>}
 export function Drawing({index=0,detail=false,furnished=true}:{index?:number;detail?:boolean;furnished?:boolean}){
@@ -16,7 +17,9 @@ export function Drawing({index=0,detail=false,furnished=true}:{index?:number;det
     <rect x="0" y="0" width={w} height={h} fill="white" stroke="currentColor" strokeWidth="4"/>
     {furnished && p.items.map((item,i)=>{
       const product=catalog[item.product];
-      return product?.widthIn && product.depthIn ? <rect key={i} x={item.x} y={item.y} width={product.widthIn} height={product.depthIn} rx="2" fill="#e8ecea" stroke="currentColor" strokeWidth="1.7"/> : null;
+      if (!product?.widthIn || !product.depthIn) return null;
+      const size=extent(product,item.rotation ?? 0);
+      return <rect key={i} x={item.x} y={item.y} width={size.w} height={size.h} rx="2" fill="#e8ecea" stroke="currentColor" strokeWidth="1.7"/>;
     })}
     <path stroke="white" strokeWidth="6" d={`M${w/2-18} ${h}h36`}/><path stroke="currentColor" fill="none" strokeWidth="1" d={`M${w/2-18} ${h}v-36a36 36 0 0 1 36 36`}/>
     {detail&&<text x={w/2} y={-19} textAnchor="middle" fontSize="9" fill="currentColor">{p.widthFt}′–0″</text>}

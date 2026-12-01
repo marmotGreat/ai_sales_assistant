@@ -5,7 +5,7 @@ import type { CartRow, FloorPlan, Piece, Room } from "./model";
 export type DiningFurniture = (typeof library)[keyof typeof library];
 const byId: ReadonlyMap<string, DiningFurniture> = new Map(Object.entries(library));
 const language = { en: 0, "zh-CN": 1, "zh-TW": 2, es: 3 };
-export const furnitureTypes = Object.entries(library);
+export const furnitureTypes = Object.entries(library).filter(([, type]) => !("presetOnly" in type));
 export const furnitureType = (id: string) => byId.get(id);
 export const furnitureName = (type: DiningFurniture, locale: Locale) => type.names[language[locale]];
 export function seatsIn(room: Room) {

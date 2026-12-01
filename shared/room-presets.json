@@ -1,25 +1,60 @@
 {
   "cafe": {
-    "name": "Small cafe", "widthFt": 20, "depthFt": 30, "boothTables": 3,
-    "tableColumns": [53, 137], "tableRows": [90, 192],
-    "barSeating": [], "items": []
-  },
-  "diner": {
-    "name": "Diner", "widthFt": 30, "depthFt": 40, "boothTables": 4,
-    "tableColumns": [30, 114, 198, 282], "tableRows": [90, 192, 294],
-    "barSeating": [], "items": []
-  },
-  "grill": {
-    "name": "Bar and grill", "widthFt": 40, "depthFt": 50, "boothTables": 6,
-    "tableColumns": [48, 132, 216, 300, 384], "tableRows": [90, 192, 294, 396],
-    "barSeating": [
-      {"product":"bar-round","x":6,"y":483},
-      {"product":"bar-round","x":90,"y":483},
-      {"product":"bar-four","x":168,"y":480}
+    "name": "Small cafe", "widthFt": 20, "depthFt": 30,
+    "furniture": [
+      {"product":"booth-window","x":0,"y":144},
+      {"product":"booth-window","x":0,"y":192},
+      {"product":"booth-window","x":0,"y":240},
+      {"product":"table-four","x":168,"y":108},
+      {"product":"table-two","x":186,"y":198},
+      {"product":"table-two","x":186,"y":282}
     ],
     "items": [
-      {"product":"MET-UBS-118","x":2,"y":66},
-      {"product":"MET-WT-2448","x":234,"y":480}
+      {"product":"MET-WTHB-3024","x":60,"y":0},
+      {"product":"MET-BEV-3036","x":108,"y":0},
+      {"product":"MET-HS-1512BS","x":18,"y":0},
+      {"product":"MET-WT-2472","x":66,"y":78}
+    ]
+  },
+  "diner": {
+    "name": "Diner", "widthFt": 30, "depthFt": 40,
+    "furniture": [
+      {"product":"booth-long-cognac","x":24,"y":84},
+      {"product":"booth-long-cognac","x":234,"y":84},
+      {"product":"table-four","x":48,"y":222,"rotation":90},
+      {"product":"table-four","x":48,"y":270,"rotation":90},
+      {"product":"table-four","x":252,"y":204},
+      {"product":"table-four","x":252,"y":294},
+      {"product":"table-four","x":252,"y":384}
+    ],
+    "items": [
+      {"product":"MET-WTHB-3024","x":36,"y":0},
+      {"product":"MET-WTPS-3048L","x":84,"y":0},
+      {"product":"MET-CTD-3036","x":180,"y":0},
+      {"product":"MET-HS-1512BS","x":282,"y":0}
+    ]
+  },
+  "grill": {
+    "name": "Bar and grill", "widthFt": 40, "depthFt": 50,
+    "furniture": [
+      {"product":"booth-long-pebble","x":18,"y":6},
+      {"product":"booth-long-pebble","x":150,"y":6},
+      {"product":"booth-side","x":0,"y":132},
+      {"product":"booth-side","x":0,"y":228},
+      {"product":"booth-side","x":0,"y":324},
+      {"product":"booth-side","x":0,"y":420},
+      {"product":"bar-four","x":282,"y":156},
+      {"product":"bar-round","x":366,"y":234},
+      {"product":"bar-round","x":402,"y":318},
+      {"product":"bar-round","x":366,"y":408},
+      {"product":"bar-round","x":402,"y":498}
+    ],
+    "items": [
+      {"product":"MET-WTHB-3024","x":450,"y":72,"rotation":90},
+      {"product":"MET-UBIB-1824","x":461.5,"y":120,"rotation":90},
+      {"product":"MET-UBS-227","x":461.5,"y":24,"rotation":90},
+      {"product":"MET-UBGR-243","x":458.875,"y":168,"rotation":90},
+      {"product":"MET-WT-2472","x":378,"y":60,"rotation":90}
     ]
   }
 }

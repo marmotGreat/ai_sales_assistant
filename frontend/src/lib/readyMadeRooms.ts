@@ -3,8 +3,12 @@ import { usd, type Catalog, type FloorPlan, type Piece, type Room } from "./mode
 import { furnitureBill, furnitureType } from "./diningFurniture";
 
 export type RoomTemplate = keyof typeof definitions;
-export const readyMadeRooms = (Object.keys(definitions) as RoomTemplate[]).map(id => ({ id, ...definitions[id] }));
-export type ReadyMadeRoom = (typeof readyMadeRooms)[number];
+type Placement = Pick<Piece, "product" | "x" | "y"> & {rotation?: number};
+export type ReadyMadeRoom = {
+  id: RoomTemplate; name: string; widthFt: number; depthFt: number;
+  furniture: Placement[]; items: Placement[];
+};
+export const readyMadeRooms: ReadyMadeRoom[] = (Object.keys(definitions) as RoomTemplate[]).map(id => ({id, ...definitions[id]}));
 
 export function getRoomTemplate(room: Pick<Room, "template" | "width" | "depth">) {
   return readyMadeRooms.find(p => p.id === room.template && p.widthFt * 12 === room.width && p.depthFt * 12 === room.depth);
@@ -16,9 +20,20 @@ export function templateRoom(preset: ReadyMadeRoom): Room {
 }
 
 export function templateFurniture(preset: ReadyMadeRoom): Piece[] {
+  return preset.furniture.map((item, i) => ({rotation: 0, ...item, key: preset.id + "-dining-" + (i + 1)}));
+}
+
+// Reconstruct the former seating layout when reading drawings that stored only the template ID.
+const previousSeating = {
+  cafe: {boothTables:3, tableColumns:[53,137], tableRows:[90,192]},
+  diner: {boothTables:4, tableColumns:[30,114,198,282], tableRows:[90,192,294]},
+  grill: {boothTables:6, tableColumns:[48,132,216,300,384], tableRows:[90,192,294,396]},
+};
+function previousFurniture(id: RoomTemplate): Piece[] {
+  const preset = previousSeating[id];
   const pieces: Piece[] = [];
   const put = (product: string, x: number, y: number, rotation = 0) => {
-    pieces.push({product, x, y, rotation, key: preset.id + "-dining-" + (pieces.length + 1)});
+    pieces.push({product, x, y, rotation, key: id + "-dining-" + (pieces.length + 1)});
   };
   let x = 0;
   for (let i = 0; i <= preset.boothTables; i++) {
@@ -32,12 +47,16 @@ export function templateFurniture(preset: ReadyMadeRoom): Piece[] {
     }
   }
   for (const y of preset.tableRows) for (const left of preset.tableColumns) put("table-four", left, y);
-  for (const item of preset.barSeating) put(item.product, item.x, item.y);
+  if (id === "grill") {
+    put("bar-round", 6, 483);
+    put("bar-round", 90, 483);
+    put("bar-four", 168, 480);
+  }
   return pieces;
 }
 
 export function templateItems(preset: ReadyMadeRoom): Piece[] {
-  return preset.items.map((item, i) => ({ ...item, key: "preset-" + preset.id + "-" + (i + 1), rotation: 0 }));
+  return preset.items.map((item, i) => ({rotation: 0, ...item, key: "preset-" + preset.id + "-" + (i + 1)}));
 }
 
 export function presetSubtotal(preset: ReadyMadeRoom, catalog: Catalog): number | null {
@@ -66,10 +85,21 @@ const formerEquipment: Record<RoomTemplate,string> = {
 };
 export function upgradeStarter(plan: FloorPlan): FloorPlan {
   const preset=getRoomTemplate(plan.room);
-  if(!preset || plan.room.furniture || plan.room.door!=="bottom" || plan.room.position!==.5) return plan;
-  const original=plan.items.every((p,i)=>p.key==="preset-"+preset.id+"-"+(i+1) && p.rotation===0) &&
-    plan.items.map(p=>p.product+"@"+p.x+","+p.y).join(" ")===formerEquipment[preset.id];
-  return original ? {room:templateRoom(preset),items:templateItems(preset)} : plan;
+  if (!preset || plan.room.door !== "bottom" || plan.room.position !== .5) return plan;
+  if (plan.room.furniture) {
+    if (plan.room.priceSource !== "pdf") return plan;
+    const oldItems = preset.id === "grill" ? [
+      {product:"MET-UBS-118",x:2,y:66,rotation:0,key:"preset-grill-1"},
+      {product:"MET-WT-2448",x:234,y:480,rotation:0,key:"preset-grill-2"},
+    ] : [];
+    const oldPlan = {room: {...plan.room, furniture: previousFurniture(preset.id)}, items: oldItems};
+    if (drawingKey(plan) !== drawingKey(oldPlan)) return plan;
+  } else {
+    const original = plan.items.every((p,i)=>p.key==="preset-"+preset.id+"-"+(i+1) && p.rotation===0) &&
+      plan.items.map(p=>p.product+"@"+p.x+","+p.y).join(" ")===formerEquipment[preset.id];
+    if (!original) return plan;
+  }
+  return {room: templateRoom(preset), items: templateItems(preset)};
 }
 
 // Older editable templates only stored a background drawing. Keep any equipment the user placed.
@@ -77,5 +107,5 @@ export function editablePlan<T extends FloorPlan>(plan: T): T {
   const preset = getRoomTemplate(plan.room);
   if (!preset || plan.room.priceSource === "pdf") return plan;
   return { ...plan, room: { ...plan.room, priceSource: "pdf",
-    furniture: plan.room.furniture ?? (plan.items.length ? [] : templateFurniture(preset)) } };
+    furniture: plan.room.furniture ?? (plan.items.length ? [] : previousFurniture(preset.id)) } };
 }

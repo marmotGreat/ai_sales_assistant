@@ -6,5 +6,9 @@
   "table-four": {"shape":"dining","widthIn":48,"depthIn":64,"seats":4,"names":["Table for four","四人餐桌椅","四人餐桌椅","Mesa para cuatro"],"materials":{"LX-TR-SND":1,"LX-BL-GRA":1,"LX-CH-BCH":4}},
   "bar-round": {"shape":"round","widthIn":52,"depthIn":52,"seats":3,"names":["Round high-top & stools","三人圆形吧桌","三人圓形吧桌","Mesa alta redonda"],"materials":{"LX-TO-SND":1,"LX-BH-GRA":1,"LX-ST-SLT":3}},
   "bar-four": {"shape":"bar","widthIn":48,"depthIn":66,"seats":4,"names":["High-top & four stools","四人吧桌椅","四人吧桌椅","Mesa alta para cuatro"],"materials":{"LX-TR-SND":1,"LX-BH-GRA":1,"LX-ST-SLT":4}},
-  "chair": {"shape":"chair","widthIn":18,"depthIn":18,"seats":1,"names":["Dining chair","独立餐椅","獨立餐椅","Silla de comedor"],"materials":{"LX-CH-BCH":1}}
+  "chair": {"shape":"chair","widthIn":18,"depthIn":18,"seats":1,"names":["Dining chair","独立餐椅","獨立餐椅","Silla de comedor"],"materials":{"LX-CH-BCH":1}},
+  "booth-window": {"shape":"window-bay","presetOnly":true,"widthIn":78,"depthIn":48,"seats":3,"names":["Window booth with square table","窗边三人卡座桌椅","窗邊三人卡座桌椅","Banco con mesa cuadrada"],"materials":{"LX-BS-MOS":1,"LX-TS-SND":1,"LX-BL-GRA":1,"LX-CH-BCH":1}},
+  "booth-side": {"shape":"side-bay","presetOnly":true,"widthIn":78,"depthIn":48,"seats":4,"names":["Booth with two side chairs","四人卡座桌椅","四人卡座桌椅","Banco con dos sillas"],"materials":{"LX-BS-PEB":1,"LX-TR-SND":1,"LX-BL-GRA":1,"LX-CH-BCH":2}},
+  "booth-long-cognac": {"shape":"long-bay","presetOnly":true,"widthIn":96,"depthIn":78,"seats":6,"names":["Cognac banquette for six","干邑棕六人长卡座","干邑棕六人長卡座","Banco coñac para seis"],"materials":{"LX-BS-COG":2,"LX-TR-SND":1,"LX-BL-GRA":1,"LX-CH-BCH":2}},
+  "booth-long-pebble": {"shape":"long-bay","presetOnly":true,"widthIn":96,"depthIn":78,"seats":6,"names":["Pebble banquette for six","卵石灰六人长卡座","卵石灰六人長卡座","Banco gris para seis"],"materials":{"LX-BS-PEB":2,"LX-TR-SND":1,"LX-BL-GRA":1,"LX-CH-BCH":2}}
 }

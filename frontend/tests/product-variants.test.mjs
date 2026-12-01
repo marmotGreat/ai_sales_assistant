@@ -75,7 +75,7 @@ test("all room presets expand to priced materials, and edited rooms retain finis
   for(const preset of readyMadeRooms){
     const plan={room:templateRoom(preset),items:templateItems(preset)};
     const draft=orderFromLayout(plan), chairs=draft.cart.find(r=>r.product==="LX-CH-BCH");
-    assert.equal(chairs.qty,preset.tableRows.length*preset.tableColumns.length*4);
+    assert.equal(chairs.qty,{cafe:11,diner:24,grill:12}[preset.id]);
     assert.deepEqual(presetSubtotal(preset,all),draft.cart.reduce((n,r)=>n+all[r.product].priceCents*r.qty,0));
     const previous={...draft,cart:draft.cart.map(r=>r===chairs?{...r,product:"LX-CH-OAT"}:r)};
     const more=orderFromLayout({...plan,room:{...plan.room,furniture:[...plan.room.furniture,{product:"chair"}]}});
@@ -85,7 +85,40 @@ test("all room presets expand to priced materials, and edited rooms retain finis
     assert.deepEqual(withLayoutMaterials(old,plan).cart.map(r=>r.key).sort(),draft.cart.map(r=>r.key).sort());
     assert.equal(withLayoutMaterials({...previous,cart:[]},plan).cart.length,0);
   }
-  assert.equal(presetSubtotal(readyMadeRooms[0],all),595700);
+  assert.equal(presetSubtotal(readyMadeRooms[0],all),789500);
+});
+
+test("the three editable layouts fit the catalog footprints and leave room in front of the worktable", () => {
+  const {readyMadeRooms, templateRoom, templateItems}=load("../src/lib/readyMadeRooms.ts");
+  const {seatsIn,planPieces}=load("../src/lib/diningFurniture.ts");
+  const {pieceExtent,roomChecks,worktableClearance}=load("../src/lib/model.ts");
+  for (const preset of readyMadeRooms) {
+    const plan={room:templateRoom(preset),items:templateItems(preset)};
+    const pieces=planPieces(plan);
+    const table=plan.items.find(p=>p.product==="MET-WTHB-3024");
+    const {start,end}=worktableClearance(table,pieces,plan.room,catalog);
+    assert.equal(Math.hypot(end.x-start.x,end.y-start.y),preset.id==="diner"?54:48);
+    assert.deepEqual(pieceExtent(table,catalog),preset.id==="grill"?{w:30,h:24}:{w:24,h:30});
+    assert.equal(seatsIn(plan.room),{cafe:17,diner:32,grill:44}[preset.id]);
+    assert.equal(new Set(pieces.map(p=>p.key)).size,pieces.length);
+    assert.deepEqual(roomChecks(plan,catalog),[],preset.id);
+  }
+});
+
+test("only an exact unsaved former preset qualifies for a new layout", () => {
+  const {readyMadeRooms,editablePlan,upgradeStarter,templateRoom,templateItems}=load("../src/lib/readyMadeRooms.ts");
+  const cafe=readyMadeRooms[0];
+  const old=editablePlan({room:{template:"cafe",width:240,depth:360,door:"bottom",position:.5},items:[]});
+  assert.equal(old.room.furniture.length,11);
+  assert.deepEqual(upgradeStarter(old),{room:templateRoom(cafe),items:templateItems(cafe)});
+  const moved=structuredClone(old);
+  moved.room.furniture[0].x+=1;
+  assert.equal(upgradeStarter(moved),moved);
+  const cleared={room:{...old.room,furniture:[]},items:[]};
+  assert.equal(upgradeStarter(cleared),cleared);
+  assert.equal(editablePlan(old),old);
+  const next={room:templateRoom(cafe),items:templateItems(cafe)};
+  assert.equal(upgradeStarter(next),next);
 });
 
 test("reopening an existing full-price or negotiated quotation retains its saved discount", () => {

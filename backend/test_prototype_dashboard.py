@@ -118,15 +118,19 @@ class DashboardAndReplyTest(unittest.TestCase):
             with self.subTest(room=key):
                 room = dict(width=preset["widthFt"] * 12, depth=preset["depthFt"] * 12, door="bottom",
                             position=0.5, template=key, priceSource="pdf")
-                items = [dict(item, key=str(i), rotation=0) for i, item in enumerate(preset["items"])]
-                self.assertEqual(len(items), 2 if key == "grill" else 0)
+                items = [dict(item, key=str(i), rotation=item.get("rotation", 0)) for i, item in enumerate(preset["items"])]
+                self.assertEqual(len(items), {"cafe": 4, "diner": 4, "grill": 5}[key])
                 room["furniture"] = [dict(product="table-four", key="dining", x=30, y=90, rotation=0)]
-                furniture_counts = Counter({"LX-TR-SND": 1, "LX-BL-GRA": 1, "LX-CH-BCH": 4})
-                if not items:
+                if key == "cafe":
                     furniture_only = store.room_order(self.scope, dict(project=project, room=room, items=[]))
                     saved = next(q for q in store.workspace(self.scope)["imported"] if q["id"] == furniture_only)
                     self.assertEqual(saved["qty"], 6)
                     self.assertIn("LX-CH-BCH × 4", saved["docs"][0]["text"])
+                room["furniture"] = [dict(item, key="seat-"+str(i), rotation=item.get("rotation", 0))
+                                     for i, item in enumerate(preset["furniture"])]
+                furniture_counts = Counter()
+                for piece in room["furniture"]:
+                    furniture_counts.update(store.FURNITURE[piece["product"]]["materials"])
                 items.extend(dict(product=sku, key="added-"+str(i), x=30+i*65, y=220, rotation=0) for i in range(2))
                 counts = Counter(item["product"] for item in items)
                 counts.update(furniture_counts)
@@ -134,8 +138,11 @@ class DashboardAndReplyTest(unittest.TestCase):
                 for item in items:
                     product = store.BY_ID[item["product"]]
                     self.assertTrue(product["placeable"])
-                    self.assertLessEqual(item["x"] + product["widthIn"], room["width"])
-                    self.assertLessEqual(item["y"] + product["depthIn"], room["depth"])
+                    width, depth = product["widthIn"], product["depthIn"]
+                    if item["rotation"] % 180:
+                        width, depth = depth, width
+                    self.assertLessEqual(item["x"] + width, room["width"])
+                    self.assertLessEqual(item["y"] + depth, room["depth"])
                 inquiry = store.room_order(self.scope, dict(project=project, room=room, items=items))
                 rows = [dict(product=product, qty=qty) for product, qty in counts.items()]
                 job = store.begin_check(self.scope, dict(project=project, inquiry=inquiry, rows=rows))

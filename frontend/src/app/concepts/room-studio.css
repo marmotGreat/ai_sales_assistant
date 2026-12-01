@@ -180,6 +180,15 @@
 .lx-room .lx-quote-hint { margin: 12px 0 0; }
 .studio .lx-room .lx-sheet .piece-number { fill: #18221b; stroke: #fffcf4; stroke-width: 2.3px; paint-order: stroke; stroke-linejoin: round; pointer-events: none; }
 .studio .lx-room .lx-sheet .selection-ring { stroke: #267b59; stroke-width: 2; }
+.lx-room .board[data-studio-grid] { --plan-wood:#e5d4b8; --plan-edge:#987f5d; --plan-chair:#ac9779; --plan-stool:#606879; }
+.lx-room .board[data-room-theme=diner] { --plan-wood:#ead6bd; --plan-edge:#976d50; --plan-chair:#ac9072; }
+.lx-room .board[data-room-theme=grill] { --plan-wood:#d7c8b3; --plan-edge:#8a7760; --plan-stool:#59647c; }
+.studio .lx-room .lx-sheet .board[data-studio-grid] > rect:first-of-type { fill:#faf9f4; }
+.lx-room .plan-dimension { stroke:#29655e; fill:#29655e; }
+.lx-room .plan-dimension line { stroke-dasharray:3 2; stroke-width:1.3px; vector-effect:non-scaling-stroke; }
+.lx-room .plan-dimension text { stroke:#faf9f4; stroke-width:3px; stroke-linejoin:round; paint-order:stroke; font-family:var(--mono); font-weight:600; }
+.lx-room .lx-artfoot > span { flex-wrap:wrap; }
+.studio .lx-room [data-room-measure][aria-pressed=true] { background:#e4ede7; border-color:#81968b; }
 .studio .lx-room.canvas-focus .lx-editor-grid { grid-template-columns: minmax(0,1fr); }
 .studio .lx-room.canvas-focus .lx-editor-grid > .lx-art-column { grid-column: 1; }
 .studio .lx-room.canvas-focus .lx-editor-grid > :is(.lx-palette,.lx-inspector) { display: none; }

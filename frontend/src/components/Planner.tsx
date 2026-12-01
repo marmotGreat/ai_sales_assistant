@@ -18,6 +18,7 @@ import {
   roomChecks,
   usd,
   wallLength,
+  worktableClearance,
 } from "../lib/model";
 import { Discount } from "./Order";
 import { ChoiceGroup } from "./Fields";
@@ -33,6 +34,7 @@ import RoomOutline from "./RoomOutline";
 import { furnitureName, furnitureType, furnitureTypes, planPieces, seatsIn, withPlanPieces } from "../lib/diningFurniture";
 import { matchStoredPlan, placedProducts } from "../lib/placedProducts";
 import { FurnitureSymbol, EquipmentSymbol, equipmentKind } from "./PlanSymbol";
+import { DimensionLine, PlanRuler } from "./PlanMeasures";
 import type { Locale } from "../concepts/model";
 
 function drawingKind(category: string) {
@@ -68,6 +70,8 @@ type BoardProps = {
   onEntrancePreview?: (next: Entrance | null) => void;
   onScaleChange?: (pixelsPerInch: number) => void;
   snap?: boolean;
+  studioCanvas?: boolean;
+  ruler?: {hint:string;close:()=>void};
   locale?: Locale;
   boardLabels?: { entrance:string; moveEntrance:string; plan:string; piece:string };
 };
@@ -82,6 +86,8 @@ export function Board({
   onEntrancePreview,
   onScaleChange,
   snap,
+  studioCanvas = false,
+  ruler,
   locale = "zh-CN",
   boardLabels,
 }: BoardProps) {
@@ -107,6 +113,9 @@ export function Board({
   }
   const editable = Boolean(onMove || onEntranceChange);
   const margin = Math.max(r.width, r.depth) * 0.058;
+  const table = studioCanvas && !ruler && pieces.find(p=>c[p.product]?.sku.startsWith("MET-WTHB-") &&
+    (sel ? p.key===sel : r.template && p.key.startsWith("preset-")));
+  const clearance = table && worktableClearance(ghost?.key===table.key ? {...table,...ghost} : table,pieces,r,c);
   return (
     <svg
       ref={svg}
@@ -115,6 +124,8 @@ export function Board({
       role={editable ? "group" : "img"}
       aria-label={boardLabels?.plan ?? "按英寸比例绘制的设备平面图"}
       className="board"
+      data-studio-grid={studioCanvas ? 6 : undefined}
+      data-room-theme={studioCanvas ? r.template : undefined}
       style={{ touchAction: editable ? "none" : "auto" }}
       onPointerMove={(e) => {
         if (!drag.current) return;
@@ -151,10 +162,11 @@ export function Board({
           height="12"
           patternUnits="userSpaceOnUse"
         >
+          {studioCanvas && <path d="M6 0V12M0 6H12" fill="none" stroke="#d8d5cb" strokeWidth=".38"/>}
           <path
             d="M0 0H12V12H0Z"
             fill="none"
-            stroke="#e9e6de"
+            stroke={studioCanvas ? "#c9c8bc" : "#e9e6de"}
             strokeWidth=".6"
           />
         </pattern>
@@ -167,11 +179,18 @@ export function Board({
           <rect width="60" height="60" fill={"url(#" + gridId + ")"} />
           <path
             d="M0 0H60V60H0Z"
-            stroke="#e9e6de"
+            stroke={studioCanvas ? "#aeafa1" : "#e9e6de"}
             strokeWidth="1.3"
             fill="none"
           />
         </pattern>
+        {studioCanvas && <pattern id={gridId+"-metal"} width="6" height="6" patternUnits="userSpaceOnUse">
+          <path d="M0 6V0H6" stroke="#b49c75" strokeWidth=".55" fill="none"/>
+        </pattern>}
+        {studioCanvas && <pattern id={gridId+"-wood"} width="40" height="14" patternUnits="userSpaceOnUse">
+          <rect width="40" height="14" fill="var(--plan-wood, #e5d4b8)"/>
+          <path d="M0 3Q9 2 19 3T40 3M4 10Q15 8 29 10M25 6Q28 5 32 6" fill="none" stroke="#927858" opacity=".27" strokeWidth=".55"/>
+        </pattern>}
       </defs>
       <rect width={r.width} height={r.depth} fill="#fbfaf7" />
       <rect
@@ -224,7 +243,7 @@ export function Board({
           >
             <title>{label} · {footprint.widthIn} × {footprint.depthIn} in</title>
             <rect width={size.w} height={size.h} fill="transparent"/>
-            <g transform={rotated}>{f ? <FurnitureSymbol type={f}/> : <EquipmentSymbol product={p}/>}</g>
+            <g transform={rotated}>{f ? <FurnitureSymbol type={f} grain={studioCanvas ? gridId+"-wood" : undefined}/> : <EquipmentSymbol product={p} grid={studioCanvas ? gridId+"-metal" : undefined}/>}</g>
             {sel === it.key && (
               <rect
                 className="selection-ring"
@@ -249,9 +268,11 @@ export function Board({
           </g>
         );
       })}
+      {clearance && <DimensionLine {...clearance} size={Math.max(r.width,r.depth)*.022}/>}
       <RoomOutline room={r} label={boardLabels?.entrance ?? "入口"}
         hint={boardLabels?.moveEntrance ?? "按住入口沿墙拖动"}
         onChange={onEntranceChange} onPreview={onEntrancePreview} onScaleChange={onScaleChange} onSelect={() => onSelect?.("")} />
+      {ruler && <PlanRuler key={[r.template,r.width,r.depth].join("-")} room={r} snap={Boolean(snap)} hint={ruler.hint} onClose={ruler.close}/>}
     </svg>
   );
 }
