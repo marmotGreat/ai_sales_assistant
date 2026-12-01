@@ -75,14 +75,20 @@ export function shortageRows(checks:ShortageCheck[],threads:Record<string,Suppli
 
 export function supplierInquiryGroups(checks:ShortageCheck[],threads:Record<string,SupplierThread>,workspace:WorkspaceData,today:number) {
   const active=checks.filter(c=>businessDay(c.checked)===today);
-  const book=shortageRows(active,threads,workspace,today);
+  // The register groups by supplier and model across orders. A draft is covered only by mail for this order.
+  const mailByOrder=new Map(active.map(c=>[orderKey(c.project,c.inquiry),{} as Record<string,SupplierThread>]));
+  for(const [id,thread] of Object.entries(threads)){
+    const mail=mailByOrder.get(orderKey(thread.project,thread.inquiry));
+    if(mail)mail[id]=thread;
+  }
+  const sentByOrder=new Map(Array.from(mailByOrder,([key,mail])=>[key,shortageRows([],mail,workspace,today)]));
   const covered:ShortageRow[]=[], unassigned:SupplierLine[]=[], pending:SupplierLine[]=[];
   const suppliers=new Map((workspace.manufacturers??[]).map(m=>[m.id,m]));
   const groups=new Map<string,SupplierLine[]>();
   for(const c of active){
     const supplier=suppliers.get(workspace.productManufacturers?.[c.product]??"");
-    const prior=book.find(r=>r.day===today&&r.product===c.product&&r.stage!=="unasked"
-      &&r.orders.has(orderKey(c.project,c.inquiry))&&(!supplier||!r.manufacturer||r.manufacturer.id===supplier.id));
+    const prior=sentByOrder.get(orderKey(c.project,c.inquiry))?.find(r=>r.day===today&&r.product===c.product&&r.stage!=="unasked"
+      &&(!supplier||!r.manufacturer||r.manufacturer.id===supplier.id));
     if(prior){covered.push(prior);continue;}
     const line={product:c.product,needed:c.needed,onHand:c.onHand};
     pending.push(line);

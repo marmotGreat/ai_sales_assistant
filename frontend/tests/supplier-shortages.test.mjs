@@ -47,3 +47,11 @@ test("a sent inquiry covers its supplier and keeps the historical recipient afte
   assert.equal(reassigned.groups.get("B")[0].product,skus[0]);
   assert.equal(receipt.manufacturer.id,"A");
 });
+
+test("a reply to another inquiry does not remove its models from this inquiry's draft",()=>{
+  const earlier={manufacturer:manufacturers[0],project:"P",inquiry:"previous",sentAt:day-1000,
+    delivery:"smtp",lines:checks.slice(1),replies:[{id:"reply",receivedAt:now-1000,answers:{}}]};
+  const result=group(["A","A","A"],{earlier});
+  assert.deepEqual(result.groups.get("A").map(l=>l.product),skus);
+  assert.equal(result.covered.length,0);
+});

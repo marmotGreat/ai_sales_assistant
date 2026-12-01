@@ -110,6 +110,18 @@ class SupplierDeliveryTest(unittest.TestCase):
         with self.assertRaises(Conflict):
             delivery.send(self.scope,{**self.mail,"subject":"Another mail"})
 
+    def test_each_inquiry_can_contact_the_same_supplier_about_the_same_model(self):
+        first = delivery.send(self.scope, self.mail)
+        inquiry = "I-next"
+        with store.db() as con:
+            con.execute("INSERT INTO assignments VALUES(?,?,?)", (self.scope, inquiry, self.mail["project"]))
+        job = store.begin_check(self.scope, dict(project=self.mail["project"], inquiry=inquiry,
+                                                 rows=[dict(product="FLO-305PT", qty=10)]))
+        store.advance_checks()
+        second = delivery.send(self.scope, {**self.mail, "inquiry": inquiry, "job": job["id"]})
+        self.assertNotEqual(first["messageId"], second["messageId"])
+        self.assertEqual(self.client.send_message.call_count, 2)
+
     def test_rejection_can_retry_and_unknown_result_requires_resolution(self):
         self.client.send_message.side_effect=smtplib.SMTPRecipientsRefused({self.mail["to"]:(550,b"no")})
         with self.assertRaises(BadGateway): delivery.send(self.scope,self.mail)
