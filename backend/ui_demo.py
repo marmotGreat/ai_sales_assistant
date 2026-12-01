@@ -144,7 +144,7 @@ def design_scenario():
         if action=="send-supplier": return jsonify(supplier_delivery.send(scope,payload))
         if action=="resolve-supplier-send": return jsonify(supplier_delivery.resolve(scope,payload))
         if action=="quote-file":
-            data,name,mime=mail.quote_file(scope,payload)
+            data,name,mime=mail.quote_file(shared_scope or scope,payload)
             return send_file(BytesIO(data),mimetype=mime,as_attachment=True,download_name=name)
         if action=="receive-eml": return jsonify(mail.receive_eml(scope,payload))
         if action=="read-supplier-eml":

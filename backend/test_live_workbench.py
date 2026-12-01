@@ -261,6 +261,10 @@ class Workbench(unittest.TestCase):
             self.assertNotEqual(refreshed["mail"]["revision"],session["mail"]["revision"])
             conversation = self.client.get("/api/ui-demo",query_string={"action":"conversation","inquiry":mail["id"]},headers=headers).get_json()
             self.assertIn(SAMPLE, conversation["messages"][0]["body"])
+            with patch("prototype_threads.quote_file", return_value=(b"pdf", "quote.pdf", "application/pdf")) as render:
+                preview = {"inquiry":mail["id"], "preview":True}
+                self.assertEqual(200,self.client.post("/api/ui-demo?action=quote-file", headers=headers,json=preview).status_code)
+                render.assert_called_once_with(self.scope,preview)
             self.assertEqual(403,self.client.post("/api/ui-demo?action=send-supplier",headers=headers,json={}).status_code)
             self.assertEqual(404,self.client.get("/api/ui-demo?action=workspace",headers={"X-Prototype-Token":self.scope}).status_code)
             with patch.dict(os.environ, {"QUOTE_PUBLIC_DEMO_MAILBOX":"different@example.test"}):
