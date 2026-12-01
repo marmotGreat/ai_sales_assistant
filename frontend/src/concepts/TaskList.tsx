@@ -5,6 +5,7 @@ import { Original } from "./Review";
 import { StepBack } from "./StepBack";
 import { useStepField } from "./stepHistory";
 import { disposition, intakeInquiries, intakeStatus, intakeStatusText, labels, useText, type Inquiry, type Scenario, type SourceFocus } from "./model";
+import { EmailApprovals } from "./EmailApprovals";
 import { sources } from "./sources";
 
 export function receivedAt(q:Inquiry,scenario:Scenario|null){
@@ -67,6 +68,7 @@ export function TaskList({initial,projectFilter}:{initial:string;projectFilter:s
     .sort((a,b)=>receivedAt(b,d.scenario)-receivedAt(a,d.scenario));
   return <div className="so-page so-tasks"><StepBack className="lx-back"/>
     <div className="so-title"><h1>{t(...labels.tasks)}</h1></div>
+    {d.scenario?.live&&<EmailApprovals/>}
     <div className="so-task-controls"><div className="lx-segment">{filters.map(s=><button key={s} aria-pressed={filter===s} className={filter===s?"on":""} onClick={()=>d.openProject(projectFilter,"tasks",s)}>{t(...intakeStatusText[s])}</button>)}</div>
     <select data-task-project-filter aria-label={t("Filter by project","筛选所属项目","篩選所屬專案","Filtrar por proyecto")} value={projectFilter} onChange={e=>d.openProject(e.target.value,"tasks",filter)}>
       <option value="">{t("All projects","全部项目","全部專案","Todos los proyectos")}</option>

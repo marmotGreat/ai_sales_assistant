@@ -10,6 +10,7 @@ import { quoteDeliveryNotice, sentQuotation } from "./quoteDelivery";
 import { buyerTypes, consolidate, quoteTotal } from "./ordering";
 import { OrderSteps } from "./OrderParts";
 import { LoadingState } from "./LoadingState";
+import { submitForApproval, awaitingApproval } from "./EmailApprovals";
 import { QuoteAttachment, quoteFields, useQuotePdf } from "./QuoteAttachment";
 import { ProjectSelect } from "./Tools";
 import {CustomerDeliveryStatus} from "./CustomerDeliveryStatus";
@@ -152,8 +153,13 @@ function QuoteDetail({saved,compose}:{saved:DemoQuote;compose:boolean}){
       const changed=baseline?differences(baseline,next).length:next.rows.some(r=>saved.rows.find(x=>x.product===r.product)?.unit!==r.unit);
       if(changed){setReview({revision,check:next});return}
       const verified=checkedQuote(quote,next);
-      const out=await api<MailMessage>("record-outgoing",{inquiry:saved.parent,quote:quoteFields(verified,language),body:bodyFor(verified),job:next.id,
-        parent:contact?.parent,to:recipient.trim(),from:companyDelivery?sender:undefined,delivery:companyDelivery?"smtp":"simulated"});
+      const draftPayload={inquiry:saved.parent,quote:quoteFields(verified,language),body:bodyFor(verified),job:next.id,
+        parent:contact?.parent,to:recipient.trim(),from:companyDelivery?sender:undefined,delivery:companyDelivery?"smtp":"simulated"};
+      if(d.scenario?.sharedDemo){
+        await api("submit-email",{kind:"quote",draft:draftPayload});
+        d.announce(t(...awaitingApproval));return;
+      }
+      const out=await api<MailMessage>("record-outgoing",draftPayload);
       const sent=sentQuotation({...verified,recipient:recipient.trim(),sentLanguage:language},out);
       setData(prev=>({...prev,quotes:prev.quotes.map(q=>q.id===saved.id?sent:q),history:{...prev.history,[saved.parent]:[...(prev.history[saved.parent]||[]),
         {when:out.stamp,actor:"Alex Morgan",action:"send",before:saved.id+" · "+usd(saved.total),after:out.body}]}}));
@@ -201,7 +207,7 @@ function QuoteDetail({saved,compose}:{saved:DemoQuote;compose:boolean}){
           {sentAt!=null&&<time dateTime={new Date(sentAt).toISOString()}>{new Date(sentAt).toLocaleString(d.locale,{dateStyle:"medium",timeStyle:"short"})}</time>}</span></p>
           :editable&&<><CustomerDeliveryStatus inquiry={saved.parent} id={quote.id}/>
             <button className="lx-dark" data-send-quote aria-busy={busy} disabled={busy||!!recheck||!thread||!validRecipient||!body.trim()||(companyDelivery&&!sender)} onClick={()=>void send()}><Send size={14}/>
-              {busy?(companyDelivery?t("Verifying and sending…","正在核验并发送…","正在核驗並寄送…","Verificando y enviando…"):t("Simulating email…","正在模拟发送…","正在模擬寄送…","Simulando el envío…"))
+              {d.scenario?.sharedDemo?t(...submitForApproval):busy?(companyDelivery?t("Verifying and sending…","正在核验并发送…","正在核驗並寄送…","Verificando y enviando…"):t("Simulating email…","正在模拟发送…","正在模擬寄送…","Simulando el envío…"))
                 :companyDelivery?t("Verify and send email","校验并发送邮件","校驗並寄送郵件","Verificar y enviar correo"):t("Verify and simulate email","校验并发送邮件（模拟）","校驗並寄送郵件（模擬）","Verificar y simular envío")}</button></>}
       </section>}
       {!quote.sent&&error&&<p className="lx-form-error" role="alert">{error} {recheck&&<button type="button" onClick={()=>setRetry(i=>i+1)}>{t("Retry","重新核验","重新核驗","Reintentar")}</button>}</p>}

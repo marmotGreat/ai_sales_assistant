@@ -271,6 +271,82 @@ class Workbench(unittest.TestCase):
                 self.assertNotIn("inbox", self.client.get("/api/ui-demo",query_string={"token":session["token"]}).get_json())
                 self.assertEqual([],workspace()["imported"])
 
+    def test_shared_workspace_edits_and_employee_approved_delivery(self):
+        settings={"QUOTE_MAIL_PROVIDER":"zoho-cn","QUOTE_ZOHO_ADDRESS":ADDRESS,"QUOTE_PUBLIC_DEMO_MAILBOX":ADDRESS}
+        with patch.dict(os.environ,settings),patch("ui_demo.run_jobs"),patch.dict("ui_demo._sessions",clear=True):
+            self.client.post("/login",data={"account":"demo@rematlanta.com"})
+            session=self.client.post("/api/ui-demo",json={}).get_json()
+            self.assertTrue(session["live"] and session["sharedDemo"])
+            public={"X-Prototype-Token":session["token"]}
+            def post(action, data, headers=public):
+                return self.client.post("/api/ui-demo?action="+action,json=data,headers=headers)
+            def pending(headers):
+                return self.client.get("/api/ui-demo?action=email-approvals",headers=headers).get_json()["items"]
+            project=post("project",{"name":"Editable demo"}).get_json()["id"]
+            self.assertIn(project,{p["id"] for p in store.workspace(self.scope)["projects"]})
+            edit={"changes":[{"section":"quoteReplies","key":"Q-test","after":{"language":"en"}}]}
+            self.assertEqual(200,post("desk-records",edit).status_code)
+            employee=self.client.get("/api/ui-demo?action=desk-records",headers=self.headers).get_json()
+            self.assertEqual("en",employee["records"]["quoteReplies"]["Q-test"]["language"])
+            draft={"kind":"question","draft":{"requestId":"ask-demo-451","to":"buyer@example.test",
+                   "inquiry":"I-2401","body":"Could you confirm the quantity?"}}
+            with patch("customer_delivery.send",return_value={"stamp":1}) as smtp:
+                first=post("submit-email",draft).get_json()
+                self.assertEqual(first,post("submit-email",draft).get_json())
+                initial,=pending(self.headers)
+                self.assertEqual(draft["draft"]["body"],initial["body"])
+                self.assertEqual(403,post("approve-email",initial).status_code)
+                self.assertEqual(403,post("record-outgoing",{}).status_code)
+                self.assertEqual(403,post("ask-customer",{}).status_code)
+                draft["draft"]["body"]="Please confirm the dimensions."
+                post("submit-email",draft)
+                self.assertEqual(409,post("approve-email",initial,self.headers).status_code)
+                updated,=pending(self.headers)
+                smtp.assert_not_called()
+                self.assertEqual(200,post("approve-email",updated,self.headers).status_code)
+                smtp.assert_called_once_with(self.scope,draft["draft"],"question")
+                self.assertEqual([],pending(public))
+                self.assertEqual(409,post("approve-email",updated,self.headers).status_code)
+
+    def test_public_quote_and_supplier_drafts_use_employee_mailbox_after_review(self):
+        from contextlib import nullcontext
+        from unittest.mock import Mock
+        settings={"QUOTE_MAIL_PROVIDER":"zoho-cn","QUOTE_ZOHO_ADDRESS":ADDRESS,"QUOTE_PUBLIC_DEMO_MAILBOX":ADDRESS,
+                  "QUOTE_ZOHO_APP_PASSWORD_FILE":"","QUOTE_ZOHO_APP_PASSWORD":"test-smtp"}
+        smtp=Mock()
+        with patch.dict(os.environ,settings), patch("ui_demo.run_jobs"), patch.dict("ui_demo._sessions",clear=True), \
+             patch.object(supplier_delivery,"connection",return_value=nullcontext(smtp)):
+            self.client.post("/login",data={"account":"demo@rematlanta.com"})
+            session=self.client.post("/api/ui-demo",json={}).get_json()
+            public={"X-Prototype-Token":session["token"]}
+            ident,project=self.original_order()
+            sku="FLO-305PT"
+            supplier=store.assign_manufacturer(self.scope,{"name":"Test factory","products":{sku:""}})["id"]
+            job=store.begin_check(self.scope,{"project":project,"inquiry":ident,"rows":[{"product":sku,"qty":8}]})
+            store.advance_checks()
+            rows=store.workspace(self.scope)["stock"]
+            gap=rows[sku]["qty"]
+            quote={"id":"Q-draft-test","discount":0}
+            desk_records.save(self.scope,{"changes":[{"section":"quotes","key":quote["id"],"after":quote}]})
+            drafts=[("supplier",{"to":"factory@example.test","subject":"Stock","manufacturer":supplier,
+                                 "lines":[{"product":sku,"onHand":gap,"needed":8}]}),
+                    ("quote",{"to":"buyer@example.test","quote":quote})]
+            for kind,fields in drafts:
+                data=dict(inquiry=ident,project=project,job=job["id"],body="Testing employee approval",**fields)
+                response=self.client.post("/api/ui-demo?action=submit-email",json={"kind":kind,"draft":data},headers=public)
+                self.assertEqual(response.status_code,200,response.get_data(as_text=True))
+            self.assertEqual(smtp.send_message.call_count,0)
+            items=self.client.get("/api/ui-demo?action=email-approvals",headers=self.headers).get_json()["items"]
+            self.assertEqual(len(items),2)
+            for item in items:
+                response=self.client.post("/api/ui-demo?action=approve-email",json=item,headers=self.headers)
+                self.assertEqual(response.status_code,200,response.get_data(as_text=True))
+            self.assertEqual(smtp.send_message.call_count,2)
+            with store.db() as con:
+                saved=desk_records.snapshot(con,self.scope)["records"]["quotes"][quote["id"]]
+                self.assertTrue(saved["sent"])
+                self.assertEqual(saved["recipient"],"buyer@example.test")
+
     def test_private_sign_in_ticket_is_single_use_and_expires(self):
         runner = app.test_cli_runner()
         with patch.dict(os.environ, {"QUOTE_MAIL_PROVIDER":"zoho-cn", "QUOTE_ZOHO_ADDRESS":ADDRESS}):

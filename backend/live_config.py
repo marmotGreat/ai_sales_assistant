@@ -52,6 +52,14 @@ def operator_login():
             return None
         if request.endpoint == "ui_demo.design_scenario":
             action = request.args.get("action")
+            if shared_demo_view():
+                writes = {None, "project", "assign", "import", "parse", "room-order", "recognized",
+                          "correct-result", "review-fields", "apply-answer", "evidence", "stock", "check",
+                          "assign-manufacturer", "link-message", "desk-records", "sync-inbox", "draft-supplier",
+                          "read-supplier-eml", "receive-eml", "quote-file", "submit-email"}
+                if request.method=="GET" or (request.method=="POST" and action in writes):
+                    return None
+                abort(403, description="This operation requires employee sign-in.")
             reads = {None, "workspace", "desk-records", "metrics", "shortages", "check",
                      "conversation", "unlinked", "mailbox-messages", "mailbox-message"}
             if request.method == "GET" and action in reads:
@@ -60,7 +68,7 @@ def operator_login():
                 return None  # Open the current workspace session.
             if request.method == "POST" and action == "quote-file":
                 return None  # Download or preview a quotation.
-        abort(403, description="This demo account has view-only access.")
+        abort(403, description="This operation requires employee sign-in.")
     if request.method in ("GET", "HEAD") and request.path in ("/", "/index.html", "/concepts", "/concepts/"):
         target = request.full_path.rstrip("?")
         return redirect(url_for("workspace_login.sign_in", operator=False, next=target) if target.startswith("/concepts") else url_for("workspace_login.sign_in", operator=False))

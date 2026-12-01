@@ -17,6 +17,7 @@ import desk_records
 import live_config
 import live_mail
 import customer_delivery
+import email_approvals
 
 
 demo = Blueprint("ui_demo", __name__)
@@ -69,7 +70,7 @@ def snapshot(token, session, shared_scope=None):
     if session["live"] or shared_scope:
         with store.db() as con:
             row = con.execute("SELECT version FROM desk_records WHERE scope=?", (data_scope,)).fetchone()
-        extra = {"live":session["live"],"sharedDemo":bool(shared_scope),"includeSamples":live_config.publishes_demo_mailbox(),"inbox":live_mail.status(data_scope),"recordsVersion":row[0] if row else 0,
+        extra = {"live":bool(session["live"] or shared_scope),"sharedDemo":bool(shared_scope),"includeSamples":live_config.publishes_demo_mailbox(),"inbox":live_mail.status(data_scope),"recordsVersion":row[0] if row else 0,
                  "deepseek":deepseek_client.configured()}
     return jsonify(token=token, start=session["startWall"], stages=dict(session["stages"]),
                    events={key: dict(value) for key, value in session["events"].items()},mail=mail.reply_counts(data_scope),**extra)
@@ -92,24 +93,22 @@ def design_scenario():
             allowed_scope = store.private_scope() if live else store.SAMPLE_SCOPE
             if scope != allowed_scope:abort(404)
         store.authenticated(scope)
-        shared_read = bool(shared_scope and request.method == "GET")
-        if shared_read:
+        if shared_scope:
             scope = shared_scope
-        if action in ("sync-inbox","mailbox-messages","mailbox-message","desk-records","draft-supplier","resolve-customer-send") and not (live or shared_read):abort(403)
+        if action in ("sync-inbox","mailbox-messages","mailbox-message","desk-records","draft-supplier","resolve-customer-send",
+                      "email-approvals","submit-email","approve-email","discard-email") and not (live or shared_scope):abort(403)
+        if request.method=="GET" and action=="email-approvals":return jsonify(items=email_approvals.pending(scope))
         if request.method=="GET" and action=="mailbox-messages":return jsonify(live_mail.messages(scope,request.args.get("before")))
         if request.method=="GET" and action=="mailbox-message":return jsonify(live_mail.original(scope,request.args.get("id")))
         if request.method=="GET" and action=="desk-records":
             with store.db() as con:return jsonify(desk_records.snapshot(con,scope))
         if request.method=="GET" and action=="workspace":
             result = store.workspace(scope)
-            if shared_read:
-                with store.db() as con:
-                    result["sharedRecords"] = desk_records.snapshot(con,scope)["records"]
-            mailbox = None if shared_read else supplier_delivery.account(scope)
+            mailbox = supplier_delivery.account(scope)
             return jsonify(**result, supplierSender=mailbox.address if mailbox else "")
         if request.method=="GET" and action=="metrics":
             result=insights.records(scope)
-            if live or shared_read:
+            if live or shared_scope:
                 address=live_mail.account()
                 since=store.timestamp()-32*86_400_000
                 with store.db() as con:
@@ -125,7 +124,7 @@ def design_scenario():
         if request.method=="GET" and action=="shortages":
             return jsonify(checks=insights.shortage_checks(scope))
         if request.method=="GET" and action=="conversation":
-            mailbox = live_mail.account() if shared_read and scope == shared_scope else None
+            mailbox = live_mail.account() if shared_scope else None
             return jsonify(mail.conversation(scope,request.args.get("inquiry",""),mailbox=mailbox))
         if request.method=="GET" and action=="unlinked":
             return jsonify(messages=mail.pending(scope))
@@ -135,6 +134,8 @@ def design_scenario():
         if request.method!="POST": abort(405)
         payload=request.get_json()
         if not isinstance(payload,dict): abort(400)
+        if action=="submit-email":return jsonify(email_approvals.submit(scope,payload))
+        if action in ("approve-email","discard-email"):return jsonify(email_approvals.resolve(scope,payload,send=action=="approve-email"))
         if action=="sync-inbox":
             live_mail.start(scope)
             return jsonify(accepted=True),202

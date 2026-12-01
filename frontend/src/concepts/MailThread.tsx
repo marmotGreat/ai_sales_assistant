@@ -3,6 +3,7 @@ import { ArrowDownLeft, ArrowUpRight, CornerUpLeft, Link2, Mail, Upload } from "
 import {uid,usd} from "../lib/model";
 import { useDesk } from "./context";
 import { useText, type Inquiry, type MailMessage, type SourceFocus, type ThreadData } from "./model";
+import { submitForApproval, awaitingApproval } from "./EmailApprovals";
 import { Original, Tabs } from "./Review";
 import { QuoteAttachment } from "./QuoteAttachment";
 import {SenderAddress} from "./SenderAddress";
@@ -30,7 +31,12 @@ export function MailThread({q,items}:{q:Inquiry;items:Demand[]}){
   useEffect(()=>{setFocus({tab:0,anchor:""});setSentence("");setQty("");},[msg?.mid]);
   async function submit(){if(!msg||!body.trim()||senderUnavailable)return;
     setBusy(true);setError("");try{
-    const result=await d.api<MailMessage>(form==="reply"?"reply-demo":"ask-customer",{inquiry:q.id,parent:msg.mid,text:body,body,mode,requestId,to:recipient,from:d.scenario?.live?sender:undefined});
+    const draftPayload={inquiry:q.id,parent:msg.mid,text:body,body,mode,requestId,to:recipient,from:d.scenario?.live?sender:undefined};
+    if(d.scenario?.sharedDemo){
+      await d.api("submit-email",{kind:"question",draft:draftPayload});
+      setForm("");setBody("");d.announce(t(...awaitingApproval));return;
+    }
+    const result=await d.api<MailMessage>(form==="reply"?"reply-demo":"ask-customer",draftPayload);
     setForm("");setBody("");if(!result.inquiry){d.go("inbox");return;}await fetchThread();select(result.mid);await d.refresh();
   }catch(e){setError((e as Error).message);if(d.scenario?.live)await d.refresh().catch(()=>{})}finally{setBusy(false)}}
   async function apply(){if(!msg)return;setBusy(true);setError("");try{
@@ -56,7 +62,7 @@ export function MailThread({q,items}:{q:Inquiry;items:Demand[]}){
     {form==="reply"&&<select aria-label="Mail headers" value={mode} onChange={e=>setMode(e.target.value)}><option value="headers">In-Reply-To</option><option value="references">References</option><option value="none">{t("No thread headers","无关联邮件头","無關聯郵件標頭","Sin cabeceras de hilo")}</option></select>}
     {d.scenario?.live&&<p className="lx-supplier-from">{t("From","发件人","寄件人","De")} <SenderAddress address={sender}/></p>}
     {d.scenario?.live&&<label>{t("Customer email","客户收件邮箱","客戶收件信箱","Correo del cliente")}<input type="email" required value={recipient} onChange={e=>setRecipient(e.target.value)}/></label>}
-    <button className="lx-dark" data-record-mail disabled={busy||!body.trim()||senderUnavailable}>{d.scenario?.live?t("Send to customer","发送给客户","寄送給客戶","Enviar al cliente"):t("Record in demo","记录到演示邮箱","記錄至示範信箱","Registrar en la demo")}</button></form>}</>}
+    <button className="lx-dark" data-record-mail disabled={busy||!body.trim()||senderUnavailable}>{d.scenario?.sharedDemo?t(...submitForApproval):d.scenario?.live?t("Send to customer","发送给客户","寄送給客戶","Enviar al cliente"):t("Record in demo","记录到演示邮箱","記錄至示範信箱","Registrar en la demo")}</button></form>}</>}
     {error&&<p role="alert">{error}</p>}</section>
 }
 
