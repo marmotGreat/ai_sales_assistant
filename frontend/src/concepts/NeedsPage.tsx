@@ -88,6 +88,8 @@ export function NeedsPage({projectId,openLakeside=false}:{projectId?:string;open
       void openSubmitted(submitted).finally(() => setBusy(false));
     } else if (files.length>10||files.some(f=>f.size>8_000_000)||files.reduce((sum,f)=>sum+f.size,0)>17_000_000) {
       setError(t("Select up to 10 workbooks, 8 MB each and 17 MB total.","最多可导入 10 份文件，每份 8 MB 以内，合计 17 MB 以内。","最多可匯入 10 份檔案，每份 8 MB 以內，合計 17 MB 以內。","Selecciona hasta 10 archivos, 8 MB cada uno y 17 MB en total."));
+    } else if (projectId) {
+      void submit({project: projectId}).catch(e => setError((e as Error).message));
     } else {
       setChoosing(true);
     }
@@ -140,6 +142,6 @@ export function NeedsPage({projectId,openLakeside=false}:{projectId?:string;open
     </div>
     {error&&<p role="alert" className="lx-form-error">{error}</p>}</div>
     <OrderFooter next={submitted?t("Open saved request","打开已提交的需求","開啟已提交的需求","Abrir solicitud guardada"):hasSource?t("Read and review inquiry","识别并核对需求","辨識並核對需求","Leer y revisar la consulta"):t("Next: choose options","下一步：选配材质","下一步：選配材質","Siguiente: elegir opciones")} disabled={!canSubmit} busy={busy} busyLabel={!submitted&&hasSource?t("Reading your request…","正在读取采购需求…","正在讀取採購需求…","Leyendo la solicitud…"):undefined} onNext={continueRequest}/>
-    {choosing&&<ProjectPicker entry="needs" suggested={projectId} confirmLabel={t("Submit request","提交采购需求","提交採購需求","Enviar solicitud")}
+    {choosing&&<ProjectPicker entry="needs" confirmLabel={t("Submit request","提交采购需求","提交採購需求","Enviar solicitud")}
       onClose={()=>setChoosing(false)} onConfirm={submit}/>}</div>
 }

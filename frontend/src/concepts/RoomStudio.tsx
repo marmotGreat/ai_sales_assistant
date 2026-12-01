@@ -322,12 +322,12 @@ export function RoomStudio({phase,source,projectId}:{phase:RoomStep;source?:Inqu
     {setup ? <div className="lx-setup-grid">
       <RoomSettings formId={formId} room={room} preview={entrancePreview} names={names}
         onMode={applyMode}
-        onResize={resize} onEntrance={setEntrance} onNext={() => setPanel("project")} />
+        onResize={resize} onEntrance={setEntrance} onNext={() => projectId ? showPhase("layout") : setPanel("project")} />
       {drawing}
     </div> : <div className="lx-editor-grid">
       {library}{drawing}{inspector}
     </div>}
-    {panel === "project" && <ProjectPicker entry="room" suggested={projectId} onConfirm={startLayout} onClose={()=>setPanel("none")}
+    {panel === "project" && <ProjectPicker entry="room" onConfirm={startLayout} onClose={()=>setPanel("none")}
       confirmLabel={t("Start placing","开始布置","開始配置","Empezar a distribuir")}/>}
     {(panel === "save" || panel === "saved") && <dialog ref={dialog} className="lx-dialog lx-room-dialog"
       aria-label={panel === "save" ? saveTitle : savedTitle}

@@ -23,6 +23,10 @@ export function isOrderStep(route: Route) {
   return route.screen==="order" || route.screen==="options" || route.screen==="verification" || (route.screen==="quotes" && !!route.quote && !!route.compose);
 }
 
+export function routeProjectId(route: Route) {
+  return ["project", "tasks", "room", "quotes", "catalog", "order", "options", "verification", "needs", "inbox"].includes(route.screen) ? route.pid : "";
+}
+
 export function routeSearch(route: Route) {
   const p = new URLSearchParams();
   if (route.variant) p.set("view", route.variant); else p.set("compare", "1");
@@ -31,7 +35,7 @@ export function routeSearch(route: Route) {
     p.set("screen", route.screen);
     if (route.id) p.set(route.screen === "tasks" ? "status" : "id", route.id);
   }
-  if (["project", "tasks", "room", "quotes", "catalog", "order", "options", "verification", "needs", "inbox"].includes(route.screen) && route.pid) p.set("project", route.pid);
+  if (routeProjectId(route)) p.set("project", route.pid);
   if (route.screen === "quotes" && route.quote) p.set("quote", route.quote);
   if ((route.screen === "tasks" || route.screen === "order") && route.mail) p.set("mail",route.mail);
   if (isOrderStep(route) && route.entry) p.set("entry",route.entry);

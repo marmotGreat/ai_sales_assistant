@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hasGeneratedManualSubject } from "./manualQuotationTitle";
 import { type CartRow, type Catalog, type Product, uid } from "../lib/model";
 import { DeskContext } from "./context";
-import { isModuleHome, isOrderStep, orderEntry, previousStep, routeSearch, sameStep, stepDepth, type Route } from "./stepHistory";
+import { isModuleHome, isOrderStep, orderEntry, previousStep, routeProjectId, routeSearch, sameStep, stepDepth, type Route } from "./stepHistory";
 import { Gallery, Shell } from "./Shell";
 import { Home } from "./Home";
 import { LoadingState } from "./LoadingState";
@@ -144,7 +144,18 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
   const linked=list.find(q=>q.id===r.id);
   const unfiled=!!linked&&!linked.projectId;
   const reviewingUnfiled=r.screen==="order"&&unfiled;
-  const project=reviewingUnfiled?{id:"",name:"",created:0}:work.projects.find(x=>x.id===(r.pid||work.assignments[r.id]||start.pid))||work.projects[0]||{id:scenario?.live?"":start.pid,name:scenario?.live?"":"Casa Norte",created:0};
+  const workflowEntry = r.screen === "room" || r.screen === "needs";
+  const projectKey = scenario && "lx-workflow-project-" + scenario.token;
+  const explicitPid = routeProjectId(r) || linked?.projectId;
+  const workflowPid = explicitPid || (projectKey && sessionStorage.getItem(projectKey));
+  const workflowProject = work.projects.find(p => p.id === workflowPid && p.name.trim());
+  const selectedProject = explicitPid || workflowEntry ? workflowProject : undefined;
+  useEffect(() => {
+    if (!projectKey || !workflowProject) return;
+    if (explicitPid) sessionStorage.setItem(projectKey, workflowProject.id);
+    else if (workflowEntry) navigate({pid: workflowProject.id}, true);
+  }, [projectKey, explicitPid, workflowProject?.id, workflowEntry, navigate]);
+  const project=reviewingUnfiled?{id:"",name:"",created:0}:selectedProject||work.projects.find(x=>x.id===(r.pid||work.assignments[r.id]||start.pid))||work.projects[0]||{id:scenario?.live?"":start.pid,name:scenario?.live?"":"Casa Norte",created:0};
   const current=list.find(q=>q.id===r.id&&(r.screen!=="project"||q.projectId===project.id))||list.find(q=>q.projectId===project.id)||list[0];
   async function recordSupplierInquiry(change:(latest:UserData)=>UserData) {
     if(scenario?.live){setData(change);return true}
@@ -184,14 +195,14 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
   }
   function go(screen:Screen,id?:string,source?:SourceFocus){const q=list.find(q=>q.id===id);
     if(screen==="home"&&r.screen==="home")return;
-    if(screen==="room"){openRoom("setup");return;}
+    if(screen==="room"){openRoom("setup",workflowProject?.id);return;}
     if(screen==="options" && q && !q.projectId){
       const canFile=reviewingUnfiled && r.id===q.id && canChooseOptions;
       nav({screen:"order",id:q.id,pid:"",mail:canFile?q.id:undefined,entry:"tasks",quote:""});
       return;
     }
     setFocus(source||{tab:0,anchor:""});
-    if(screen==="tasks"||screen==="needs"){nav({screen,pid:"",id:id||"",quote:""});return;}
+    if(screen==="tasks"||screen==="needs"){nav({screen,pid:screen==="needs"?workflowProject?.id||"":"",id:id||"",quote:""});return;}
     if(screen==="inbox"&&!id){nav({screen,pid:"",id:"",quote:""});return;}
     if(q?.projectId&&q.floorPlan&&(screen==="review"||screen==="order")){openProject(q.projectId,"options",q.id);return;}
     if(screen==="review"||screen==="inbox"||(screen==="order"&&id&&!q?.projectId)){
@@ -205,7 +216,7 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
       if(source)focusSource(source);
       return;
     }
-    nav({screen,id:id||"",pid:screen==="quotes"?"":q?.projectId||project.id,quote:""});}
+    nav({screen,id:id||"",pid:screen==="quotes"?"":q?.projectId||explicitPid||"",quote:""});}
   async function addRows(rows:CartRow[],name:string,pid=project.id,discount=0){
     const resp=await api<{id:string}>("import",{project:pid,subject:name,notes:[{name:labels.catalog[locales.indexOf(r.locale)],text:rows.map(x=>x.product+" × "+x.qty).join("\n")}],files:[]});
     if(variant==="queue"){
@@ -231,7 +242,6 @@ function Desk({variant,r,nav:navigate}:{variant:Variant;r:Route;nav:(n:Partial<R
     nav({screen:"quotes",quote:id,pid:project.id,id:parent,compose:true});
     return q;
   }
-  const selectedProject=work.projects.find(p=>p.id===r.pid&&p.name.trim());
   const inSelectedProject=linked?.projectId===project.id&&(!r.pid||selectedProject);
   const requested=reviewingUnfiled||inSelectedProject?linked:undefined;
   const legacyMail=r.screen==="tasks"&&r.mail?list.find(q=>q.id===r.mail):undefined;

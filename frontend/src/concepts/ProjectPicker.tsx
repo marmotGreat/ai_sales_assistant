@@ -16,13 +16,13 @@ export function ProjectLink() {
     title={d.project.name} onClick={() => d.openProject(d.project.id)}><FolderOpen size={15}/><span>{t("Project", "所属项目", "所屬專案", "Proyecto")} · {d.project.name}</span></button>;
 }
 
-export function ProjectPicker({ entry, suggested, confirmLabel, onConfirm, onClose }: {
-  entry: "room" | "needs"; suggested?: string; confirmLabel: string; onConfirm: (choice: ProjectChoice) => Promise<void>; onClose: () => void;
+export function ProjectPicker({ entry, confirmLabel, onConfirm, onClose }: {
+  entry: "room" | "needs"; confirmLabel: string; onConfirm: (choice: ProjectChoice) => Promise<void>; onClose: () => void;
 }) {
   const d = useDesk(), t = useText();
   const projects = d.workspace.projects.filter(p => p.name.trim());
   const [mode, setMode] = useState<"existing" | "new">(projects.length ? "existing" : "new");
-  const [selected, setSelected] = useState(suggested ?? "");
+  const [selected, setSelected] = useState("");
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const submitting = useRef(false);
