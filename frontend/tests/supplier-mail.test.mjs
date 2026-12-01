@@ -152,3 +152,23 @@ test("supplier availability by full description is distinct from delivery to the
   assert.equal(answers[model].eta,"");
   assert.equal(answers["MET-HS-1512BS"],undefined);
 });
+
+test("switching a supplier email language preserves each edited version and the shared recipient",()=>{
+  const {switchSupplierLanguage}=jiti(import.meta.url)("../src/concepts/supplierMail.ts");
+  const lines=[shortage("MET-WS-1424",7)];
+  const original={...proposal(lines,"zh-CN",catalog),subject:"自定义询货标题",body:"请确认分批供货。",to:"supplier@example.test"};
+  let mail=original;
+  for(const language of ["en","zh-TW","es"]){
+    mail=switchSupplierLanguage(mail,lines,"zh-CN",language,catalog);
+    const expected=proposal(lines,language,catalog);
+    assert.equal(mail.subject,expected.subject);
+    assert.equal(mail.body,expected.body);
+    assert.ok(mail.body.includes("× 7"));
+    assert.equal(mail.to,original.to);
+    if(language==="en")mail={...mail,body:"Please include transit time."};
+  }
+  mail=switchSupplierLanguage(mail,lines,"es","zh-CN",catalog);
+  assert.equal(mail.subject,original.subject);
+  assert.equal(mail.body,original.body);
+  assert.equal(switchSupplierLanguage(mail,lines,"zh-CN","en",catalog).body,"Please include transit time.");
+});

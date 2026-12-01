@@ -129,6 +129,14 @@ export function proposal(lines: SupplierLine[], locale: Locale, catalog: Catalog
   return { to: "", subject: inquirySubject(lines, locale, catalog), body: [intro, items.join("\n"), "", question].join("\n"), itemLanguage: locale, itemFormat: "description", subjectFormat: "short" };
 }
 
+export function switchSupplierLanguage(mail:SupplierMail, lines:SupplierLine[], current:Locale, target:Locale, catalog:Catalog):SupplierMail {
+  const previous=mail.itemLanguage??current;
+  if(previous===target)return mail;
+  const translations={...mail.translations,[previous]:{subject:mail.subject,body:mail.body}};
+  const text=translations[target]??proposal(lines,target,catalog);
+  return {...mail,subject:text.subject,body:text.body,itemLanguage:target,itemFormat:"description",subjectFormat:"short",translations};
+}
+
 export function replaceSupplierItems(body: string, oldItems: string[], newItems: string[]) {
   if (!oldItems.length) return body;
   return ("\n" + body + "\n").replace("\n" + oldItems.join("\n") + "\n", () => "\n" + newItems.join("\n") + "\n").slice(1, -1);

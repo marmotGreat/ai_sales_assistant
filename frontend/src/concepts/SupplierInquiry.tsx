@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ChevronDown, Mail, Send } from "lucide-react";
 import { useDesk } from "./context";
-import { labels, useText, type CheckRow, type Manufacturer, type SupplierLine, type SupplierThread, type WorkspaceData } from "./model";
-import { dailyDraftKey, mailKey, proposal, replaceSupplierItems, restoreSupplierDeliveries, supplierItems, upgradeSupplierDraft } from "./supplierMail";
+import { labels, locales, langNames, useText, type Locale, type CheckRow, type Manufacturer, type SupplierLine, type SupplierThread, type WorkspaceData } from "./model";
+import { dailyDraftKey, mailKey, proposal, replaceSupplierItems, restoreSupplierDeliveries, supplierItems, switchSupplierLanguage, upgradeSupplierDraft } from "./supplierMail";
 import { SenderAddress } from "./SenderAddress";
 import { businessDay, supplierInquiryGroups, type ShortageCheck } from "./shortages";
 import { useBusinessDay } from "./useShortages";
@@ -89,6 +89,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
   const companyDelivery=!!(d.scenario?.live||sender);
   const senderUnavailable=companyDelivery&&!sender;
   const mail={...stored,to:recipient??stored.to};
+  const language=mail.itemLanguage??d.locale;
   const setData=d.setData;
   useEffect(()=>{
     if(recipient!==undefined||!stored.to)return;
@@ -98,6 +99,13 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
   const disabled=busy||drafting||!ready;
   approval.current=ready?key:"";
 
+  function changeLanguage(target:Locale) {
+    setError("");
+    d.setData(prev=>{
+      const current=upgradeSupplierDraft(prev.supplierMail?.[key]??mail,selected,d.locale,d.catalog);
+      return {...prev,supplierMail:{...prev.supplierMail,[key]:switchSupplierLanguage(current,selected,language,target,d.catalog)}};
+    });
+  }
   function choose(lines:SupplierLine[]) {
     const lang=mail.itemLanguage??d.locale;
     const current=lang===d.locale?initial:proposal(selected,lang,d.catalog);
@@ -106,7 +114,10 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
     setError("");
     d.setData(prev=>{
       const drafts={...prev.supplierMail};
-      if(lines.length&&!drafts[nextKey]&&overlaps) {
+      if(lines.length&&drafts[nextKey]){
+        const existing=upgradeSupplierDraft(drafts[nextKey],lines,d.locale,d.catalog);
+        drafts[nextKey]=switchSupplierLanguage(existing,lines,d.locale,lang,d.catalog);
+      } else if(lines.length&&overlaps) {
         const updatedBody=mail.body===current.body?next.body:replaceSupplierItems(mail.body,
           supplierItems(selected,lang,d.catalog),supplierItems(lines,lang,d.catalog));
         drafts[nextKey]={...next,to:mail.to,subject:mail.subject===current.subject?next.subject:mail.subject,body:updatedBody};
@@ -123,12 +134,13 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
     if(disabled||!selected.length)return;
     setDrafting(true);setError("");
     try{
-      const generated=await d.api<{subject:string;body:string}>("draft-supplier",{project,inquiry,job,manufacturer:manufacturer.id,language:d.locale,lines:selected});
+      const generated=await d.api<{subject:string;body:string}>("draft-supplier",{project,inquiry,job,manufacturer:manufacturer.id,language,lines:selected});
       if(mounted.current&&approval.current===key)d.setData(prev=>{
         const current=upgradeSupplierDraft(prev.supplierMail?.[key]??mail,selected,d.locale,d.catalog);
-        const template=current.itemLanguage&&current.itemLanguage!==d.locale?proposal(selected,current.itemLanguage,d.catalog):initial;
+        if((current.itemLanguage??d.locale)!==language)return prev;
+        const template=proposal(selected,language,d.catalog);
         const subject=current.subject.trim()&&current.subject!==template.subject?current.subject:generated.subject;
-        return {...prev,supplierMail:{...prev.supplierMail,[key]:{...current,...generated,subject,itemLanguage:d.locale,itemFormat:"description",subjectFormat:"short"}}};
+        return {...prev,supplierMail:{...prev.supplierMail,[key]:{...current,...generated,subject,itemLanguage:language,itemFormat:"description",subjectFormat:"short"}}};
       });
     }catch(e){if(mounted.current)setError((e as Error).message)}finally{if(mounted.current)setDrafting(false)}
   }
@@ -175,7 +187,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
   }
   const preview=selected.slice(0,3).map(line=>{
     const product=d.catalog[line.product];
-    return (product?productName(product,d.locale):line.product)+" × "+(line.needed-line.onHand);
+    return (product?productName(product,language):line.product)+" × "+(line.needed-line.onHand);
   }).join(" / ");
   return <article className="lx-supplier-mail lx-draft-card" data-supplier-composer={manufacturer.id}>
     <button type="button" className="lx-draft-toggle" data-edit-supplier-draft aria-controls={editorId} aria-expanded={open} onClick={()=>setOpen(!open)}>
@@ -190,9 +202,13 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
           const product=d.catalog[line.product];
           return <label key={line.product}><input type="checkbox" data-select-shortage={line.product} disabled={disabled}
             checked={selected.some(s=>s.product===line.product)} onChange={e=>choose(pending.filter(s=>s.product===line.product?e.target.checked:selected.some(x=>x.product===s.product)))}/>
-            <span>{product?catalogDescription(product,d.locale):line.product} × {line.needed-line.onHand}</span></label>;
+            <span>{product?catalogDescription(product,language):line.product} × {line.needed-line.onHand}</span></label>;
         })}</details>
       {!!selected.length&&<form onSubmit={e=>{e.preventDefault();void confirm();}} data-supplier-inquiry={selected.map(l=>l.product).join(",")}>
+        <label><span>{t("Email language","邮件语言","郵件語言","Idioma del correo")}</span>
+          <select data-supplier-language value={language} disabled={disabled} onChange={e=>changeLanguage(e.target.value as Locale)}>
+            {locales.map(locale=><option key={locale} value={locale} lang={locale}>{langNames[locale]}</option>)}
+          </select></label>
         {d.scenario?.deepseek&&<div className="lx-supplier-actions"><button type="button" disabled={disabled} onClick={()=>void writeDraft()}>
           {drafting?t("Drafting…","拟写中…","擬寫中…","Redactando…"):t("Draft with DeepSeek","DeepSeek 拟写询货邮件","DeepSeek 擬寫詢貨郵件","Redactar con DeepSeek")}</button></div>}
         {companyDelivery&&<p className="lx-supplier-from">{t("From","发件人","寄件人","De")} <SenderAddress address={sender}/></p>}
