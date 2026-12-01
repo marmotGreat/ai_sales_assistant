@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, CheckCircle2, ChevronRight, Copy, Eye, FileText, Send, X } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, ChevronRight, Eye, FileText, Send, X } from "lucide-react";
 import { StepBack } from "./StepBack";
 import { usd, type CartRow } from "../lib/model";
 import { useDesk } from "./context";
@@ -175,11 +175,6 @@ function QuoteDetail({saved,compose}:{saved:DemoQuote;compose:boolean}){
           ? <a href={file.ready.url} target="_blank" rel="noopener noreferrer" data-preview-pdf>{previewLabel}</a>
           : <button type="button" className="lx-dark" disabled={empty||!!recheck||loadingPdf} aria-busy={loadingPdf||!!recheck}
               onClick={source?file.retry:()=>localPreview.current?.showModal()}>{previewLabel}</button>}
-        {compose&&<button type="button" disabled={empty} onClick={()=>d.addRows(quote.rows,quote.name,project,quote.discount).catch(e=>d.announce(e.message))}>
-          <Copy size={14}/>{t("Reorder","复购","再次訂購","Repetir pedido")}</button>}
-        {compose&&source && (source.floorPlan
-          ? <button type="button" onClick={()=>d.openRoom("layout",project,source.id)}><FileText size={14}/>{t("View original layout","查看原布局","查看原配置","Ver plano original")}</button>
-          : <button type="button" onClick={()=>d.go("order",source.id)}><FileText size={14}/>{t("View original","查看原文","查看原文","Ver original")}</button>)}
       </div>
       {empty&&<p>{t("This quotation has no items.","这份报价没有商品明细。","這份報價沒有商品明細。","Esta cotización no contiene productos.")}</p>}
       {source&&!empty&&<section className="lx-reply"><div className="lx-section-head"><h2>{quote.sent?t("Sent reply","已发给客户的回复","已寄給客戶的回覆","Respuesta enviada"):t("Reply draft","回复草稿","回覆草稿","Borrador")}</h2>

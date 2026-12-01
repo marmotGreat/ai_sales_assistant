@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, ExternalLink, FileText, Paperclip } from "lucide-react";
+import { ExternalLink, FileText, Paperclip } from "lucide-react";
 import { useDesk } from "./context";
 import { useText, type DemoQuote, type SourceLang } from "./model";
 import { LoadingState } from "./LoadingState";
@@ -42,10 +42,7 @@ export function QuoteAttachment({inquiry,id,draft,replyLanguage}:{
       <b>{id}.pdf</b>{ready?<small>{archived?"PDF":"PDF · "+Math.ceil(ready.bytes/1024)+" KB"}</small>
         :!error&&<LoadingState>{t("Preparing PDF…","正在生成 PDF…","正在產生 PDF…","Preparando PDF…")}</LoadingState>}</div>
       {ready&&<div className="lx-file-actions">
-        <a href={ready.url} target="_blank" rel="noopener noreferrer" data-preview-pdf><ExternalLink size={14}/>{t("Preview","预览","預覽","Ver")}</a>
-        <a href={ready.url} download={id+".pdf"} data-download-pdf><Download size={14}/>{archived
-          ?t("Download original PDF","下载原始 PDF","下載原始 PDF","Descargar PDF original")
-          :t("Download PDF","下载 PDF","下載 PDF","Descargar PDF")}</a>
+        <a href={ready.url} target="_blank" rel="noopener noreferrer" data-preview-pdf><ExternalLink size={14}/>{t("Preview","预览","預覽","Vista previa")}</a>
       </div>}</div>
     {error&&<div role="alert" className="lx-form-error">{error} <button type="button" onClick={retry}>{t("Retry","重试","重試","Reintentar")}</button></div>}
   </section>;

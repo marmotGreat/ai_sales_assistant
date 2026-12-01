@@ -126,7 +126,7 @@ export function ProjectOverview() {
         {[...quotes.values()].sort((a,b) => b.stamp-a.stamp).map(q => <article key={q.id} data-project-quote={q.id}>
           <div><b>{q.id}</b><span>{q.sent ? t("Sent", "已发送", "已寄出", "Enviada") : t("Draft", "草稿", "草稿", "Borrador")}</span></div>
           <p>{q.title}</p><small>{time(q.stamp)} · {usd(q.total)}</small>
-          {q.local ? <button type="button" onClick={() => d.openQuote(q.id)}>{t("View quotation","查看报价单","查看報價單","Ver cotización")}<ChevronRight size={14}/></button>
+          {q.local ? <button type="button" onClick={() => d.openQuote(q.id)}>{t("Preview","预览","預覽","Vista previa")}<ChevronRight size={14}/></button>
             : <QuoteAttachment inquiry={q.inquiry} id={q.id}/>}
         </article>)}
       </section>
