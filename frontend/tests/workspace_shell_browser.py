@@ -34,14 +34,18 @@ def verify(browser, origin):
         page.reload()
         check_screen(screen)
 
-    for width in (1440, 390, 320):
-        page.set_viewport_size({"width": width, "height": 850})
-        button, brand, tools = [element.bounding_box() for element in (
-            logout, page.locator(".lx-logo-button"), page.locator(".lx-top-tools"))]
-        assert 0 <= button["x"] <= 60 and 0 <= button["y"] <= 35
-        assert button["x"] + button["width"] <= brand["x"] + 1
-        assert brand["x"] + brand["width"] <= tools["x"] + 1
-        assert tools["x"] + tools["width"] <= width
+    for language, name in (("es", "Cerrar sesión"), ("en", "Sign out"), ("zh-TW", "登出"), ("zh-CN", "退出登录")):
+        page.goto(origin + "/concepts/?view=queue&lang=" + language)
+        sign_out = page.get_by_role("button", name=name, exact=True)
+        expect(sign_out).to_be_visible()
+        for width in (1440, 390, 381, 320):
+            page.set_viewport_size({"width": width, "height": 850})
+            button, brand, tools = [element.bounding_box() for element in (
+                sign_out, page.locator(".lx-logo-button"), page.locator(".lx-top-tools"))]
+            assert 0 <= button["x"] <= 60 and 0 <= button["y"] <= 35
+            assert button["x"] + button["width"] <= brand["x"] + 1
+            assert brand["x"] + brand["width"] <= tools["x"] + 1
+            assert tools["x"] + tools["width"] <= width
 
     page.set_viewport_size({"width": 1280, "height": 850})
     for screen in ("home", "projects", "tasks", "room", "needs", "suppliers", "quotes", "dashboard", "logs"):

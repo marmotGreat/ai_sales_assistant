@@ -63,6 +63,8 @@
 .studio .lx-workspace-nav .lx-nav-item:focus-visible { outline-offset: -3px; }
 .lx-top-start { display: flex; align-items: center; gap: clamp(8px, 1.15vw, 18px); min-width: 0; }
 .lx-top-start form { flex: none; margin: 0; }
+.lx-top-start .lx-logo-button, .lx-top-start .lx-brand { min-width: 0; }
+.lx-top-start .lx-brand b { overflow: hidden; text-overflow: ellipsis; }
 .studio .lx-sign-out { min-height: 36px; gap: 6px; padding: 6px 9px; white-space: nowrap; }
 .lx-top-tools { justify-self: end; gap: 12px; white-space: nowrap; }
 .lx-mini-avatar {
