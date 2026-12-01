@@ -75,6 +75,34 @@ class Workbench(unittest.TestCase):
         for row in rows:
             live_mail.extract_one(self.scope,ADDRESS,row)
 
+    def test_zoho_uses_its_own_workspace_servers_and_credential(self):
+        zoho = "sales@example.test"
+        # A viewer cookie issued by the public demo must not open the Zoho inbox.
+        self.client.post("/login", data={"account": "demo@rematlanta.com"})
+        settings = {"QUOTE_MAIL_PROVIDER": "zoho-cn", "QUOTE_ZOHO_ADDRESS": zoho,
+                    "QUOTE_IMAP_PASSWORD": "fixture-163", "QUOTE_ZOHO_APP_PASSWORD_FILE": "",
+                    "QUOTE_ZOHO_APP_PASSWORD": ""}
+        with patch.dict(os.environ, settings), patch.object(live_mail.imaplib, "IMAP4_SSL") as connect:
+            scope = store.private_scope()
+            self.assertNotEqual(scope, self.scope)
+            self.assertEqual((zoho, zoho), (live_mail.account(), threads.workspace_mailbox()))
+            self.assertIsNone(supplier_delivery.account(scope))
+            self.assertFalse(live_mail.receive(scope))
+            connect.assert_not_called()
+            self.assertEqual(401, self.client.get("/api/ui-demo?action=mailbox-messages").status_code)
+            self.assertEqual(200, self.client.get("/login").status_code)
+            with patch.dict(os.environ, {"QUOTE_ZOHO_APP_PASSWORD": "fixture-zoho"}), patch.object(live_mail, "collect", return_value=False):
+                inbox = connect.return_value.__enter__.return_value
+                inbox.select.return_value = ("OK", [])
+                live_mail.receive(scope)
+                self.assertEqual(("imap.zoho.com.cn", 993), connect.call_args.args)
+                inbox.login.assert_called_once_with(zoho, "fixture-zoho")
+                inbox.select.assert_called_once_with("INBOX", readonly=True)
+                sender = supplier_delivery.account(scope)
+                self.assertEqual(("smtp.zoho.com.cn", 465, "tls", zoho, "fixture-zoho"),
+                                 (sender.host, sender.port, sender.security, sender.address, sender.password))
+                self.assertIsNone(supplier_delivery.account(self.scope))
+
     def original_order(self):
         box=Inbox({10:message("<buyer@example.test>")})
         live_mail.collect(self.scope,box)
@@ -171,6 +199,47 @@ class Workbench(unittest.TestCase):
         self.assertEqual(self.client.get("/api/ui-demo?catalog=1").status_code, 401)
         form["next"] = "//example.invalid"
         self.assertTrue(self.client.post("/operator-login", data=form).location.startswith("/concepts/"))
+
+    def test_zoho_preview_is_english_and_scoped_to_sample_inquiries(self):
+        with patch.dict(os.environ, {"QUOTE_MAIL_PROVIDER":"zoho-cn", "QUOTE_ZOHO_ADDRESS":ADDRESS}), patch("ui_demo.run_jobs"):
+            for path in ("/", "/login?lang=zh-CN", "/operator-login?lang=zh-TW"):
+                page = self.client.get(path, headers={"Accept-Language":"zh-CN,zh;q=0.9"},
+                                       follow_redirects=True).get_data(as_text=True)
+                self.assertIn('<html lang="en"', page)
+                self.assertNotIn('type="password"', page)
+                self.assertNotRegex(page, r"[\u3400-\u9fff]")
+            self.assertEqual("/concepts/?view=queue&lang=en",
+                self.client.post("/login",data={"account":"demo@rematlanta.com"}).location)
+            sample = self.client.post("/api/ui-demo",json={}).get_json()
+            self.assertFalse(sample.get("live"))
+            self.assertNotIn("inbox", sample)
+            self.assertNotEqual(self.scope, sample["token"])
+            headers = {"X-Prototype-Token":sample["token"]}
+            ws = self.client.get("/api/ui-demo?action=workspace",headers=headers).get_json()
+            self.assertIn("Casa Norte", {p["name"] for p in ws["projects"]})
+            self.assertEqual("", ws["supplierSender"])
+            conversation = self.client.get("/api/ui-demo?action=conversation&inquiry=I-2401",headers=headers).get_json()
+            self.assertEqual("sales@example.invalid", conversation["mailbox"])
+            self.assertEqual(404,self.client.get("/api/ui-demo?action=workspace",
+                                                  headers={"X-Prototype-Token":self.scope}).status_code)
+            self.assertEqual(404,self.client.get("/api/ui-demo?token="+self.scope).status_code)
+            self.assertEqual(403,self.client.get("/api/ui-demo?action=mailbox-messages",headers=headers).status_code)
+            self.assertEqual(403,self.client.post("/api/ui-demo?action=send-supplier",headers=headers,json={}).status_code)
+
+    def test_private_sign_in_ticket_is_single_use_and_expires(self):
+        runner = app.test_cli_runner()
+        with patch.dict(os.environ, {"QUOTE_MAIL_PROVIDER":"zoho-cn", "QUOTE_ZOHO_ADDRESS":ADDRESS}):
+            issued = runner.invoke(args=["workspace_login","ticket"])
+            self.assertEqual(issued.exit_code, 0, issued.output)
+            form = {"account":"demo@rematlanta.com", "ticket":issued.output.strip()}
+            self.assertEqual(self.client.post("/operator-login",data=form).location, "/concepts/?view=queue&lang=en")
+            with patch("ui_demo.run_jobs"):
+                self.assertEqual(self.scope,self.client.post("/api/ui-demo",json={}).get_json()["token"])
+            self.client.post("/logout")
+            self.assertEqual(401,self.client.post("/operator-login",data=form).status_code)
+            with patch("workspace_login.time.time",return_value=1):
+                expired = runner.invoke(args=["workspace_login","ticket"]).output.strip()
+            self.assertEqual(401,self.client.post("/operator-login",data={**form,"ticket":expired}).status_code)
 
     def test_private_workspace_requires_login_and_has_no_demo_mail(self):
         self.assertEqual(302,self.client.get("/concepts/").status_code)

@@ -1,0 +1,21 @@
+services:
+  sales:
+    environment:
+      QUOTE_MAIL_PROVIDER: zoho-cn
+      QUOTE_IMAP_ADDRESS: ""
+      QUOTE_IMAP_PASSWORD_FILE: ""
+      QUOTE_ZOHO_ADDRESS: ${QUOTE_ZOHO_ADDRESS:?Set the Zoho China mailbox address}
+      QUOTE_ZOHO_APP_PASSWORD_FILE: /run/secrets/zoho_app_password
+      QUOTE_AI_PROVIDER: gpt
+      QUOTE_DEEPSEEK_API_KEY_FILE: ""
+      QUOTE_GPT_MODEL: ${QUOTE_GPT_MODEL:?Set the gateway model ID}
+      QUOTE_GPT_BASE_URL: ${QUOTE_GPT_BASE_URL:?Set the HTTPS gateway API URL}
+      QUOTE_GPT_API_KEY_FILE: /run/secrets/gateway_key
+    secrets: !override [operator_password, zoho_app_password, gateway_key]
+secrets:
+  operator_password:
+    file: ${QUOTE_SECRETS_DIR:?Set the host secrets directory}/operator_password
+  zoho_app_password:
+    file: ${QUOTE_SECRETS_DIR}/zoho_app_password
+  gateway_key:
+    file: ${QUOTE_SECRETS_DIR}/gateway_key

@@ -7,7 +7,6 @@ from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from ipaddress import ip_address
 import json
-import os
 from pathlib import Path
 import re
 import smtplib
@@ -20,6 +19,7 @@ from business import BY_ID, Invalid
 import prototype_store as store
 import deepseek_client
 import live_config
+from mail_providers import active_provider
 
 
 @dataclass(frozen=True)
@@ -59,7 +59,8 @@ def account(scope):
     if not live_config.private_mode():
         with _lock:
             return _accounts.get(scope)
-    sender = os.environ.get("QUOTE_IMAP_ADDRESS", "").strip()
+    provider = active_provider()
+    sender = provider.address
     if not sender:
         return None
     with store.db() as con:
@@ -68,11 +69,11 @@ def account(scope):
     if not owner:
         return None
     try:
-        password = live_config.secret("QUOTE_IMAP_PASSWORD")
+        password = live_config.secret(provider.password_key)
     except OSError:
         return None
     if password:
-        return Mailbox(sender,"smtp.163.com",465,"tls",sender,password)
+        return Mailbox(sender,provider.smtp_host,465,"tls",sender,password)
 
 
 def sending_account(scope, expected=None):
@@ -141,7 +142,7 @@ def draft(scope, data):
         {"language":language,"itemCount":len(items)})
     limits = {"opening":1800,"closing":800}
     if any(not isinstance(content.get(k),str) or not 0<len(content[k].strip())<=limit for k,limit in limits.items()):
-        raise deepseek_client.ModelError("DeepSeek 返回的邮件草稿不完整，请重试。")
+        raise deepseek_client.ModelError("模型返回的邮件草稿不完整，请重试。")
     for field, fallback in zip(("opening","closing"),STANDARD_PROSE[language]):
         text = content[field]
         codes = re.findall(r"\b[A-Z0-9]+(?:-[A-Z0-9]+)+(?:#\d+)?\b",text,re.I)
@@ -149,7 +150,7 @@ def draft(scope, data):
             content[field] = fallback
     with store.db() as con:
         verified_lines(con,scope,data,manufacturer)
-        store.event(con,scope,data["inquiry"],"aiDraft","",subject,"DeepSeek")
+        store.event(con,scope,data["inquiry"],"aiDraft","",subject,deepseek_client.engine_name() if deepseek_client.using_gpt() else "DeepSeek")
     return {"subject":subject, "body":"\n\n".join((content["opening"].strip(),"\n".join(items),content["closing"].strip()))}
 
 

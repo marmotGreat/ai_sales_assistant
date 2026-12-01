@@ -1,5 +1,7 @@
 from io import BytesIO
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -42,7 +44,7 @@ class MailPreviewTest(unittest.TestCase):
 
         with patch.dict("os.environ", {"QUOTE_GPT_API_KEY":"for-local-mock","QUOTE_GPT_MODEL":"test-model"}):
             for quote, expected in [("Please quote 9 tables.", "inquiry"), ("old inquiry", "review")]:
-                with patch("mail_intent.request.urlopen",return_value=model(quote)) as rpc:
+                with patch("deepseek_client.request.urlopen",return_value=model(quote)) as rpc:
                     result = mail.preview({"subject":"Kitchen","body":"Please quote 9 tables.\n> old inquiry","engine":"gpt"})
                     self.assertEqual(result["kind"], expected)
                     self.assertEqual(result["engine"], "gpt")
@@ -54,6 +56,27 @@ class MailPreviewTest(unittest.TestCase):
         with app.test_client() as client:
             self.assertEqual(client.get("/api/mail-pilot/examples").status_code, 200)
             self.assertEqual(client.post("/api/mail-pilot/preview",json={"subject":"RFQ"}).status_code, 401)
+
+    def test_workspace_json_mode_uses_gateway_and_mentions_json_in_the_input(self):
+        from deepseek_client import json_chat
+        output = {"status":"completed","output":[{"type":"message","content":[
+            {"type":"output_text","text":'{"items":[]}'}]}]}
+        with TemporaryDirectory() as directory:
+            key = Path(directory)/"gateway_key"
+            key.write_text("unit-test-value", encoding="utf-8")
+            settings = {"QUOTE_AI_PROVIDER":"gpt","QUOTE_GPT_MODEL":"test-workspace-model",
+                        "QUOTE_GPT_BASE_URL":"https://gateway.example.test/v1/",
+                        "QUOTE_GPT_API_KEY_FILE":str(key)}
+            with patch.dict("os.environ", settings), patch("deepseek_client.request.urlopen",
+                    return_value=BytesIO(json.dumps(output).encode())) as rpc:
+                self.assertEqual({"items":[]}, json_chat("Extract items.", {"lines":["two tables"]}))
+                req = rpc.call_args.args[0]
+                self.assertEqual("https://gateway.example.test/v1/responses", req.full_url)
+                self.assertEqual("Bearer unit-test-value", req.get_header("Authorization"))
+                payload = json.loads(req.data)
+                self.assertEqual("test-workspace-model", payload["model"])
+                self.assertIn("json", payload["input"].lower())
+                self.assertEqual({"type":"json_object"}, payload["text"]["format"])
 
 
 if __name__ == "__main__":

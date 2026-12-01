@@ -16,11 +16,13 @@ import unicodedata
 from flask import abort
 from business import BY_ID, DATA, FURNITURE, PRODUCTS, ROOM_MATERIALS, Invalid, integer, validate_layout
 from prototype_intake import read_sources
+from mail_providers import active_provider
 
 
 EXISTING = {2401:"Casa Norte",2402:"Northline Hotel",2403:"禾日餐饮",2404:"Atelier Aube",
             2405:"山隅餐廳",2406:"Mercado Sur",2410:"Studio Pico",2411:"Elm House"}
 UNASSIGNED = {f"I-{n}" for n in (2407,2408,2409,2412,2414)}
+SAMPLE_SCOPE = "public-sales-sample"
 CONFIRMED_STOCK = {"FLO-305PT": 5, "MET-WT-2430": 20}
 DEMO_STOCK = {"MET-WTH-2430": 18, "MET-UBS-118": 4}
 INITIAL_STOCK = {**DEMO_STOCK, **CONFIRMED_STOCK}
@@ -133,7 +135,9 @@ def start_space(scope, *, connection=None, demo=True):
 
 
 def private_scope():
-    address=os.environ.get("QUOTE_IMAP_ADDRESS","").strip().lower()
+    address = active_provider().address
+    if not address:
+        raise Invalid("请配置服务端邮箱。")
     with db() as con:
         row=con.execute("SELECT scope FROM private_mailboxes WHERE address=?",(address,)).fetchone()
         if row:return row[0]
@@ -144,6 +148,13 @@ def private_scope():
         start_space(scope, connection=con, demo=False)
         con.execute("INSERT INTO private_mailboxes VALUES(?,?)",(address,scope))
         return scope
+
+
+def sample_started():
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("SELECT started FROM spaces WHERE scope=?", (SAMPLE_SCOPE,)).fetchone()
+        return row[0] if row is not None else start_space(SAMPLE_SCOPE, connection=con)
 
 
 def authenticated(scope):

@@ -97,8 +97,8 @@ def process_pending(scope, account, limit):
                                               (scope, row["inquiry"])).fetchone()[0])
             reply = next(r for r in delivery["replies"] if r["id"] == row["mid"])
             reply["answers"] = {**answers, **{k:v for k,v in reply["answers"].items() if v.get("reviewed")}}
-            reply["answerEngine"] = "deepseek"
+            reply["answerEngine"] = deepseek_client.engine_name()
             con.execute("UPDATE supplier_deliveries SET payload=? WHERE scope=? AND id=?",
                         (store.dump(delivery), scope, row["inquiry"]))
-            store.event(con, scope, delivery["inquiry"], "supplierReplyParsed", "", ", ".join(answers), "DeepSeek")
+            store.event(con, scope, delivery["inquiry"], "supplierReplyParsed", "", ", ".join(answers), reply["answerEngine"])
     return len(queued) > limit

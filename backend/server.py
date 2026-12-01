@@ -40,6 +40,7 @@ from business import (
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, login TEXT UNIQUE NOT NULL, hash TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS operator_login_tickets(digest TEXT PRIMARY KEY, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS drafts(owner INTEGER PRIMARY KEY REFERENCES users(id), version INTEGER NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS layouts(id TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), name TEXT NOT NULL, data TEXT NOT NULL, created TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS quotes(id TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), nonce TEXT NOT NULL, name TEXT NOT NULL, draft TEXT NOT NULL, data TEXT NOT NULL, created TEXT NOT NULL, UNIQUE(owner,nonce));
@@ -264,7 +265,8 @@ def parse():
 @app.get("/api/mail-pilot/examples")
 def mail_examples():
     return jsonify(examples=mail_intent.public_examples(), gptReady=mail_intent.gpt_ready(),
-                   deepseekReady=deepseek_client.configured(), privateWorkspace=live_config.private_mode())
+                   deepseekReady=not deepseek_client.using_gpt() and deepseek_client.configured(),
+                   privateWorkspace=live_config.private_mode())
 
 
 @app.post("/api/mail-pilot/preview")
@@ -476,7 +478,7 @@ def get_quote(key):
 @app.route("/<path:filename>")
 def frontend(filename):
     if filename=="index.html" and live_config.private_mode():
-        return redirect("/concepts/?view=queue&lang=zh-CN")
+        return redirect(workspace_login.DEFAULT_TARGET)
     if filename.startswith("api/"):
         abort(404)
     if not (DIST / "index.html").is_file():

@@ -3,11 +3,15 @@ import hmac
 import os
 from pathlib import Path
 
-from flask import Response, abort, redirect, request, url_for
+from flask import Response, abort, g, has_request_context, redirect, request, url_for
 
 
 def private_mode():
     return os.environ.get("QUOTE_PRIVATE_MODE") == "1"
+
+
+def live_workspace():
+    return private_mode() and not (has_request_context() and g.get("sample_viewer", False))
 
 
 def secret(name):
@@ -31,7 +35,8 @@ def operator_login():
             and hmac.compare_digest((auth.username or "").encode(), username.encode())
             and hmac.compare_digest((auth.password or "").encode(), password.encode())):
         return None
-    if role == "viewer":
+    if role in ("viewer", "sample"):
+        g.sample_viewer = role == "sample"
         if request.endpoint == "frontend" and request.method in ("GET", "HEAD"):
             return None
         if request.endpoint == "ui_demo.design_scenario":
@@ -44,7 +49,7 @@ def operator_login():
                 return None  # Open the current workspace session.
             if request.method == "POST" and action == "quote-file":
                 return None  # Download or preview a quotation.
-        abort(403, description="演示账号仅支持查看。 / This demo account has view-only access.")
+        abort(403, description="This demo account has view-only access.")
     if request.method in ("GET", "HEAD") and request.path in ("/", "/index.html", "/concepts", "/concepts/"):
         target = request.full_path.rstrip("?")
         return redirect(url_for("workspace_login.sign_in", operator=False, next=target) if target.startswith("/concepts") else url_for("workspace_login.sign_in", operator=False))

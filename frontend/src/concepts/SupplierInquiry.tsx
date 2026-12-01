@@ -210,7 +210,7 @@ function ManufacturerDraft({project,inquiry,job,manufacturer,pending,scope,selec
             {locales.map(locale=><option key={locale} value={locale} lang={locale}>{langNames[locale]}</option>)}
           </select></label>
         {d.scenario?.deepseek&&<div className="lx-supplier-actions"><button type="button" disabled={disabled} onClick={()=>void writeDraft()}>
-          {drafting?t("Drafting…","拟写中…","擬寫中…","Redactando…"):t("Draft with DeepSeek","DeepSeek 拟写询货邮件","DeepSeek 擬寫詢貨郵件","Redactar con DeepSeek")}</button></div>}
+          {drafting?t("Drafting…","拟写中…","擬寫中…","Redactando…"):t("Draft with AI","AI 拟写询货邮件","AI 擬寫詢貨郵件","Redactar con IA")}</button></div>}
         {companyDelivery&&<p className="lx-supplier-from">{t("From","发件人","寄件人","De")} <SenderAddress address={sender}/></p>}
         <label><span>{t("Supplier email","供应商邮箱","供應商信箱","Correo del proveedor")}</span>
           <input type="email" required autoComplete="off" maxLength={254} data-supplier-to disabled={disabled} placeholder={t("Enter this supplier’s email","填写这家供应商的收件邮箱","填寫這家供應商的收件信箱","Introduce el correo de este proveedor")} value={mail.to} onChange={e=>edit("to",e.target.value)}/></label>

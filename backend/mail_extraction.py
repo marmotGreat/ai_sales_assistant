@@ -169,7 +169,7 @@ def recognize_documents(docs, started):
                 model_start = time.perf_counter()
                 fields[:] = checked_model_fields(lines, fields, tab)
                 model_ms += round((time.perf_counter()-model_start)*1000)
-                engine = "catalog+deepseek"
+                engine = "catalog+" + deepseek_client.engine_name()
         doc.update(extractionVersion=2, extracted=fields)
     count = len({e["key"].strip().upper() for fields in evidence for e in fields})
     return {"started": started, "processed": store.timestamp(), "durationMs": round((time.perf_counter()-clock)*1000),

@@ -1,10 +1,7 @@
 """Preview a sales email's intent using its headers and the sender's new text."""
 
 import json
-import os
 import re
-from urllib import error, request
-from urllib.parse import urlsplit
 
 from business import Invalid
 import deepseek_client
@@ -151,7 +148,7 @@ GPT_INSTRUCTIONS = (
 
 
 def gpt_ready():
-    return bool(os.environ.get("QUOTE_GPT_API_KEY") and os.environ.get("QUOTE_GPT_MODEL"))
+    return deepseek_client.gpt_ready()
 
 
 class ModelUnavailable(Exception):
@@ -197,38 +194,18 @@ def classify_deepseek(subject, body):
         GPT_INSTRUCTIONS + " Return one JSON object matching this schema: " + json.dumps(GPT_SCHEMA),
         {"subject": subject[:500], "new_body_lines": lines})
     try:
-        return grounded_result(result, subject[:500], lines, "deepseek")
+        return grounded_result(result, subject[:500], lines, deepseek_client.engine_name())
     except (TypeError, ValueError, KeyError):
-        raise deepseek_client.ModelError("DeepSeek 返回的分类字段无效，请重试。") from None
+        raise deepseek_client.ModelError("模型返回的分类字段无效，请重试。") from None
 
 
 def classify_gpt(subject, lines, sender, recipient):
-    if not gpt_ready():
-        raise ModelUnavailable
-    base = os.environ.get("QUOTE_GPT_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    if urlsplit(base).scheme != "https":
-        raise ModelUnavailable
-    payload = {
-        "model": os.environ["QUOTE_GPT_MODEL"],
-        "store": False,
-        "instructions": GPT_INSTRUCTIONS,
-        "input": json.dumps({"subject": subject, "from": sender, "to": recipient, "new_body_lines": lines}, ensure_ascii=False),
-        "text": {"format": {"type": "json_schema", "name": "sales_email_intent", "strict": True, "schema": GPT_SCHEMA}},
-    }
-    req = request.Request(base + "/responses", data=json.dumps(payload).encode(), headers={
-        "Authorization": "Bearer " + os.environ["QUOTE_GPT_API_KEY"], "Content-Type": "application/json",
-    })
     try:
-        with request.urlopen(req, timeout=25) as response:
-            output = json.load(response)
-        if output.get("status") != "completed":
-            raise ModelUnavailable
-        text = "".join(
-            part["text"] for item in output["output"] if item.get("type") == "message"
-            for part in item.get("content", []) if part.get("type") == "output_text"
-        )
-        return grounded_result(json.loads(text), subject, lines, "gpt")
-    except (error.URLError, OSError, KeyError, TypeError, ValueError, AttributeError) as exc:
+        result = deepseek_client.gpt_json(GPT_INSTRUCTIONS,
+            {"subject": subject, "from": sender, "to": recipient, "new_body_lines": lines},
+            text_format={"type": "json_schema", "name": "sales_email_intent", "strict": True, "schema": GPT_SCHEMA})
+        return grounded_result(result, subject, lines, "gpt")
+    except (deepseek_client.ModelError, KeyError, TypeError, ValueError, AttributeError) as exc:
         raise ModelUnavailable from exc
 
 

@@ -1,6 +1,6 @@
 # 设备报价助手
 
-Docker 版提供连接 163 邮箱的销售工作台。Windows 本地演示版提供带样例的原型与房间规划入口。
+Docker 版销售工作台默认连接 163 邮箱，也支持 Zoho 中国区工作邮箱。Windows 本地演示版提供带样例的原型与房间规划入口。
 
 ## 用 Docker 运行销售工作台
 
@@ -14,6 +14,12 @@ sudo docker compose ps
 ```
 
 默认邮箱为 `aisalesdemo10086@163.com`，工作台使用 HTTPS 的 8443 端口，登录名为 `sales`。密码文件位于 `.private/operator_password`，管理员可在服务器终端查看。可在项目的 `.env` 中设置 `QUOTE_IMAP_ADDRESS`、`QUOTE_PUBLIC_IP`、`QUOTE_HTTPS_PORT` 或 `QUOTE_BIND_ADDRESS`。容器通过 Docker secrets 读取密钥。
+
+使用 Zoho 中国区邮箱和兼容 Responses API 的模型网关时，在 `.env` 中设定 `COMPOSE_FILE=compose.yaml:deploy/compose.zoho.yaml`、`QUOTE_ZOHO_ADDRESS`、`QUOTE_GPT_BASE_URL`、`QUOTE_GPT_MODEL` 和 `QUOTE_SECRETS_DIR`。密钥目录内的 `operator_password`、`zoho_app_password`、`gateway_key` 供容器的服务账号读取。运行容器前在 Zoho 邮箱设置中启用 IMAP。
+
+Zoho 部署的英文首页提供免密只读样例。要进入真实工作台，在服务器发布目录运行 `sudo docker compose exec -T -w /app/backend sales flask --app server workspace_login ticket`，用浏览器打开本站的 `/operator-login#ticket=<签发值>`。链接五分钟内可使用一次，登录会话有效期八小时。
+
+线上服务器的 Zoho 备用配置位于 `/opt/lx-quotation/.private/mailboxes/zoho-cn/`。在服务器终端运行 `sudo /opt/lx-quotation/bin/zoho-mailbox set-password`，按隐藏输入提示录入应用密码。工具验证 IMAP 只读收件箱权限和 SMTP 登录后，将凭据保存到备用配置。以后可运行同一命令的 `verify-login` 子命令复验。切换收发账户是独立的部署操作。
 
 首次启动会为指定公网 IP 签发自签名证书。可从已核验身份的服务器用 `docker compose cp sales:/var/lib/quotations/tls.crt ./workspace.crt` 导出公钥证书，供客户端校验。数据库与证书保存在 `lx-quotation_records` 数据卷中，更新镜像及重启会沿用现有数据。状态接口为 `/healthz`，页面、收件内容和业务接口均需登录。
 

@@ -24,18 +24,24 @@ _lock = threading.Condition()
 _sessions = {}
 _worker = None
 
-# The sample results are prebuilt. Publish them as soon as each sample arrives.
+# The sample results are prebuilt; show receipt before publishing the result.
 ARRIVALS = {"I-2407": -8, "I-2408": -5, "I-2409": -2, "I-2412": 300}
 
 
 def advance(session, now):
-    if live_config.private_mode():return
+    if session["live"]:return
     elapsed = now - session["startMono"]
     for key, arrival in ARRIVALS.items():
-        if arrival <= elapsed and key not in session["stages"]:
+        if elapsed < arrival or session["stages"].get(key) == "ready":
+            continue
+        if key not in session["stages"]:
             stamp = round(session["startWall"] + arrival * 1000)
+            session["stages"][key] = "received"
+            session["events"][key] = {"received": stamp}
+        if elapsed >= arrival + live_mail.RECOGNITION_WINDOW_MS / 1000:
             session["stages"][key] = "ready"
-            session["events"][key] = {"received":stamp,"ready":stamp}
+            events = session["events"][key]
+            events["ready"] = events["received"] + live_mail.RECOGNITION_WINDOW_MS
 
 
 def run_jobs():
@@ -59,7 +65,7 @@ def run_jobs():
 
 def snapshot(token, session):
     extra = {}
-    if live_config.private_mode():
+    if session["live"]:
         with store.db() as con:
             row = con.execute("SELECT version FROM desk_records WHERE scope=?", (token,)).fetchone()
         extra = {"live":True,"inbox":live_mail.status(token),"recordsVersion":row[0] if row else 0,
@@ -71,6 +77,7 @@ def snapshot(token, session):
 @demo.route("/api/ui-demo", methods=["GET", "POST"])
 def design_scenario():
     global _worker
+    live = live_config.live_workspace()
     action=request.args.get("action")
     if request.method == "GET" and request.args.get("catalog") == "1":
         return jsonify(products=listing(PRODUCTS), roomMaterials=ROOM_MATERIALS)
@@ -79,9 +86,11 @@ def design_scenario():
         return jsonify(parse_request(payload.get("text"), payload.get("mode") == "email"))
     if action:
         scope=request.headers.get("X-Prototype-Token","")
+        if live_config.private_mode():
+            allowed_scope = store.private_scope() if live else store.SAMPLE_SCOPE
+            if scope != allowed_scope:abort(404)
         store.authenticated(scope)
-        if live_config.private_mode() and scope != store.private_scope():abort(404)
-        if action in ("sync-inbox","mailbox-messages","mailbox-message","desk-records","draft-supplier","resolve-customer-send") and not live_config.private_mode():abort(403)
+        if action in ("sync-inbox","mailbox-messages","mailbox-message","desk-records","draft-supplier","resolve-customer-send") and not live:abort(403)
         if request.method=="GET" and action=="mailbox-messages":return jsonify(live_mail.messages(scope,request.args.get("before")))
         if request.method=="GET" and action=="mailbox-message":return jsonify(live_mail.original(scope,request.args.get("id")))
         if request.method=="GET" and action=="desk-records":
@@ -91,7 +100,7 @@ def design_scenario():
             return jsonify(**store.workspace(scope),supplierSender=mailbox.address if mailbox else "")
         if request.method=="GET" and action=="metrics":
             result=insights.records(scope)
-            if live_config.private_mode():
+            if live:
                 address=live_mail.account()
                 since=store.timestamp()-32*86_400_000
                 with store.db() as con:
@@ -166,13 +175,13 @@ def design_scenario():
         return jsonify(ok=True)
     with _lock:
         if live_config.private_mode():
-            token=store.private_scope()
+            token=store.private_scope() if live else store.SAMPLE_SCOPE
             if request.method=="GET" and request.args.get("token")!=token:abort(404)
             session=_sessions.get(token)
             if session is not None:
                 session["lastSeen"]=time.monotonic()
                 return snapshot(token,session)
-            started=store.authenticated(token)
+            started=store.authenticated(token) if live else store.sample_started()
         elif request.method == "GET":
             token = request.args.get("token", "")
             session = _sessions.get(token)
@@ -186,7 +195,7 @@ def design_scenario():
             token = secrets.token_urlsafe(24)
             started=store.start_space(token)
         now = time.monotonic()
-        session = {"startMono": now-(store.timestamp()-started)/1000, "startWall": started, "lastSeen": now, "events": {}, "stages": {}}
+        session = {"startMono": now-(store.timestamp()-started)/1000, "startWall": started, "lastSeen": now, "events": {}, "stages": {}, "live": live}
         advance(session, now)
         _sessions[token] = session
         if _worker is None or not _worker.is_alive():

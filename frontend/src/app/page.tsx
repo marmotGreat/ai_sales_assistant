@@ -466,7 +466,7 @@ export default function Home() {
     quote: "查看每项设备的净价、库存和交期。参考运费单列，报价合计为商品净额。",
   };
   return (
-    <div className={doc ? "app docs-open" : "app"}>
+    <div className={doc ? "app docs-open" : "app"} lang="zh-CN">
       <AppHeader
         page={page}
         name={user?.name}

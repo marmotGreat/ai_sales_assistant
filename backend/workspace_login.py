@@ -1,16 +1,21 @@
-"""Browser sign-in for the private demonstration workspace."""
+"""Browser sign-in for public previews and the private sales workspace."""
+import hashlib
 import hmac
-from urllib.parse import parse_qs, urlsplit
+import secrets
+import time
 
 from flask import Blueprint, abort, make_response, redirect, render_template, request, send_from_directory, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 
 import live_config
+from mail_providers import NETEASE, active_provider
 
 login = Blueprint("workspace_login", __name__, template_folder="templates")
 ACCOUNT = "demo@rematlanta.com"
 COOKIE = "__Host-rem_workspace"
 LIFETIME = 8 * 60 * 60
+DEFAULT_TARGET = "/concepts/?view=queue&lang=en"
+TICKET_LIFETIME = 300
 
 
 def session_signer(password):
@@ -24,8 +29,10 @@ def session_role(password):
             identity = session_signer(password).loads(value, max_age=LIFETIME)
             if identity == ACCOUNT:
                 return "operator"
-            if identity == "public-viewer":
+            if identity == "public-viewer" and active_provider() == NETEASE:
                 return "viewer"
+            if identity == "sample-viewer" and active_provider() != NETEASE:
+                return "sample"
         except BadData:
             pass
     return None
@@ -35,7 +42,29 @@ def destination(value):
     # Only the workspace can be a post-login destination.
     if value and value.partition("?")[0] in ("/concepts", "/concepts/") and not any(ord(c) < 32 or c == "\\" for c in value):
         return value
-    return "/concepts/?view=queue&lang=zh-CN"
+    return DEFAULT_TARGET
+
+
+@login.cli.command("ticket")
+def issue_ticket():
+    """Issue a single-use operator sign-in ticket from the server console."""
+    from server import db
+    ticket = secrets.token_urlsafe(32)
+    now = int(time.time())
+    with db() as con:
+        con.execute("DELETE FROM operator_login_tickets WHERE expires<=?", (now,))
+        con.execute("INSERT INTO operator_login_tickets(digest,expires) VALUES(?,?)",
+                    (hashlib.sha256(ticket.encode()).hexdigest(), now + TICKET_LIFETIME))
+    print(ticket)
+
+
+def redeem_ticket(ticket):
+    if len(ticket) != 43 or not ticket.isascii():
+        return False
+    from server import db
+    with db() as con:
+        return con.execute("DELETE FROM operator_login_tickets WHERE digest=? AND expires>?",
+                           (hashlib.sha256(ticket.encode()).hexdigest(), int(time.time()))).rowcount == 1
 
 
 def check_origin():
@@ -48,28 +77,28 @@ def check_origin():
 @login.route("/login", methods=["GET", "POST"], defaults={"operator": False})
 def sign_in(operator):
     password = live_config.secret("QUOTE_OPERATOR_PASSWORD")
-    requested = request.values.get("next", "")
-    preferred = request.accept_languages.best_match(["zh-CN","zh","en"], default="zh-CN")
-    query = parse_qs(urlsplit(destination(requested)).query) if requested else {}
-    language = request.values.get("lang") or query.get("lang", [preferred])[0]
-    english = language == "en"
-    target = destination(requested) if requested else "/concepts/?view=queue&lang=" + ("en" if english else "zh-CN")
+    target = destination(request.values.get("next", ""))
+    samples = active_provider() != NETEASE
     error = False
     if request.method == "POST":
         check_origin()
         if not password:
             abort(503)
-        if request.form.get("account") == ACCOUNT and (not operator or hmac.compare_digest(
-            request.form.get("password", "").encode(), password.encode()
-        )):
+        if request.form.get("account") == ACCOUNT and (not operator or redeem_ticket(request.form.get("ticket", ""))
+                or hmac.compare_digest(request.form.get("password", "").encode(), password.encode())):
+            viewer = "sample-viewer" if samples else "public-viewer"
             response = redirect(target, 303)
-            response.set_cookie(COOKIE, session_signer(password).dumps(ACCOUNT if operator else "public-viewer"), max_age=LIFETIME,
+            response.set_cookie(COOKIE, session_signer(password).dumps(ACCOUNT if operator else viewer), max_age=LIFETIME,
                                 secure=True, httponly=True, samesite="Lax", path="/")
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Referrer-Policy"] = "no-referrer"
             return response
         error = True
-    response = make_response(render_template("workspace_login.html", account=ACCOUNT, target=target, error=error, en=english, operator=operator), 401 if error else 200)
+    response = make_response(render_template("workspace_login.html", account=ACCOUNT, target=target,
+                                             error=error, samples=samples, operator=operator), 401 if error else 200)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 

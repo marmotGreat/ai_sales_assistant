@@ -70,10 +70,10 @@ export function RoomStudio({phase,source,projectId}:{phase:RoomStep;source?:Inqu
   const [side,setSide]=useState<"furniture"|"library"|"layers">("furniture"),[panel,setPanel]=useState<"none"|"saved"|"save"|"project">("none"),[name,setName]=useState(project),[full,setFull]=useState(false);
   const [scale,setScale]=useState(0),[quoting,setQuoting]=useState(false),[quoteError,setQuoteError]=useState("");
   const submitting=useRef(false),mounted=useRef(true);
+  const createdProject=useRef<{name:string;id:string}>();
   useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false}},[]);
   const [entrancePreview, setEntrancePreview] = useState<Entrance | null>(null);
   const [modeRevision, setModeRevision] = useState(0);
-  const createdProject=useRef<{name:string;id:string}>();
   useEffect(() => {
     setEntrancePreview(null); setFull(false); setPanel("none"); setMeasuring(false);
   }, [phase]);

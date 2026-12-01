@@ -1,9 +1,8 @@
-"""Read-only 163 inbox synchronization for the private sales workspace."""
+"""Read-only inbox synchronization for the private sales workspace."""
 from datetime import datetime, timedelta, timezone
 import hashlib
 import imaplib
 import json
-import os
 import re
 import ssl
 import threading
@@ -12,6 +11,7 @@ import time
 from business import Invalid
 from deepseek_client import ModelError
 from live_config import secret
+from mail_providers import NETEASE, ZOHO_CN, active_provider
 import mail_extraction
 import supplier_reply_ai
 import incoming_mail
@@ -24,13 +24,14 @@ _lock = threading.Lock()
 _worker = None
 _busy = threading.Event()
 BATCH = 20
+RECOGNITION_WINDOW_MS = 3000
 POLL_SECONDS = 10
 MAX_BYTES = 8_000_000
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
 def account():
-    return os.environ.get("QUOTE_IMAP_ADDRESS", "").strip().lower()
+    return active_provider().address
 
 
 def status(scope):
@@ -77,7 +78,7 @@ def original(scope,ident):
 
 def check_login(box, password):
     box.login(account(), password)
-    if "ID" in box.capabilities:
+    if active_provider() == NETEASE and "ID" in box.capabilities:
         box.xatom("ID", '("name" "Sales Quote Assistant" "version" "1.0" "vendor" "LX Studio")')
     if box.select("INBOX", readonly=True)[0] != "OK":
         raise imaplib.IMAP4.error("INBOX unavailable")
@@ -214,8 +215,9 @@ def extract_one(scope, address, row):
     with store.db() as con:
         claimed = con.execute("""UPDATE imap_mail SET decision=json_set(decision,'$.leaseUntil',?)
             WHERE scope=? AND account=? AND mid=? AND state='queued' AND coalesce(json_extract(decision,'$.leaseUntil'),0)<=?
-            AND coalesce(json_extract(decision,'$.retryAfter'),0)<=?""", (lease,*key,now,now))
-        if not claimed.rowcount:
+            AND coalesce(json_extract(decision,'$.retryAfter'),0)<=?
+            RETURNING json_extract(decision,'$.queuedAt') AS queued""", (lease,*key,now,now)).fetchone()
+        if claimed is None:
             return
     try:
         item = mail_extraction.extract(address, message)
@@ -226,6 +228,11 @@ def extract_one(scope, address, row):
                 (store.timestamp()+30000,str(exc),*key,lease))
         return
     recognition = item["recognition"]
+    # Count extraction time toward the visible inbox transition. Do not hold a DB lock.
+    if claimed["queued"] is not None:
+        remaining = claimed["queued"] + RECOGNITION_WINDOW_MS - store.timestamp()
+        if remaining > 0:
+            time.sleep(min(remaining, RECOGNITION_WINDOW_MS) / 1000)
     with store.db() as con:
         con.execute("BEGIN IMMEDIATE")
         pending = con.execute("""SELECT inquiry,json_extract(decision,'$.queuedAt') AS queued FROM imap_mail
@@ -261,11 +268,18 @@ def receive(scope, on_arrival=None):
     failure = ""
     more = False
     try:
-        with imaplib.IMAP4_SSL("imap.163.com", 993, ssl_context=ssl.create_default_context(), timeout=18) as box:
-            check_login(box,secret("QUOTE_IMAP_PASSWORD"))
+        provider = active_provider()
+        password = secret(provider.password_key)
+        if not password or not provider.address:
+            raise ValueError("Mailbox credentials are missing.")
+        with imaplib.IMAP4_SSL(provider.imap_host, 993, ssl_context=ssl.create_default_context(), timeout=18) as box:
+            check_login(box, password)
             more = collect(scope,box,on_arrival)
-    except (OSError, imaplib.IMAP4.error, ValueError):
-        failure = "163 收件失败，请检查 IMAP 授权、服务器网络及 993 端口。"
+    except (OSError, imaplib.IMAP4.error, ValueError) as exc:
+        if active_provider() == ZOHO_CN and "yet to enable imap" in str(exc).lower():
+            failure = "Zoho 尚未启用 IMAP。请在网页邮箱设置的「邮件账户」中开启 IMAP 访问。"
+        else:
+            failure = "收件失败，请检查邮箱的 IMAP 授权、服务器网络及 993 端口。"
     record_poll(scope, failure)
     return more
 
@@ -322,16 +336,20 @@ def worker_loop(scope):
         finally:
             _busy.clear()
             ready.set()
-        _wake.wait(1 if more else max(0, POLL_SECONDS - (time.monotonic() - started)))
+        with store.db() as con:
+            poll = con.execute("SELECT error FROM imap_state WHERE scope=? AND account=?", (scope, account())).fetchone()
+        interval = 120 if poll and poll[0] else POLL_SECONDS
+        _wake.wait(1 if more else max(0, interval - (time.monotonic() - started)))
 
 
 def start(scope):
     global _worker
-    if not account() or not secret("QUOTE_IMAP_PASSWORD"):
-        raise Invalid("请在服务端配置 163 邮箱和 IMAP 授权码。")
+    provider = active_provider()
+    if not provider.address or not secret(provider.password_key):
+        raise Invalid("请在服务端配置收件邮箱和应用密码。")
     with _lock:
         if _worker and _worker.is_alive():
             if not _busy.is_set():_wake.set()
         else:
-            _worker = threading.Thread(target=worker_loop,args=(scope,),name="163-inbox",daemon=True)
+            _worker = threading.Thread(target=worker_loop,args=(scope,),name="sales-inbox",daemon=True)
             _worker.start()

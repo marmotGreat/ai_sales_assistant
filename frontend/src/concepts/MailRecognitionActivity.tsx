@@ -1,5 +1,5 @@
 import { Activity, ArrowUpRight, CheckCheck, ChevronDown, LoaderCircle, Mail } from "lucide-react";
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useDesk } from "./context";
 import { stageText, useText, type Inquiry, type Scenario, type WorkspaceData } from "./model";
 import type { InboxMessage, InboxPage } from "./LiveInbox";
@@ -66,6 +66,15 @@ export function MailRecognitionActivity({groups, processingRef}:{groups: ReturnT
   const [showComplete, setShowComplete] = useState(true);
   const linkedReplies = scenario?.inbox?.recognizedReplies || 0;
   const finished = groups.complete.length + linkedReplies;
+  const previous = useRef<{token?: string; processing: Set<string>; replies: number}>();
+  useEffect(() => {
+    const last = previous.current;
+    if (last && last.token === scenario?.token &&
+        (groups.complete.some(mail => last.processing.has(mail.id)) || linkedReplies > last.replies)) {
+      setShowComplete(true);
+    }
+    previous.current = {token: scenario?.token, processing: new Set(groups.processing.map(mail => mail.id)), replies: linkedReplies};
+  }, [groups, linkedReplies, scenario?.token]);
   return <aside className="lx-home-aside lx-recognition" aria-labelledby="background-activity">
     <div className="lx-section-head"><h2 id="background-activity">{t("Background activity","后台动态","背景動態","Actividad en segundo plano")}</h2><Activity size={17}/></div>
     {(["processing","complete"] as const).map(group => {

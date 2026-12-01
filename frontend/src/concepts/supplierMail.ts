@@ -14,7 +14,7 @@ export function restoreSupplierDeliveries(data:UserData, receipts:Record<string,
     let next=saved??{...receipt,replies:[]};
     for(const incoming of receipt.replies){
       const savedReply=next.replies.find(r=>r.id===incoming.id);
-      if(incoming.answerEngine==="deepseek"){
+      if(incoming.answerEngine){
         if(!savedReply)next=appendSupplierReply(next,incoming);
         else if(savedReply.answerEngine!==incoming.answerEngine){
           const reviewed=Object.entries(savedReply.answers).filter(([,answer])=>answer.reviewed);
