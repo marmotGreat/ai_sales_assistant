@@ -1,0 +1,206 @@
+{
+  "en": {
+    "title": "From a natural-language request to a customer quotation",
+    "introduction": "A sales rep types a request for 20 commercial chairs, 5 tables and 2 refrigerated prep tables. The same item list carries through product selection, stock checks and the quotation attached to the customer’s email.",
+    "introHeading": "What happens in this scenario",
+    "stepsHeading": "From request to customer reply",
+    "steps": [
+      {
+        "text": "The sales rep opens Purchase Request and describes the products and quantities in everyday language."
+      },
+      {
+        "text": "AI separates the request into three item lines and pairs each quantity with its product."
+      },
+      {
+        "text": "AI searches the product database and lists candidate models with their specifications. An unresolved line stays open for selection."
+      },
+      {
+        "text": "The sales rep compares the candidates with the request and adds the selected models to the cart."
+      },
+      {
+        "text": "The system shows the available materials and specifications for each selected model."
+      },
+      {
+        "text": "The sales rep chooses the finishes and reviews the quantities and buyer discount."
+      },
+      {
+        "text": "The system checks each configured item against the available stock and flags any shortfall."
+      },
+      {
+        "text": "The sales rep reviews availability and decides which items and supply terms to quote."
+      },
+      {
+        "text": "The system uses the confirmed quantities and prices to generate an itemized quotation with a merchandise total."
+      },
+      {
+        "text": "AI drafts the customer reply from the quotation, including the supply terms that still need confirmation."
+      },
+      {
+        "text": "The sales rep checks the recipient, message and PDF attachment, then confirms delivery."
+      },
+      {
+        "text": "The system sends the approved email. The recording ends in the recipient’s inbox with the quotation attached."
+      }
+    ],
+    "benefitsHeading": "How this helps sales",
+    "benefits": [
+      "A rep can find catalog models using the customer’s own words.",
+      "Confirmed models, quantities and finishes carry through to the quote without retyping.",
+      "Checking stock before sending helps the rep give reliable supply information."
+    ],
+    "videoHeading": "Watch the request-to-quotation demo"
+  },
+  "zh-CN": {
+    "title": "从自然语言需求到客户报价",
+    "introduction": "销售输入“20 把商用椅、5 张餐桌、2 台冷藏备餐台”。从选型、选材到核对库存，销售沿用同一份商品清单完成报价，并将报价单作为附件发给客户。",
+    "introHeading": "场景三做了什么",
+    "stepsHeading": "从描述需求到发送报价",
+    "steps": [
+      {
+        "text": "销售打开采购需求页面，用自己的话输入客户要买的商品和数量。"
+      },
+      {
+        "text": "AI 把需求拆成三行，将每个数量对应到相应商品。"
+      },
+      {
+        "text": "AI 查询商品数据库，列出候选型号和规格；无法匹配的行保留为待选型。"
+      },
+      {
+        "text": "销售对照客户需求核对候选商品，把选定的型号加入清单。"
+      },
+      {
+        "text": "系统展示各型号支持的材质和规格选项。"
+      },
+      {
+        "text": "销售选择材质和饰面，核对数量及适用折扣。"
+      },
+      {
+        "text": "系统按所选配置核对可用库存，标出数量缺口。"
+      },
+      {
+        "text": "销售核实供货情况，确认本次报价的商品和供货条件。"
+      },
+      {
+        "text": "系统按确认的数量和售价生成报价单，列明各行小计和商品总额。"
+      },
+      {
+        "text": "AI 根据报价单草拟客户回复，说明报价内容及仍需确认的供货条件。"
+      },
+      {
+        "text": "销售核对收件人、正文和 PDF 报价单附件，确认后点击发送。"
+      },
+      {
+        "text": "系统寄出已确认的邮件。视频最后展示客户邮箱收到的回复和报价单附件。"
+      }
+    ],
+    "benefitsHeading": "帮销售解决了什么问题",
+    "benefits": [
+      "直接用客户的说法查找型号，减少逐个翻目录的时间。",
+      "确认过的型号、数量和材质沿用到报价单，减少重复录入和漏项。",
+      "发送前核对库存和邮件内容，让给客户的供货答复更准确。"
+    ],
+    "videoHeading": "观看自然语言询价到报价的演示"
+  },
+  "zh-TW": {
+    "title": "從自然語言需求到客戶報價",
+    "introduction": "業務輸入「20 張商用椅、5 張餐桌、2 台冷藏備餐台」。從選型、選材到核對庫存，業務沿用同一份商品清單完成報價，並將報價單隨信寄給客戶。",
+    "introHeading": "這個情境示範什麼",
+    "stepsHeading": "從描述需求到寄出報價",
+    "steps": [
+      {
+        "text": "業務開啟採購需求頁面，用自己的話輸入客戶要買的商品和數量。"
+      },
+      {
+        "text": "AI 將需求拆成三筆明細，把每個數量對應到正確的商品。"
+      },
+      {
+        "text": "AI 查詢商品資料庫，列出候選型號與規格；無法比對的項目保留待選。"
+      },
+      {
+        "text": "業務對照客戶需求核對候選商品，將選定的型號加入清單。"
+      },
+      {
+        "text": "系統列出各型號可選的材質與規格。"
+      },
+      {
+        "text": "業務選擇材質與表面處理，核對數量及適用折扣。"
+      },
+      {
+        "text": "系統依所選規格核對可用庫存，標出短缺數量。"
+      },
+      {
+        "text": "業務確認供貨狀況，決定本次報價的品項與供貨條件。"
+      },
+      {
+        "text": "系統依確認的數量及售價產生報價單，列出各項小計與商品總額。"
+      },
+      {
+        "text": "AI 根據報價單草擬給客戶的回信，說明報價內容及仍待確認的供貨條件。"
+      },
+      {
+        "text": "業務核對收件人、內文和 PDF 報價單附件，確認後點選寄送。"
+      },
+      {
+        "text": "系統寄出已確認的郵件。影片最後可看到客戶信箱收到的回信與報價單附件。"
+      }
+    ],
+    "benefitsHeading": "幫業務解決哪些問題",
+    "benefits": [
+      "用客戶的說法查找型號，減少逐項翻閱型錄的時間。",
+      "確認過的型號、數量與材質沿用至報價單，減少重複輸入或遺漏。",
+      "寄信前核對庫存與回信內容，讓供貨資訊更準確。"
+    ],
+    "videoHeading": "觀看自然語言詢價到報價的示範"
+  },
+  "es": {
+    "title": "De una solicitud en lenguaje natural a la cotización",
+    "introduction": "El vendedor escribe lo que necesita el cliente: 20 sillas comerciales, 5 mesas y 2 mesas de preparación refrigeradas. Utiliza la misma lista para elegir modelos y acabados, comprobar las existencias y enviar la cotización adjunta.",
+    "introHeading": "Qué ocurre en este escenario",
+    "stepsHeading": "De la solicitud al envío",
+    "steps": [
+      {
+        "text": "El vendedor abre la solicitud de compra y describe los productos y las cantidades con sus propias palabras."
+      },
+      {
+        "text": "La IA divide la solicitud en tres partidas y asigna a cada producto su cantidad."
+      },
+      {
+        "text": "La IA consulta el catálogo y propone modelos con sus especificaciones. Las partidas sin coincidencia quedan pendientes de selección."
+      },
+      {
+        "text": "El vendedor compara los modelos con la solicitud y añade los elegidos al carrito."
+      },
+      {
+        "text": "El sistema muestra los materiales y las especificaciones disponibles para cada modelo."
+      },
+      {
+        "text": "El vendedor elige los acabados y revisa las cantidades y el descuento aplicable."
+      },
+      {
+        "text": "El sistema comprueba las existencias de cada configuración e indica si faltan unidades."
+      },
+      {
+        "text": "El vendedor revisa la disponibilidad y decide qué artículos y condiciones de suministro puede ofrecer."
+      },
+      {
+        "text": "El sistema genera la cotización con los precios y cantidades confirmados, los subtotales y el total de la mercancía."
+      },
+      {
+        "text": "La IA redacta la respuesta a partir de la cotización e indica las condiciones de suministro pendientes de confirmación."
+      },
+      {
+        "text": "El vendedor revisa el destinatario, el mensaje y la cotización en PDF, y confirma el envío."
+      },
+      {
+        "text": "El sistema envía el correo aprobado. Al final del video se ve el mensaje con el archivo adjunto en la bandeja del cliente."
+      }
+    ],
+    "benefitsHeading": "Cómo ayuda al equipo de ventas",
+    "benefits": [
+      "El vendedor encuentra modelos con las palabras del cliente.",
+      "Los modelos, acabados y cantidades pasan a la cotización sin volver a introducirlos.",
+      "La comprobación de existencias permite informar al cliente antes de comprometer una entrega."
+    ],
+    "videoHeading": "Ver la demostración de la solicitud a la cotización"
+  }
+}
