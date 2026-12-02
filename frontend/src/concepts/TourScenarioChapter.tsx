@@ -28,6 +28,13 @@ export const inquiryToQuoteScenario: TourScenario = {
   movie: "inquiry-to-quote.mp4",
 };
 
+function selectSubtitles(player: HTMLVideoElement | null, locale: Locale) {
+  if (!player) return;
+  for (const track of Array.from(player.textTracks)) {
+    track.mode = track.language === locale ? "showing" : "disabled";
+  }
+}
+
 export function TourScenarioChapter({ scenario, locale }: { scenario: TourScenario; locale: Locale }) {
   const copy = scenario.copy[locale];
   const t = useText();
@@ -42,11 +49,7 @@ export function TourScenarioChapter({ scenario, locale }: { scenario: TourScenar
   }, [scenario]);
 
   useEffect(() => {
-    const player = film.current;
-    if (!player) return;
-    for (const track of Array.from(player.textTracks)) {
-      track.mode = track.language === locale ? "showing" : "disabled";
-    }
+    selectSubtitles(film.current, locale);
   }, [locale, scenario]);
 
   async function watch() {
@@ -89,6 +92,7 @@ export function TourScenarioChapter({ scenario, locale }: { scenario: TourScenar
       <h2 id={videoTitle}>{copy.videoHeading}</h2>
       <video id={videoId} key={scenario.mediaDir} ref={film} className="tour-scenario-film" aria-labelledby={videoTitle}
         controls playsInline preload="none" poster={scenario.mediaDir + "/poster.jpg"}
+        onLoadedMetadata={event => selectSubtitles(event.currentTarget, locale)}
         src={scenario.mediaDir + "/" + scenario.movie} onError={() => setFailed(true)} onPlaying={() => setFailed(false)}>
         {locales.map(language => <track key={language} kind="subtitles" srcLang={language}
           label={langNames[language]} src={scenario.mediaDir + "/" + language + ".vtt"}
