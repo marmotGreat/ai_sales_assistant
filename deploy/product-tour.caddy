@@ -1,0 +1,8 @@
+tour.x9claw.si {
+	root * /srv/ai-sales-product-tour/current
+	encode zstd gzip
+
+	@chapterPage path /product-tour /product-tour/
+	rewrite @chapterPage /index.html
+	file_server
+}
