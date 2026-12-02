@@ -94,6 +94,31 @@ export function DemoVideo({ onBack }: { onBack?: () => void }) {
     return () => { window.removeEventListener("hashchange", sync); window.removeEventListener("popstate", sync); };
   }, []);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [chapter]);
+  useEffect(() => {
+    const element = heading.current;
+    if (!scenario || !element) return;
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    function fitTitle() {
+      if (!element || !element.isConnected) return;
+      element.style.removeProperty("font-size");
+      const available = element.clientWidth;
+      const width = text.getBoundingClientRect().width;
+      if (available > 0 && width > available) {
+        const size = parseFloat(getComputedStyle(element).fontSize);
+        element.style.fontSize = Math.floor(size * (available - 1) / width * 10) / 10 + "px";
+      }
+    }
+    fitTitle();
+    const observer = new ResizeObserver(fitTitle);
+    observer.observe(element.parentElement!);
+    document.fonts.addEventListener("loadingdone", fitTitle);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", fitTitle);
+      element.style.removeProperty("font-size");
+    };
+  }, [scenario, title]);
   function choose(i: number) {
     const url = new URL(window.location.href);
     url.hash = i ? chapterKeys[i] : "";
@@ -116,7 +141,7 @@ export function DemoVideo({ onBack }: { onBack?: () => void }) {
         <select value={chapter} onChange={event => choose(Number(event.target.value))}>{chapterNames.map((name,i) => <option key={i} value={i}>{name}</option>)}</select></label>
     </div></aside>
     <div className={styles.content}>
-      <header className={styles.intro}><div><h1 ref={heading} id="tour-title" tabIndex={-1}>{title}</h1>
+      <header className={styles.intro} data-scenario={scenario ? true : undefined}><div><h1 ref={heading} id="tour-title" tabIndex={-1}>{title}</h1>
         {!chapter && <p>{t("Follow a customer inquiry from the first email to a checked, ready-to-send quote.", "从一封客户询价邮件开始，看销售如何核对商品、确认库存，直到生成可发送的报价单。", "從一封客戶詢價郵件開始，看業務如何核對商品、確認庫存，直到產生可寄送的報價單。", "Sigue una consulta desde el primer correo del cliente hasta una cotización revisada y lista para enviar.")}</p>}</div>
         {onBack && <button type="button" data-video-back onClick={onBack}><ArrowLeft size={15}/>{t("Back", "返回上一页", "返回上一頁", "Volver")}</button>}</header>
       {chapter === 0 ? <><button type="button" className={styles.jump} onClick={() => {
