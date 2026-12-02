@@ -1,0 +1,98 @@
+{
+  "en": {
+    "title": "From a phone inquiry to a floor plan and quotation",
+    "introduction": "A customer calls to discuss what needs to fit in their space. The sales rep lays out the room, then uses the products on the plan to prepare a quotation and email it to the customer.",
+    "introHeading": "What happens in this scenario",
+    "stepsHeading": "From the call to the customer’s quote",
+    "steps": [
+      {"text": "On the call, the sales rep confirms the room dimensions, intended use, seating needs and essential equipment."},
+      {"text": "The rep sets the dimensions and entrance in Room Studio, then places, moves and rotates items until the layout meets the customer’s needs."},
+      {"text": "The system groups products on the plan by catalog model and totals their quantities. The rep checks the list against the layout and confirms what to quote."},
+      {"text": "The rep selects the available materials and finishes, then reviews prices and the applicable discount."},
+      {"text": "The system compares the quantity needed for each item with available stock. The rep checks what can be supplied and which items still need supplier confirmation."},
+      {"text": "The system generates an itemized quotation with the confirmed models, quantities, finishes, prices and discount."},
+      {"text": "AI drafts the customer email from the quotation. It summarizes the offer and identifies any supply details still to be confirmed."},
+      {"text": "The rep checks the recipient, wording, prices and attached quotation PDF, edits the email if needed and clicks Send."}
+    ],
+    "benefitsHeading": "How this helps sales",
+    "benefits": [
+      "A floor plan turns the phone discussion into a layout the rep can check for fit, seating and a clear entrance.",
+      "Identical models placed in different parts of the room are counted together, reducing manual entry and missed items.",
+      "Checking finishes, discounts and stock before quoting reduces corrections and helps the rep give accurate supply information.",
+      "AI prepares the first email draft, leaving the rep time to review pricing and delivery commitments before sending."
+    ],
+    "videoHeading": "Watch the floor-plan-to-quotation demo"
+  },
+  "zh-CN": {
+    "title": "电话询价后的布局设计与报价",
+    "introduction": "客户在电话中说明场地条件和使用需求。销售在平面图上摆放商品、调整位置和数量，再根据图中商品生成清单。选材和库存核实后，销售将报价单随邮件发给客户。",
+    "introHeading": "场景二做了什么",
+    "stepsHeading": "从电话沟通到寄出报价",
+    "steps": [
+      {"text": "销售通过电话了解房间尺寸、空间用途、座位需求和必须配置的设备。"},
+      {"text": "销售在房间编辑器中设置尺寸和入口，摆放商品，调整位置、朝向和数量，核对方案能否满足客户需求。"},
+      {"text": "系统按目录型号汇总平面图中的商品及数量。销售对照布局核对清单，确认本次纳入报价的商品。"},
+      {"text": "销售为可选配的商品确定材质和饰面，核对对应售价及适用折扣。"},
+      {"text": "系统逐项比对需求数量和可用库存，标出缺口。销售核实哪些商品可以供货，哪些仍需向厂家确认。"},
+      {"text": "系统根据已确认的型号、数量、材质、售价和折扣生成报价单，列明各项金额及总额。"},
+      {"text": "AI 根据报价单草拟给客户的邮件，概括本次配置和金额，并说明仍待确认的供货事项。"},
+      {"text": "销售核对收件人、正文、金额和 PDF 报价单附件，必要时修改，确认无误后点击发送。"}
+    ],
+    "benefitsHeading": "帮销售解决了什么问题",
+    "benefits": [
+      "把电话里的需求变成可核对的布局，能看出设备是否摆得下、座位是否足够、入口是否留出通行空间。",
+      "同一型号即使摆在多个位置，也会自动汇总，减少人工数件、重复录入和报价漏项。",
+      "报价前核实材质、折扣和库存缺口，减少发出报价后再改价或解释缺货的返工。",
+      "AI 先写好邮件，销售可以把时间用在核对价格和供货承诺上，并掌握最终发送决定。"
+    ],
+    "videoHeading": "观看从平面布局到报价发信的演示"
+  },
+  "zh-TW": {
+    "title": "電話詢價後的空間配置與報價",
+    "introduction": "客戶在電話中說明場地條件與使用需求。業務在平面圖上配置商品，調整位置與數量，再依圖面產生商品清單。確認材質與庫存後，業務將報價單隨信寄給客戶。",
+    "introHeading": "這個情境示範什麼",
+    "stepsHeading": "從電話溝通到寄出報價",
+    "steps": [
+      {"text": "業務在電話中確認空間尺寸、用途、所需座位數，以及一定要配置的設備。"},
+      {"text": "業務在房間編輯器設定尺寸與入口，擺放商品並調整位置、方向和數量，核對配置是否符合客戶需求。"},
+      {"text": "系統依型錄型號彙整圖上的商品並加總數量。業務對照圖面核對清單，確認本次報價品項。"},
+      {"text": "業務為可選配的商品決定材質與表面處理，並核對售價和適用折扣。"},
+      {"text": "系統逐項比對需求數量與可用庫存，標出缺口。業務確認哪些品項可供貨，哪些仍需向廠商確認。"},
+      {"text": "系統依確認後的型號、數量、材質、售價和折扣產生報價單，列出各項金額及總額。"},
+      {"text": "AI 根據報價單草擬客戶回信，摘要說明配置與金額，並列出尚待確認的供貨事項。"},
+      {"text": "業務核對收件人、內文、金額與 PDF 報價單附件，視需要修改，確認無誤後點選寄送。"}
+    ],
+    "benefitsHeading": "幫業務解決哪些問題",
+    "benefits": [
+      "將電話需求轉成可核對的平面配置，看得出設備能否放得下、座位數是否足夠，以及入口是否保留通行空間。",
+      "相同型號即使擺在不同位置也會自動加總，減少人工清點、重複輸入與漏報。",
+      "先核對材質、折扣與庫存缺口，減少寄出報價後再調整價格或說明缺貨的往返。",
+      "AI 先準備好郵件草稿，業務可專心核對價格與供貨承諾，再決定寄出。"
+    ],
+    "videoHeading": "觀看從平面配置到寄出報價的示範"
+  },
+  "es": {
+    "title": "De la consulta telefónica al plano y la cotización",
+    "introduction": "El cliente llama para explicar cómo va a usar el espacio y qué necesita instalar. El equipo de ventas distribuye los productos en el plano y usa esa selección para preparar y enviar la cotización.",
+    "introHeading": "Qué ocurre en este escenario",
+    "stepsHeading": "De la llamada al envío de la cotización",
+    "steps": [
+      {"text": "Durante la llamada, el equipo de ventas confirma las dimensiones, el uso del local, el número de plazas y los equipos imprescindibles."},
+      {"text": "En el editor de planos, ventas define las dimensiones y la entrada. Coloca los productos y ajusta su posición, orientación y cantidad hasta que la distribución responde a lo pedido."},
+      {"text": "El sistema agrupa por modelo de catálogo los productos del plano y suma las unidades. Ventas coteja la lista con la distribución y confirma qué artículos se van a cotizar."},
+      {"text": "Ventas selecciona los materiales y acabados disponibles y comprueba los precios y el descuento aplicable."},
+      {"text": "El sistema compara las cantidades solicitadas con las existencias y señala los faltantes. Ventas verifica qué puede suministrar y qué debe confirmar con el proveedor."},
+      {"text": "El sistema genera una cotización desglosada con los modelos, cantidades, acabados, precios y descuentos confirmados."},
+      {"text": "La IA redacta el correo para el cliente a partir de la cotización. Resume la oferta y señala las condiciones de suministro que quedan por confirmar."},
+      {"text": "Ventas comprueba el destinatario, el mensaje, los importes y la cotización adjunta en PDF. Hace los ajustes necesarios y pulsa Enviar."}
+    ],
+    "benefitsHeading": "Qué problemas resuelve para ventas",
+    "benefits": [
+      "El plano permite comprobar si caben los equipos y las plazas acordadas por teléfono, y si queda libre la entrada.",
+      "Las unidades de un mismo modelo se suman aunque estén en distintas zonas, lo que reduce el recuento manual y las omisiones.",
+      "Revisar acabados, descuentos y existencias antes de cotizar evita correcciones y aclara qué se puede suministrar.",
+      "Con un primer borrador del correo ya preparado, ventas puede centrarse en revisar precios y compromisos de entrega antes del envío."
+    ],
+    "videoHeading": "Ver la demostración del plano a la cotización"
+  }
+}
