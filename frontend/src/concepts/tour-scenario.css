@@ -1,0 +1,55 @@
+.tour-scenario-story {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tour-scenario-story h2 {
+  margin: 0 0 .75rem;
+  font-size: clamp(1.08rem, 2vw, 1.25rem);
+  line-height: 1.35;
+  font-weight: 650;
+}
+.tour-scenario-story p, .tour-scenario-story li {
+  line-height: 1.6;
+}
+.tour-scenario-story p { margin: 0; }
+.tour-scenario-story .tour-scenario-watch {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin-top: .85rem;
+}
+.tour-scenario-story > section {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #dededb;
+}
+.tour-scenario-story .tour-scenario-steps {
+  list-style: decimal;
+  padding-inline-start: 1.8rem;
+}
+.tour-scenario-story .tour-scenario-steps > li {
+  margin-block: .6rem;
+  padding-inline-start: .35rem;
+}
+.tour-scenario-steps > li::marker { font-weight: 650; }
+.tour-scenario-branch {
+  border-inline-start: 2px solid #c5c8c4;
+  padding-inline-start: 1rem;
+  margin-block: .55rem .9rem;
+}
+.tour-scenario-branch h3 { margin: 0 0 .25rem; font-size: 1em; font-weight: 650; }
+.tour-scenario-branch ul, .tour-scenario-story .tour-scenario-benefits {
+  list-style: disc;
+  padding-inline-start: 1.25rem;
+}
+.tour-scenario-branch li, .tour-scenario-benefits li { margin-block: .3rem; }
+.tour-scenario-film {
+  display: block;
+  width: 100%;
+  aspect-ratio: 331 / 180;
+  max-height: 78svh;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #171717;
+}
