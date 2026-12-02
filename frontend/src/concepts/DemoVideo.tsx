@@ -9,7 +9,7 @@ import { tourScenarios } from "./tourScenarios";
 import styles from "./ProductTour.module.css";
 
 const icons = { home: Inbox, projects: FolderOpen, tasks: ScanLine, room: SquareDashed, needs: ClipboardList, suppliers: Boxes, quotes: FileText, dashboard: BarChart3, logs: Activity };
-const chapterKeys = ["overview", "scene-1", "scene-2", "scene-3", "scene-4", "scene-5"];
+const chapterKeys = ["overview", "scene-1", "scene-2", "scene-3", "scene-4"];
 const videoLabel: Text = ["Overview video", "总览视频", "總覽影片", "Vídeo de resumen"];
 
 function ModuleDetails({ item }: { item: typeof tourModules[number] }) {
