@@ -1,0 +1,110 @@
+{
+  "en": {
+    "title": "From an inquiry email to a customer quotation",
+    "introduction": "A customer emails a shopping list. AI turns it into a quotation task, and a sales rep checks what can be supplied before sending the customer a formal quote.",
+    "introHeading": "What happens in this scenario",
+    "stepsHeading": "From inquiry to reply",
+    "steps": [
+      {"text": "The customer emails the product list to aisalesdemo@zohomail.cn, either in the message or as an attachment."},
+      {"text": "AI reads the new email and its attachments. When it identifies a pricing inquiry, it creates a quotation task with the items, models, quantities and requested finishes."},
+      {"text": "The sales rep compares the extracted items with the original request, corrects any differences and confirms the list."},
+      {"text": "The sales rep selects the materials and finishes, then checks the requested quantity against stock for each specification.", "condition": "If stock is short", "followUp": [
+        "AI drafts a supplier inquiry listing the affected items and the quantities still needed.",
+        "The sales rep checks the recipient and the draft, then sends the inquiry. The supplier replies with the quantity available and the expected delivery date.",
+        "The sales rep uses the supplier’s reply to confirm what can be offered to the customer."
+      ]},
+      {"text": "The sales rep generates the quotation using the confirmed specifications, quantities and prices."},
+      {"text": "AI drafts a reply to the customer based on the finished quotation."},
+      {"text": "The sales rep checks the recipient, message and attached quotation, then clicks Send."}
+    ],
+    "benefitsHeading": "How this helps sales",
+    "benefits": [
+      "Requests become visible tasks, even when the product list is buried in an attachment.",
+      "The checked items and quantities carry through to the quotation, reducing retyping and transcription errors.",
+      "The rep can check supplier availability before promising a quantity or delivery date.",
+      "Supplier inquiries and customer replies start with the details of this order already filled in."
+    ],
+    "videoHeading": "Watch the inquiry-to-quotation demo"
+  },
+  "zh-CN": {
+    "title": "从客户询价邮件到报价回复",
+    "introduction": "客户发来一封商品询价邮件，AI 将需求整理成报价任务。销售核实能供什么、能供多少，最后把正式报价单随邮件发给客户。",
+    "introHeading": "场景一做了什么",
+    "stepsHeading": "从收件到回复报价",
+    "steps": [
+      {"text": "客户将商品清单发到客服邮箱 aisalesdemo@zohomail.cn，需求可以写在正文里，也可以放在附件中。"},
+      {"text": "AI 读取新邮件的正文和附件，判断来信是否在询价。对于询价邮件，AI 提取商品、型号、数量和客户注明的材质要求，生成报价任务。"},
+      {"text": "销售打开任务，对照原邮件或附件逐项核对识别结果，修正有出入的条目后确认。"},
+      {"text": "销售按客户要求选择材质和饰面，对照需求数量，核实对应规格的可用库存。", "condition": "库存不足时", "followUp": [
+        "AI 根据缺货商品的规格和缺口数量，草拟给供应商的询货邮件。",
+        "销售核对收件人和正文，点击发送。供应商回信说明可供数量和预计交期。",
+        "销售根据回信确认这次能向客户提供的数量和交期。"
+      ]},
+      {"text": "销售按已确认的商品规格、数量和单价生成报价单。"},
+      {"text": "AI 根据正式报价单，草拟给客户的回复邮件。"},
+      {"text": "销售核对收件人、邮件正文和随附的报价单，点击发送给客户。"}
+    ],
+    "benefitsHeading": "帮销售解决了什么问题",
+    "benefits": [
+      "商品清单即使放在附件里，也能随询价进入任务列表，减少漏跟。",
+      "核对过的型号和数量可直接用于报价，减少重复录入、抄错或漏项。",
+      "报价前就能核实缺货商品的可供数量和交期，给客户更准确的答复。",
+      "询问供应商和回复客户都有基于本单的邮件草稿，销售可以把时间用在核对报价和供货条件上。"
+    ],
+    "videoHeading": "观看询价到报价的演示"
+  },
+  "zh-TW": {
+    "title": "從客戶詢價郵件到報價回覆",
+    "introduction": "客戶寄來一封商品詢價信，AI 將需求整理成報價任務。業務確認可供應的規格和數量，再將正式報價單隨信寄給客戶。",
+    "introHeading": "這個情境示範什麼",
+    "stepsHeading": "從收件到回覆報價",
+    "steps": [
+      {"text": "客戶將商品清單寄到客服信箱 aisalesdemo@zohomail.cn，需求可以寫在內文或放在附件裡。"},
+      {"text": "AI 讀取新郵件的內文和附件，判斷來信是否詢價。若是詢價，AI 便擷取商品、型號、數量及客戶註明的材質要求，建立報價任務。"},
+      {"text": "業務開啟任務，對照原信或附件逐項核對辨識結果，修正有出入的項目後確認。"},
+      {"text": "業務依需求選擇材質與表面處理，並核對各規格的庫存是否足以供應客戶所需數量。", "condition": "庫存不足時", "followUp": [
+        "AI 依缺貨商品的規格和短缺數量，草擬給供應商的詢貨信。",
+        "業務核對收件人及內文後寄出。供應商回信說明可供數量與預計交期。",
+        "業務根據回信確認這次能向客戶提供的數量與交期。"
+      ]},
+      {"text": "業務依確認後的商品規格、數量和單價產生報價單。"},
+      {"text": "AI 根據正式報價單草擬給客戶的回信。"},
+      {"text": "業務核對收件人、內文及隨附的報價單，點選寄送給客戶。"}
+    ],
+    "benefitsHeading": "幫業務解決哪些問題",
+    "benefits": [
+      "即使清單只放在附件，詢價仍會列入任務，減少遺漏。",
+      "核對過的型號和數量可沿用於報價，減少重複輸入、誤植或漏項。",
+      "報價前就能確認缺貨商品的可供數量與交期，給客戶更準確的答覆。",
+      "詢問供應商與回覆客戶都有依本次需求草擬的郵件，業務可專心核對報價與供貨條件。"
+    ],
+    "videoHeading": "觀看詢價到報價的示範"
+  },
+  "es": {
+    "title": "De la consulta por correo a la cotización",
+    "introduction": "Un cliente envía una lista de productos. La IA convierte la consulta en una tarea de cotización y el equipo de ventas comprueba qué puede suministrar antes de responder con una oferta formal.",
+    "introHeading": "Qué ocurre en este escenario",
+    "stepsHeading": "De la consulta a la respuesta",
+    "steps": [
+      {"text": "El cliente envía su lista de productos a aisalesdemo@zohomail.cn, en el cuerpo del correo o en un archivo adjunto."},
+      {"text": "La IA lee el mensaje y sus adjuntos. Si detecta una solicitud de precios, crea una tarea de cotización con los artículos, modelos, cantidades y acabados solicitados."},
+      {"text": "El equipo de ventas coteja los datos extraídos con el correo o el adjunto original, corrige las diferencias y confirma la lista."},
+      {"text": "El equipo de ventas selecciona los materiales y acabados, y comprueba si hay existencias suficientes de cada variante.", "condition": "Si faltan existencias", "followUp": [
+        "La IA redacta una consulta para el proveedor con los artículos afectados y las cantidades que faltan.",
+        "El equipo de ventas revisa el destinatario y envía el mensaje. El proveedor responde con la cantidad disponible y la fecha prevista de entrega.",
+        "El equipo de ventas utiliza esa respuesta para confirmar qué puede ofrecer al cliente."
+      ]},
+      {"text": "El equipo de ventas genera la cotización con las especificaciones, cantidades y precios confirmados."},
+      {"text": "La IA redacta una respuesta al cliente a partir de la cotización final."},
+      {"text": "El equipo de ventas revisa el destinatario, el mensaje y la cotización adjunta, y pulsa Enviar."}
+    ],
+    "benefitsHeading": "Qué problemas resuelve para ventas",
+    "benefits": [
+      "Las consultas quedan registradas como tareas, incluso cuando la lista solo aparece en un adjunto.",
+      "Los modelos y cantidades revisados pasan a la cotización, lo que evita volver a teclearlos y reduce los errores.",
+      "Ventas puede confirmar la disponibilidad con el proveedor antes de comprometerse con una cantidad o una fecha.",
+      "Tanto la consulta al proveedor como la respuesta al cliente parten de un borrador con los datos del pedido."
+    ],
+    "videoHeading": "Ver la demostración de la consulta a la cotización"
+  }
+}

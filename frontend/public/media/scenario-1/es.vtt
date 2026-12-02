@@ -1,0 +1,55 @@
+WEBVTT
+
+00:00:01.000 --> 00:00:08.000
+El cliente envía por correo su lista de productos para cotizar.
+
+00:00:09.000 --> 00:00:16.000
+El nuevo correo aparece en el espacio de ventas.
+
+00:00:17.000 --> 00:00:25.500
+La IA identifica la consulta y prepara los artículos para su revisión.
+
+00:00:27.500 --> 00:00:36.000
+Ventas abre la tarea y compara los artículos con el correo original.
+
+00:00:38.000 --> 00:00:47.000
+Ventas coteja los modelos identificados con las descripciones originales.
+
+00:00:49.000 --> 00:00:58.000
+Ventas confirma la lista y asigna la consulta a un proyecto.
+
+00:00:59.500 --> 00:01:07.000
+Ventas selecciona los materiales y acabados de la cotización.
+
+00:01:09.000 --> 00:01:17.000
+La comprobación de existencias compara las cantidades solicitadas con las disponibles.
+
+00:01:19.000 --> 00:01:26.000
+Ventas selecciona un proveedor para el artículo que falta.
+
+00:01:27.000 --> 00:01:36.000
+La IA redacta una consulta para el proveedor con los artículos que faltan.
+
+00:01:37.000 --> 00:01:44.000
+Ventas revisa el destinatario y el mensaje y envía la consulta.
+
+00:01:48.000 --> 00:01:53.000
+El proveedor recibe la consulta de existencias.
+
+00:01:55.000 --> 00:02:03.000
+Ventas genera la cotización y revisa sus partidas.
+
+00:02:04.000 --> 00:02:09.200
+La vista previa del PDF muestra los artículos y sus precios.
+
+00:02:10.000 --> 00:02:18.000
+Ventas revisa la respuesta que la IA redactó a partir de la cotización.
+
+00:02:19.000 --> 00:02:25.000
+Ventas envía el correo con la cotización adjunta.
+
+00:02:28.000 --> 00:02:37.500
+El cliente abre la respuesta y consulta la cotización en PDF.
+
+00:02:41.000 --> 00:02:47.900
+Ventas puede consultar la cotización enviada desde su espacio de trabajo.
