@@ -26,13 +26,14 @@ import { migrateSupplierMail, restoreSupplierDeliveries } from "./supplierMail";
 import { useServerRecords, withSharedRecords } from "./useServerRecords";
 import { blankWorkspace, disposition, hasIncomingSource, inquiries, labels, locales, LocaleContext, quoteProjectId, seedUser, tableSku, useText, visible, type CheckBatch, type DemoQuote, type Locale, type RoomStep, type Scenario, type Screen, type SourceFocus, type UserData, type Variant, type WorkspaceData } from "./model";
 import { quoteReply } from "./quoteReply";
+import { siteLocale, rememberLocale } from "./model";
 
 const start:Route={screen:"home",locale:"en",id:"I-2401",quote:"",pid:"P-2401",roomStep:"setup"};
 function routeFromUrl(p:URLSearchParams):Route{
   const s=p.get("screen") as Screen,l=p.get("lang") as Locale;
   const screen=s==="options"&&location.hash==="#supplier-inquiries"?"verification":s==="review"?"project":s&&Object.hasOwn(labels,s)?s:start.screen;
   const step=p.get("step"),quote=p.get("quote")||"";
-  return {screen,locale:locales.includes(l)?l:start.locale,id:(s==="tasks"?p.get("status"):p.get("id"))||"",pid:p.get("project")||"",quote,roomStep:step==="layout"&&p.get("project")?"layout":"setup",
+  return {screen,locale:siteLocale(l),id:(s==="tasks"?p.get("status"):p.get("id"))||"",pid:p.get("project")||"",quote,roomStep:step==="layout"&&p.get("project")?"layout":"setup",
     video:p.get("demo")==="video",compose:screen==="quotes"&&!!quote&&history.state?.lxGeneratedQuote===quote,
     mail:screen==="tasks"||screen==="order"?p.get("mail")||undefined:undefined,entry:orderEntry(p.get("entry"))};
 }
@@ -58,7 +59,7 @@ export default function Workspace(){
     };
     read();addEventListener("popstate",read);return ()=>removeEventListener("popstate",read);
   },[]);
-  useEffect(()=>{document.documentElement.lang=r.locale},[r.locale]);
+  useEffect(()=>{if(initialized){document.documentElement.lang=r.locale;rememberLocale(r.locale)}},[initialized,r.locale]);
   function nav(values:Partial<Route>,replace=false){
     const from=activeRoute.current;
     // A request may finish after the user has already gone back to another step.
@@ -67,8 +68,9 @@ export default function Workspace(){
     if (values.screen && values.video === undefined) next.video = false;
     next.compose=next.screen==="quotes"&&!!next.quote&&(values.compose??(from.quote===next.quote&&!!from.compose));
     const search=routeSearch(next),same=sameStep(from,next);
-    if(location.search!==search||location.hash||!!from.compose!==next.compose){
-      const url=location.pathname+search;
+    const hash=from.video&&next.video?location.hash:"";
+    if(location.search!==search||location.hash!==hash||!!from.compose!==next.compose){
+      const url=location.pathname+search+hash;
       // First-send access belongs to the generated step in this tab, never to a shared quotation URL.
       const lxGeneratedQuote=next.compose?next.quote:undefined;
       if(same)history.replaceState(history.state,"",url);

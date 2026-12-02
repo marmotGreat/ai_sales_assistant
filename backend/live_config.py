@@ -1,6 +1,7 @@
 """Settings shared by the private deployment and its mailbox worker."""
 import hmac
 import os
+import re
 from pathlib import Path
 
 from flask import Response, abort, g, has_request_context, redirect, request, url_for
@@ -33,6 +34,13 @@ def secret(name):
 
 
 def operator_login():
+    if request.method in ("GET", "HEAD") and request.endpoint == "frontend":
+        filename = (request.view_args or {}).get("filename", "")
+        if (filename.rstrip("/") == "product-tour" or filename in ("nineclaw-logo.webp","media/sales-demo.mp4","media/sales-demo.jpg")
+                or (filename.startswith("_next/static/") and ".." not in filename.split("/") and "\\" not in filename)):
+            return None
+        if re.fullmatch(r"media/scenario-[1-5]/(?:[a-z0-9-]+\.mp4|poster\.jpg|(?:en|es|zh-CN|zh-TW)\.vtt)", filename):
+            return None
     password = secret("QUOTE_OPERATOR_PASSWORD")
     if not password:
         abort(503, description="请配置工作台登录密码。")

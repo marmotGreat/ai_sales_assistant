@@ -5,11 +5,11 @@ import { Language } from "./Language";
 import { useDesk } from "./context";
 import { WorkspaceNavigation } from "./WorkspaceNavigation";
 import { DemoVideo } from "./DemoVideo";
+import { Brand } from "./Brand";
 import { StepBack } from "./StepBack";
 import { readyMadeRooms } from "../lib/readyMadeRooms";
 import { extent } from "../lib/model";
 
-export function Brand(){return <span className="lx-brand"><img src="/nineclaw-logo.webp" alt="NineClaw" width="36" height="36"/><b>AI<span> Sales Agent</span></b></span>}
 export function Drawing({index=0,detail=false,furnished=true}:{index?:number;detail?:boolean;furnished?:boolean}){
   const {catalog}=useDesk();
   const p=readyMadeRooms[index%3], w=p.widthFt*12,h=p.depthFt*12;

@@ -485,8 +485,8 @@ def frontend(filename):
         abort(404)
     if not (DIST / "index.html").is_file():
         return "请在 frontend 目录运行 npm install 和 npm run build。", 503
-    if filename.rstrip("/") == "concepts":
-        filename = "concepts/index.html"
+    if filename.rstrip("/") in ("concepts", "product-tour"):
+        filename = filename.rstrip("/")+"/index.html"
     return send_from_directory(DIST, filename)
 
 

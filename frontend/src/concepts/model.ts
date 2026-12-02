@@ -7,7 +7,18 @@ export type Screen = "home" | "dashboard" | "shortages" | "projects" | "project"
 export const locales = ["en", "zh-CN", "zh-TW", "es"] as const;
 export type Locale = (typeof locales)[number];
 export type Text = readonly [string, string, string, string];
-export const demoVideoLabel: Text = ["Demo Video", "演示视频", "示範影片", "Video de demostración"];
+export const demoVideoLabel: Text = ["Product Tour", "产品导览", "產品導覽", "Visita al producto"];
+export function siteLocale(requested: string | null, preferenceKey = "lx-interface-locale"): Locale {
+  if (locales.includes(requested as Locale)) return requested as Locale;
+  try {
+    const saved = localStorage.getItem(preferenceKey) as Locale;
+    if (locales.includes(saved)) return saved;
+  } catch { /* The URL still works when browser storage is disabled. */ }
+  return "en";
+}
+export function rememberLocale(locale: Locale, preferenceKey = "lx-interface-locale") {
+  try { localStorage.setItem(preferenceKey, locale); } catch { /* Optional preference. */ }
+}
 export const LocaleContext = createContext<Locale>("en");
 export function useText() {
   const locale = useContext(LocaleContext);
