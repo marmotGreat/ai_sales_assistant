@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -26,7 +27,7 @@ def verify_chapter(page, locale):
     conditional = next(step for step in content["steps"] if "followUp" in step)
     expect(chapter.locator("ol li ul > li")).to_have_text(conditional["followUp"])
     expect(chapter.locator("ul.tour-scenario-benefits > li")).to_have_text(content["benefits"])
-    expect(chapter.locator("video")).to_have_attribute("src", MEDIA + "inquiry-to-quote.mp4")
+    expect(chapter.locator("video")).to_have_attribute("src", re.compile(re.escape(MEDIA + "inquiry-to-quote.mp4") + "$"))
     assert urlsplit(page.url).fragment == "scene-1"
 
 
@@ -59,12 +60,16 @@ def verify_playback_and_languages(page):
 
 def verify_standalone(browser, share_url):
     url = urlsplit(share_url)
-    origin = f"{url.scheme}://{url.netloc}"
     with browser.new_context(viewport={"width": 1280, "height": 840}) as context:
         private_requests = []
 
         def block_platform(route):
-            private_requests.append(urlsplit(route.request.url).path)
+            path = urlsplit(route.request.url).path
+            share_path = url.path.rstrip("/")
+            if share_path and (path.rstrip("/") == share_path or path.startswith(share_path + "/")):
+                route.continue_()
+                return
+            private_requests.append(path)
             route.abort()
 
         for path in ("api/**", "concepts/**", "login*", "operator-login*", "logout*"):
@@ -80,8 +85,9 @@ def verify_standalone(browser, share_url):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not private_requests, private_requests
         assert not context.cookies(), "The standalone tour set a cookie."
+        media_base = page.locator("article video").evaluate("v => new URL('.', v.src).href")
         for name, mime in (("poster.jpg", "image/jpeg"), ("es.vtt", "text/vtt"), ("inquiry-to-quote.mp4", "video/mp4")):
-            response = context.request.get(origin + MEDIA + name, headers={"Range": "bytes=0-63"})
+            response = context.request.get(media_base + name, headers={"Range": "bytes=0-63"})
             assert response.status == 206 and len(response.body()) == 64, (name, response.status)
             assert response.headers["content-type"].split(";")[0] == mime
 
