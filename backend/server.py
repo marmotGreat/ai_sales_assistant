@@ -104,7 +104,7 @@ def disconnect(_exc):
 
 @app.before_request
 def authorize():
-    if request.path == "/healthz" or request.blueprint == "workspace_login":
+    if request.path == "/healthz" or request.blueprint == "workspace_login" or request.endpoint == "public_product_tour":
         return
     if live_config.private_mode():
         denied = live_config.operator_login()
@@ -474,6 +474,11 @@ def get_quote(key):
     if not r:
         abort(404)
     return jsonify(quote_record(r))
+
+
+@app.get("/concepts/demo", strict_slashes=False)
+def public_product_tour():
+    return send_from_directory(DIST / "product-tour", "index.html")
 
 
 @app.route("/", defaults={"filename": "index.html"})

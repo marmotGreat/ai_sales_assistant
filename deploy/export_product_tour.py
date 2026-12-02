@@ -27,9 +27,9 @@ def export(source: Path, output: Path):
     if not any(path.endswith(".js") for path in parser.paths):
         raise ValueError("The tour export is missing its browser entry point")
     paths = parser.paths | {"/nineclaw-logo.webp", "/media/sales-demo.jpg", "/media/sales-demo.mp4"}
-    for media in (source / "media").glob("scenario-[1-5]/*"):
-        if media.is_file() and media.suffix in {".mp4", ".jpg", ".vtt"}:
-            paths.add("/" + media.relative_to(source).as_posix())
+    for asset in (source / "media").glob("scenario-[1-5]/*"):
+        if asset.is_file() and (asset.suffix in {".mp4", ".vtt"} or asset.name == "poster.jpg"):
+            paths.add("/" + asset.relative_to(source).as_posix())
     for css in [path for path in paths if path.endswith(".css")]:
         stylesheet = (source / css.lstrip("/")).read_text(encoding="utf-8")
         for raw in re.findall(r'url\(([^)]+)\)', stylesheet):
