@@ -1,0 +1,86 @@
+{
+  "en": {
+    "title": "How managers track quotations and trace key actions",
+    "introHeading": "What happens in this scenario",
+    "introduction": "At the weekly sales meeting, the manager checks how many quotes the team prepared, which projects are waiting for suppliers and what to follow up today. The Dashboard shows the overall picture. Activity shows what happened on an individual project.",
+    "stepsHeading": "Dashboard",
+    "steps": [
+      {"text": "The top cards show the current project count, emails processed by AI, first-pass accuracy for reviewed fields and median time from inquiry to first quote. Choose Today, 7 days or 30 days to review a period."},
+      {"text": "Shortages shows which items still need a supplier inquiry, which are awaiting a reply and which have a response, so the manager can decide whom to follow up with."},
+      {"text": "Work completed compares emails processed by AI with quotes prepared by the team, day by day."},
+      {"text": "Needs attention lists inquiries awaiting action, emails awaiting a project and stock that needs confirmation, helping the manager set priorities for the day."},
+      {"text": "Automation activity shows how many emails arrived, emails were processed, imports were parsed, stock checks were completed, quotes were prepared and quote replies were sent."},
+      {"text": "Recognition quality compares the initial model and quantity predictions with the first human review and shows which fields people corrected or filled in."},
+      {"text": "Execution time shows how long inquiries wait for extraction, how long item extraction takes and how long stock checks take, helping the manager investigate a slow first quote."},
+      {"text": "Project status groups projects with no inquiries, inquiries in review, draft quotations and issued quotes, so the manager can open a group and see which projects to follow up."}
+    ],
+    "benefitsHeading": "Activity",
+    "benefits": [
+      "Activity records what AI and users did in time order. AI identifies inquiry emails and extracts items and quantities. Sales reps check or change quantities, prepare quotes and send them to customers."
+    ],
+    "videoHeading": "Watch the Dashboard and Activity demo"
+  },
+  "zh-CN": {
+    "title": "管理者如何跟进报价进度、追溯关键操作",
+    "introHeading": "场景四做了什么",
+    "introduction": "周会上，销售负责人想知道，过去一周团队生成了多少份报价，哪些项目还在等供应商回复，今天应该优先跟进什么。先打开数据看板看整体进度，再进入操作记录查看具体项目的处理经过。",
+    "stepsHeading": "Dashboard｜数据看板",
+    "steps": [
+      {"text": "顶部展示当前项目总数、AI 完成识别的邮件数、已核对字段的首次识别准确率，以及从收到询价到生成首份报价的中位耗时。可切换「今天」「近 7 天」或「近 30 天」查看相应时段的表现。"},
+      {"text": "「缺货信息」按待询货、待回复和已回复展示缺货商品，方便管理者判断哪些商品还要向供应商询货、哪些已发信需要跟进。"},
+      {"text": "「处理量与趋势」按天并列展示 AI 识别了多少封邮件、团队生成了多少份报价，方便比较每天的处理量。"},
+      {"text": "「现在要处理」集中列出待处理的询价、尚未归入项目的邮件和需要确认的库存，帮助管理者安排当天的跟进顺序。"},
+      {"text": "「自动处理明细」分别统计收件、AI 识别、资料导入、库存核验、生成报价和发送报价邮件的数量，方便核对各环节完成了多少工作。"},
+      {"text": "「识别质量」对照 AI 首次提取的型号、数量与人工核对结果，展示首次识别准确率，以及哪些字段被纠正或由人工补全。"},
+      {"text": "「执行效率」展示收件后等待识别、提取商品明细和核验库存等环节的耗时，帮助管理者在首份报价变慢时判断先排查哪一步。"},
+      {"text": "「项目进展」按尚无询价、跟进询价、报价草稿和已报价四个阶段列出项目，管理者可以点开对应阶段，查看需要重点跟进的项目。"}
+    ],
+    "benefitsHeading": "Activity｜操作记录",
+    "benefits": [
+      "按时间记录 AI 和用户做过的事。比如，AI 识别询价邮件、提取商品和数量，销售核对或修改数量、生成报价单并发送给客户。"
+    ],
+    "videoHeading": "观看数据看板与操作记录演示"
+  },
+  "zh-TW": {
+    "title": "管理者如何掌握報價進度、追溯關鍵操作",
+    "introHeading": "這個情境示範什麼",
+    "introduction": "在每週的業務會議上，主管想知道團隊上週開了幾份報價、哪些專案還在等供應商回覆，以及今天該優先跟進什麼。先在數據看板掌握整體進度，再到操作紀錄查看個別專案的處理經過。",
+    "stepsHeading": "Dashboard｜數據看板",
+    "steps": [
+      {"text": "頂部顯示目前的專案總數、AI 已完成辨識的郵件數、經人工覆核欄位的首次辨識準確率，以及從收到詢價到產生首份報價的耗時中位數。可切換「今天」「近 7 天」或「近 30 天」查看各期間的表現。"},
+      {"text": "「缺貨資訊」依待詢貨、待回覆和已回覆列出缺貨商品，讓主管判斷哪些品項還要向供應商詢貨、哪些已寄信需要跟進。"},
+      {"text": "「處理量與趨勢」按日並列 AI 辨識的郵件數和團隊產生的報價份數，方便比較每天的工作量。"},
+      {"text": "「現在要處理」彙整待處理的詢價、尚未歸入專案的郵件與待確認的庫存，協助主管安排當天的跟進順序。"},
+      {"text": "「自動處理明細」分別統計收件、AI 辨識、資料匯入、庫存核驗、產生報價與寄送報價郵件的數量，方便核對各環節完成的工作量。"},
+      {"text": "「辨識品質」將 AI 初次擷取的型號與數量和人工覆核結果相比對，顯示首次辨識準確率，以及哪些欄位經過更正或由人員補全。"},
+      {"text": "「執行效率」顯示收件後等待辨識、擷取商品明細及核驗庫存等環節的耗時，協助主管在首份報價變慢時判斷從哪一步查起。"},
+      {"text": "「專案進展」依尚無詢價、跟進詢價、報價草稿和已報價四個階段列出專案，主管可以點選各階段，查看哪些專案需要跟進。"}
+    ],
+    "benefitsHeading": "Activity｜操作紀錄",
+    "benefits": [
+      "依時間記錄 AI 和使用者做過的事，例如 AI 辨識詢價郵件、擷取商品與數量，業務核對或修改數量、產生報價單並寄給客戶。"
+    ],
+    "videoHeading": "觀看數據看板與操作紀錄示範"
+  },
+  "es": {
+    "title": "Cómo seguir el avance de las cotizaciones y consultar las acciones del equipo",
+    "introHeading": "Qué ocurre en este escenario",
+    "introduction": "En la reunión semanal, la responsable de ventas comprueba cuántas cotizaciones preparó el equipo, qué proyectos esperan respuesta de los proveedores y qué conviene atender hoy. El panel de indicadores ofrece una visión general y el registro de actividad muestra lo ocurrido en cada proyecto.",
+    "stepsHeading": "Panel de indicadores",
+    "steps": [
+      {"text": "Las tarjetas muestran el total actual de proyectos, los correos procesados por IA, la precisión inicial de los campos revisados y la mediana del tiempo desde la consulta hasta la primera cotización. Se puede consultar el día de hoy, los últimos 7 días o los últimos 30."},
+      {"text": "Faltantes distingue los artículos que aún hay que consultar al proveedor, los que esperan respuesta y los que ya la tienen para decidir a quién contactar."},
+      {"text": "Volumen y tendencia compara por día los correos procesados por IA con las cotizaciones preparadas por el equipo."},
+      {"text": "Pendiente ahora reúne las consultas por atender, los correos sin proyecto asignado y las existencias por confirmar para ordenar las prioridades del día."},
+      {"text": "Actividad automatizada detalla cuántos correos llegaron y se procesaron, cuántas importaciones se analizaron, cuántas comprobaciones de existencias se completaron y cuántas cotizaciones se prepararon y enviaron por correo."},
+      {"text": "Calidad de extracción compara los modelos y las cantidades que identificó la IA con la primera revisión del equipo para mostrar su precisión y qué campos se corrigieron o completaron a mano."},
+      {"text": "Tiempos de ejecución muestra la espera hasta el inicio de la extracción, el tiempo de extracción de los artículos y el de comprobación de existencias para investigar retrasos en la primera cotización."},
+      {"text": "Estado de proyectos agrupa los proyectos sin consultas, en revisión, con borrador y ya cotizados para abrir cada grupo y decidir cuáles requieren seguimiento."}
+    ],
+    "benefitsHeading": "Registro de actividad",
+    "benefits": [
+      "El registro muestra por orden cronológico qué hicieron la IA y los usuarios. Por ejemplo, la IA identifica consultas y extrae artículos y cantidades. El equipo de ventas revisa o modifica las cantidades, prepara la cotización y la envía al cliente."
+    ],
+    "videoHeading": "Ver la demostración del panel de indicadores y del registro de actividad"
+  }
+}
